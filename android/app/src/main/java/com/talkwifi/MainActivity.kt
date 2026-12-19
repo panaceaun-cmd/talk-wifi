@@ -241,7 +241,7 @@ class MainActivity : ComponentActivity() {
                                         TextButton({ draft = ""; c.open = if (a != null && c.contacts.containsKey(a)) "c:$a" else pid }, Modifier.weight(1f)) { Text("💬 $name · ${if (ok) t["on"]!! else t["search"]!!}", fontWeight = FontWeight.Bold, color = Color(0xFF111111)) }
                                         if (ok && a != null && !c.contacts.containsKey(a)) { GButton({ c.addContactNearby(pid) }, kind = GKind.Orange, contentPadding = PaddingValues(8.dp, 6.dp)) { Text("👤＋") } }
                                         for ((icon, m) in listOf("📞" to "a", "🎙" to "w", "🎥" to "v")) {
-                                            GButton({ c.ring(pid, m) }, enabled = online && c.state == "idle", kind = kindOf(m), contentPadding = PaddingValues(8.dp)) { Text(icon) }
+                                            GButton({ c.ring(pid, m) }, enabled = ok && c.state == "idle", kind = kindOf(m), contentPadding = PaddingValues(8.dp)) { Text(icon) }
                                             Spacer(Modifier.width(3.dp))
                                         }
                                     }
@@ -366,7 +366,7 @@ class MainActivity : ComponentActivity() {
                                 if (isG && g != null) c.ringGroup(g, m)
                                 else if (isC) c.targetFor(addr ?: "")?.let { c.ring(it, m) }
                                 else c.ring(id, m)
-                            }, enabled = ok && c.state == "idle", kind = kindOf(m), contentPadding = PaddingValues(8.dp)) { Text(icon) }
+                            }, enabled = online && c.state == "idle", kind = kindOf(m), contentPadding = PaddingValues(8.dp)) { Text(icon) }
                             Spacer(Modifier.width(3.dp))
                         }
                         Box {
