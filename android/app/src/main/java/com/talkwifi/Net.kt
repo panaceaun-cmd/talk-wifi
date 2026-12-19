@@ -28,7 +28,7 @@ class Net(
     private val lanWait = mutableSetOf<String>()               // LAN-связь ждёт подтверждения кода пользователем
     private val heldId = mutableMapOf<String, JSONObject>()    // «паспорт» собеседника, пришедший раньше нашего подтверждения
     private fun isLan(id: String) = id.startsWith("L:")
-    private val lan = LanLink(ctx, myId, nick, object : LanLink.Cb {
+    private val lan: LanLink = LanLink(ctx, myId, nick, object : LanLink.Cb {
         override fun onFound(id: String, nick: String, uid: String) {
             names[id] = clean(nick)
             if (id !in connected && id !in pending && !lan.isLinked(id) && (myId < uid || System.currentTimeMillis() < forceUntil)) { pending += id; lan.connect(id) }
