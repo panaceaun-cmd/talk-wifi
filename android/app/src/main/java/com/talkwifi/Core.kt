@@ -173,7 +173,7 @@ object Core {
         if (!Updater.canInstall(app)) { upd = "need_perm"; Updater.openInstallSettings(app); return }
         upd = "ready"; Updater.install(app, f)
     }
-    fun setLang(l: String) { lang = l; prefs.edit().putString("l", l).apply() }
+    fun changeLang(l: String) { lang = l; prefs.edit().putString("l", l).apply() }
     fun setRelay(on: Boolean) { relayOn = on; mesh?.relay = on; prefs.edit().putBoolean("relay", on).apply() }
 
     private fun parseMembers(arr: JSONArray): List<GMember> {
