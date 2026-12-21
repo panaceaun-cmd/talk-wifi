@@ -197,7 +197,7 @@ class MainActivity : ComponentActivity() {
         BackHandler(c.open != null) { c.open = null }
 
         Column(Modifier.safeDrawingPadding().fillMaxSize()) {
-            Banner(c.lang, t["tagline"]!!) { c.setLang(if (c.lang == "ru") "en" else "ru") }
+            Banner(c.lang, t["tagline"]!!) { c.changeLang(if (c.lang == "ru") "en" else "ru") }
             Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
             if (!c.started) {
                 OutlinedTextField(c.nick, { c.nick = it.filter { ch -> !ch.isISOControl() && ch != '|' }.take(20) }, label = { Text(t["nick"]!!) }, singleLine = true, modifier = Modifier.fillMaxWidth())
