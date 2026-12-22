@@ -1,7 +1,7 @@
 package android.content;
 import java.io.File; import java.util.*;
 public class Context {
-  public static final String WIFI_SERVICE = "wifi";
+  public static final String WIFI_SERVICE = "wifi", CONNECTIVITY_SERVICE = "connectivity";
   public File dir = new File(System.getProperty("tw.dir"));
   private final Map<String, SharedPreferences> prefs = new HashMap<>();
   public Context getApplicationContext() { return this; }

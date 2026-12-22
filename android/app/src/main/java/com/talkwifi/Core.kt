@@ -341,6 +341,9 @@ object Core {
         n.onBin = { id, b -> ui {
             if (b.isNotEmpty() && b[0] == 0x41.toByte()) addrOf(id)?.let { onAudio(it, b.copyOfRange(1, b.size)) }   // голос напрямую (групповой звонок через сеть)
             else m.handle(id, b) } }
+        n.onIntro = { pub, ek, nm -> ui {
+            val a = Ident.addr(pub); val old = contacts[a]
+            addContact(b64(pub), ek, if (old != null && !old.implicit) old.name else nm); mesh?.pump(a) } }
         n.routeJson = { addr, j -> ui { m.sendJson(addr, j) } }
         files = Files(app, n) { pid, text, mine -> ui { addMsg(keyFor(pid) ?: pid, mine, text) } }
         n.start(); m.start(); started = true

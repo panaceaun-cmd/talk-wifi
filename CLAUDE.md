@@ -14,7 +14,7 @@
 ## Как внести изменение
 1. Правь файлы, коммить от имени «Claude», `git push origin main`.
 2. Перед пушем в `windows/` выполни `cd windows && npm install && npm test` (проверки шифрования, подключения, чата, обновления, экранов). Для совместимости с Android: `npm run test:interop` (нужна Java).
-3. Окна Windows: `xvfb-run -a npm run test:e2e`. Ядро Android: `bash android/jvmtest/build.sh && node android/jvmtest/bridge.js` (проверяет типы и работу всего, кроме экранов, Nearby, WebRTC). Полный APK в сессии собрать нельзя (нет SDK), поэтому после пуша смотри сборку: `gh run list --limit 3`, затем `gh run view <id> --log-failed`. Ошибку компиляции исправь и запушь снова.
+3. Окна Windows: `xvfb-run -a npm run test:e2e`. Ядро Android: `bash android/jvmtest/build.sh && node android/jvmtest/bridge.js` ; виртуальный Wi-Fi с изоляцией клиентов: `pip install pyroute2 && node android/jvmtest/lab.js` (нужен root) (проверяет типы и работу всего, кроме экранов, Nearby, WebRTC). Полный APK в сессии собрать нельзя (нет SDK), поэтому после пуша смотри сборку: `gh run list --limit 3`, затем `gh run view <id> --log-failed`. Ошибку компиляции исправь и запушь снова.
 4. Релиз создаётся сам, только если зелёные **обе** сборки (job `release` ждёт `android` и `windows`). Проверка: `gh api repos/{owner}/{repo}/releases/latest`.
 5. В приложениях кнопка **«Обновить приложение»** (вкладка «Ещё») скачивает последний релиз с GitHub и ставит его. Не ломай её: `android/.../Updater.kt`, `windows/src/updater.js`, настройки `publish` в `build.yml`.
 

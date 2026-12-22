@@ -1,6 +1,9 @@
 package com.talkwifi
 
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
 import android.net.wifi.WifiManager
 import android.os.Handler
 import android.os.Looper
@@ -9,6 +12,7 @@ import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.net.DatagramPacket
 import java.net.DatagramSocket
+import java.net.Inet4Address
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.NetworkInterface
@@ -38,11 +42,14 @@ class LanLink(ctx: Context, private val myId: String, private val nick: String, 
         val out = DataOutputStream(sock.getOutputStream())
         val writer = Executors.newSingleThreadExecutor()       // своя очередь: зависшее соединение не тормозит остальные
     }
-    private class Peer(val addr: InetAddress, val port: Int, val uid: String, val seen: Long)
+    private class Peer(val addr: InetAddress, val port: Int, val uid: String, val nick: String, val until: Long)
 
     private val peers = ConcurrentHashMap<String, Peer>()      // "L:<uid>" -> адрес из маячка
+    private val replied = ConcurrentHashMap<String, Long>()
     private val conns = ConcurrentHashMap<String, Conn>()
     private val wifi = ctx.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
+    private val cm = ctx.applicationContext.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+    private val outs = ConcurrentHashMap<Network, DatagramSocket>()     // отправка именно через Wi-Fi, даже если телефон считает основной сетью мобильную или VPN
     private val main = Handler(Looper.getMainLooper())
     @Volatile private var running = false
     private var server: ServerSocket? = null
@@ -68,10 +75,42 @@ class LanLink(ctx: Context, private val myId: String, private val nick: String, 
         try { udp?.close() } catch (e: Exception) { }
         conns.values.forEach { it.silent = true; it.writer.shutdownNow(); try { it.sock.close() } catch (e: Exception) { } }
         conns.clear(); peers.clear(); server = null; udp = null
+        outs.values.forEach { it.close() }; outs.clear()
         try { lock?.release() } catch (e: Exception) { }
     }
     /** «Обновить связь»: забыть найденных и сразу разослать маячок. */
-    fun refresh() { peers.clear(); Thread { sendBeacon() }.start() }
+    fun refresh() { peers.clear(); replied.clear(); Thread { sendBeacon(); sweep() }.start() }
+
+    /** Известные адреса устройств в этой сети — ими делимся с уже проверенными собеседниками. */
+    fun known(): List<Array<Any>> = peers.values.map { arrayOf<Any>(it.uid, it.nick, it.addr.hostAddress ?: "", it.port) }
+    /** Адрес, о котором рассказал проверенный собеседник (например, ноутбук). Только адреса домашних сетей. */
+    fun hint(uid: String, nick: String, ip: String, port: Int) {
+        if (uid.isEmpty() || uid.length > 16 || uid == myId || port !in 1024..65535 || !ip.matches(Regex("\\d{1,3}(\\.\\d{1,3}){3}"))) return
+        val a = try { InetAddress.getByName(ip) } catch (e: Exception) { return }
+        if (!a.isSiteLocalAddress && !a.isLinkLocalAddress) return
+        val old = peers["L:$uid"]; if (old != null && old.until > System.currentTimeMillis() + 5000) return
+        peers["L:$uid"] = Peer(a, port, uid, nick.take(20), System.currentTimeMillis() + 30000)
+        main.post { cb.onFound("L:$uid", nick.take(20), uid) }
+    }
+    private fun wifiNets(): List<Network> = try {
+        @Suppress("DEPRECATION") (cm?.allNetworks?.toList() ?: emptyList()).filter { n -> cm?.getNetworkCapabilities(n)?.let { c ->
+            (c.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) || c.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)) && !c.hasTransport(NetworkCapabilities.TRANSPORT_VPN) } == true }
+    } catch (e: Exception) { emptyList() }
+    private fun num(a: InetAddress): Int { val b = a.address; return ((b[0].toInt() and 255) shl 24) or ((b[1].toInt() and 255) shl 16) or ((b[2].toInt() and 255) shl 8) or (b[3].toInt() and 255) }
+    private fun ip(n: Int) = "${n ushr 24}.${(n ushr 16) and 255}.${(n ushr 8) and 255}.${n and 255}"
+    /** Адреса этого телефона в локальных сетях: адрес и длина маски (мобильная сеть и VPN не нужны). */
+    private fun mine(): List<Pair<InetAddress, Int>> {
+        val out = LinkedHashMap<InetAddress, Int>()
+        try { wifiNets().forEach { n -> cm?.getLinkProperties(n)?.linkAddresses?.forEach { if (it.address is Inet4Address) out[it.address] = it.prefixLength } } } catch (e: Exception) { }
+        try {                                                                  // раздача Wi-Fi с этого телефона среди обычных сетей не числится
+            NetworkInterface.getNetworkInterfaces()?.toList()?.forEach { ni ->
+                if (ni.isUp && !ni.isLoopback && !ni.isPointToPoint && !ni.name.startsWith("rmnet")) ni.interfaceAddresses.forEach { ia ->
+                    if (ia.address is Inet4Address && ia.address.isSiteLocalAddress) out.putIfAbsent(ia.address, ia.networkPrefixLength.toInt()) }
+            }
+        } catch (e: Exception) { }
+        return out.toList().filter { it.second in 8..30 }
+    }
+    private fun same(a: InetAddress, b: InetAddress, len: Int) = b is Inet4Address && (num(a) xor num(b)) ushr (32 - len) == 0
 
     private fun acceptLoop() {
         while (running) {
@@ -79,22 +118,39 @@ class LanLink(ctx: Context, private val myId: String, private val nick: String, 
             Thread { link(s, false) }.start()
         }
     }
+    private fun beacon(reply: Boolean = false): ByteArray {
+        val j = JSONObject().put("t", "tw").put("v", 1).put("i", myId).put("n", nick).put("p", tcpPort); if (reply) j.put("r", 1)
+        return j.toString().toByteArray()
+    }
+    private fun sendTo(ip: String, msg: ByteArray) {
+        val p = try { DatagramPacket(msg, msg.size, InetAddress.getByName(ip), PORT) } catch (e: Exception) { return }
+        wifiNets().forEach { n ->
+            try { outs.getOrPut(n) { DatagramSocket().also { it.broadcast = true; n.bindSocket(it) } }.send(p) } catch (e: Exception) { outs.remove(n)?.close() }
+        }
+        try { udp?.send(p) } catch (e: Exception) { }
+    }
+    /** Маячок: всем сразу (широковещательно) и лично каждому известному устройству. */
     private fun sendBeacon() {
-        val d = udp ?: return
-        val msg = JSONObject().put("t", "tw").put("v", 1).put("i", myId).put("n", nick).put("p", tcpPort).toString().toByteArray()
-        val targets = mutableSetOf("255.255.255.255")
-        try {
-            NetworkInterface.getNetworkInterfaces()?.toList()?.forEach { ni ->
-                if (ni.isUp && !ni.isLoopback) ni.interfaceAddresses.forEach { ia -> ia.broadcast?.hostAddress?.let { targets.add(it) } }
-            }
-        } catch (e: Exception) { }
-        targets.forEach { try { d.send(DatagramPacket(msg, msg.size, InetAddress.getByName(it), PORT)) } catch (e: Exception) { } }
+        val msg = beacon(); val targets = mutableSetOf("255.255.255.255")
+        mine().forEach { (a, len) -> targets.add(ip(num(a) or (-1 ushr len))) }
+        val ids = conns.keys.toSet(); peers.forEach { (id, p) -> if (id !in ids) p.addr.hostAddress?.let { targets.add(it) } }
+        targets.forEach { sendTo(it, msg) }
+    }
+    /** Многие телефоны и роутеры не пропускают широковещательные пакеты, поэтому изредка обращаемся к каждому адресу своей сети лично. */
+    private fun sweep() {
+        val msg = beacon()
+        mine().forEach { (a, _) ->
+            val me = num(a); val base = me and 0xffffff00.toInt()
+            for (i in 1..254) { if (!running) return; if (base or i != me) { sendTo(ip(base or i), msg); if (i % 4 == 0) try { Thread.sleep(10) } catch (e: InterruptedException) { } } }
+        }
     }
     private fun beaconLoop() {
+        var n = 0
         while (running) {
             sendBeacon()
+            if (n in setOf(0, 4, 9) || n % 20 == 19) sweep(); n++          // в начале чаще, потом раз в минуту
             val now = System.currentTimeMillis()
-            peers.entries.filter { now - it.value.seen > 12000 }.forEach { peers.remove(it.key); main.post { cb.onLost(it.key) } }
+            peers.entries.filter { now > it.value.until }.forEach { peers.remove(it.key); main.post { cb.onLost(it.key) } }
             try { Thread.sleep(3000) } catch (e: InterruptedException) { }
         }
     }
@@ -108,7 +164,9 @@ class LanLink(ctx: Context, private val myId: String, private val nick: String, 
                 val uid = j.getString("i"); if (uid == myId || uid.isEmpty() || uid.length > 16) continue
                 val nm = j.optString("n").take(20); val port = j.getInt("p")
                 val id = "L:$uid"
-                peers[id] = Peer(p.address, port, uid, System.currentTimeMillis())
+                val now = System.currentTimeMillis()
+                peers[id] = Peer(p.address, port, uid, nm, now + 12000)
+                if (j.optInt("r") == 0 && now - (replied[id] ?: 0L) > 2500) { replied[id] = now; p.address.hostAddress?.let { sendTo(it, beacon(true)) } }   // отвечаем лично: вдруг он нас не слышит
                 main.post { cb.onFound(id, nm, uid) }
             } catch (e: Exception) { if (!running) break }
         }
@@ -118,8 +176,13 @@ class LanLink(ctx: Context, private val myId: String, private val nick: String, 
         val p = peers[id]
         if (p == null) { main.post { cb.onFailed(id) }; return }
         Thread {
-            try { val s = Socket(); s.connect(InetSocketAddress(p.addr, p.port), 3000); link(s, true) }
-            catch (e: Exception) { main.post { cb.onFailed(id) } }
+            val net = try { wifiNets().firstOrNull { n -> cm?.getLinkProperties(n)?.linkAddresses?.any { it.address is Inet4Address && same(it.address, p.addr, it.prefixLength) } == true } } catch (e: Exception) { null }
+            for (n in if (net != null) listOf(net, null) else listOf(null)) {
+                val s = Socket()
+                try { n?.bindSocket(s); s.connect(InetSocketAddress(p.addr, p.port), 3000) } catch (e: Exception) { try { s.close() } catch (x: Exception) { }; continue }
+                link(s, true); return@Thread
+            }
+            main.post { cb.onFailed(id) }
         }.start()
     }
     fun disconnect(id: String) { conns[id]?.let { close(it) } }

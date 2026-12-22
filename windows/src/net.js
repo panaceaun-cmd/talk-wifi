@@ -17,37 +17,77 @@ class Net extends EventEmitter {
     this.sess = new Map(); this.pubs = new Map(); this.encPubs = new Map(); this.rejected = new Set(); this.linkAddr = new Map();
     this.lanWait = new Set(); this.heldId = new Map(); this.remember = new Set(); this.hits = new Map();
     this.routeJson = () => {};                                  // отправка «через сеть» (id вида m:адрес)
+    this.firstSeen = new Map(); this.fails = new Map(); this.failAt = new Map();
+    this.via = new Map(); this.tnames = new Map(); this.tunneled = new Set(); this.viaAddrs = new Set(); this.relay = true; this.beats = 0;   // знакомство через общего собеседника
     this.lastRx = new Map(); this.hbMs = opts.hbMs || 5000;
     this.forceUntil = 0; this.timers = new Set();
     this.lan = new Lan(this.myId, nick, opts);
     const l = this.lan;
     l.on('found', (id, nm, uid) => {
-      this.names.set(id, clean(nm));
-      if (!this.connected.has(id) && !this.pending.has(id) && !l.isLinked(id) && !this.rejected.has(id) && (this.myId < uid || Date.now() < this.forceUntil)) { this.pending.add(id); l.connect(id); }
-      this.emit('change');
+      if (!this.tunneled.has(uid) || this.connected.has(id)) { this.names.set(id, clean(nm)); if (!this.firstSeen.has(id)) this.firstSeen.set(id, Date.now()); }
+      this._try(id, uid); this.emit('change');
     });
     l.on('lost', (id) => { if (!this.connected.has(id) && !l.isLinked(id)) this.names.delete(id); this.emit('change'); });
-    l.on('failed', (id) => this.pending.delete(id));
+    l.on('failed', (id) => { this.pending.delete(id); this.fails.set(id, (this.fails.get(id) || 0) + 1); this.failAt.set(id, Date.now()); this._tryTunnel(id.slice(2)); });
     l.on('linked', (id, nm) => {
-      this.pending.delete(id);
+      this.pending.delete(id); this.fails.delete(id); this.failAt.delete(id);
       if (this.rejected.has(id)) { l.disconnect(id); return; }          // пользователь отказал этому устройству: не спрашиваем снова до «Обновить связь»
       this.names.set(id, clean(nm)); this.emit('unverify', id);
       this.connected.delete(id); this.sess.delete(id); this.lanWait.delete(id); this.heldId.delete(id);
       this._session(id);
-      const sess = this.sess.get(id);
-      // нет ключей за 20 с — обрываем; ключи есть, но код ещё сверяют люди — даём 2 минуты
-      this._later(20000, () => { if (this.sess.get(id) === sess && !sess.ready) l.disconnect(id); });
-      this._later(120000, () => { if (this.sess.get(id) === sess && !this.connected.has(id) && !this.lanWait.has(id)) l.disconnect(id); });
+      this._expire(id);
       this.emit('change');
     });
     l.on('data', (id, b) => this._onBytes(id, b));
     l.on('closed', (id) => this._dropped(id));
   }
   _later(ms, f) { const t = setTimeout(() => { this.timers.delete(t); f(); }, ms); this.timers.add(t); }
+  /** Нет ключей за 20 с — обрываем; ключи есть, но код ещё сверяют люди — даём 2 минуты. */
+  _expire(id) {
+    const s = this.sess.get(id);
+    this._later(20000, () => { if (this.sess.get(id) === s && !s.ready) this._close(id); });
+    this._later(120000, () => { if (this.sess.get(id) === s && !this.connected.has(id) && !this.lanWait.has(id)) this._close(id); });
+  }
+  _name(id) { return this.names.get(id) || this.tnames.get(id) || ''; }
+  _close(id) { if (!id.startsWith('T:')) { this.lan.disconnect(id); return; } if (this.sess.has(id)) this._raw(id, { t: 'x' }); this._dropTunnel(id); }
+  _dropTunnel(id) { const was = this.sess.delete(id); this.remember.delete(id); this.lanWait.delete(id); this.heldId.delete(id); if (was) this.emit('unverify', id); }
+  /** Обычно подключается тот, чей номер меньше; если за 10 секунд не вышло — пробует и второй (бывает, что один не слышит другого). */
+  _try(id, uid) {
+    const t = Date.now(), n = this.fails.get(id) || 0;
+    if (this.connected.has(id) || this.pending.has(id) || this.lan.isLinked(id) || this.rejected.has(id) || t - (this.failAt.get(id) || 0) < Math.min(4000 * n, 30000)) return;
+    if (this.myId < uid || t < this.forceUntil || t - (this.firstSeen.get(id) || t) > 10000) { this.pending.add(id); this.lan.connect(id); }
+  }
+  /** Напрямую не пускает роутер, но есть общий собеседник: сверяем код и обмениваемся ключами через него. */
+  _tryTunnel(uid) {
+    const x = this.via.get(uid), id = 'T:' + uid;
+    if (!x || !this.connected.has(x) || (this.fails.get('L:' + uid) || 0) < 2 || this.rejected.has('L:' + uid) || this.tunneled.has(uid) || this.sess.has(id) || this.lan.isLinked('L:' + uid)) return;
+    this._session(id); this._expire(id);
+  }
+  /** Рассказать проверенным собеседникам, кого ещё видно в этой сети: так телефоны узнают друг о друге через компьютер. */
+  _gossip() {
+    const direct = [...this.connected].filter((x) => x.startsWith('L:')); if (!direct.length) return;
+    const l = this.lan.known().slice(0, 30).map((k) => ({ ...k, c: direct.includes('L:' + k.i) ? 1 : 0 })); for (const id of direct) this.send(id, { t: 'lp', l });
+  }
+  _onGossip(id, j) {
+    for (const o of (Array.isArray(j.l) ? j.l : []).slice(0, 30)) {
+      const u = String((o && o.i) || ''); if (!u || u === this.myId || u.length > 16) continue;
+      this.tnames.set('T:' + u, clean(o.n)); if (o.c === 1) this.via.set(u, id); else if (this.via.get(u) === id) this.via.delete(u);
+      this.lan.hint(u, clean(o.n), String(o.a), Number(o.p));
+    }
+  }
+  /** Кадр знакомства через соседа: либо нам, либо передать дальше (только между нашими прямыми собеседниками). */
+  _onTunnel(id, j) {
+    const d = String(j.d || ''); if (!d || d.length > 4000) return;
+    if (j.to !== undefined) { const to = 'L:' + String(j.to).slice(0, 16); if (this.relay && this.connected.has(to) && to !== id) this.send(to, { t: 'tn', from: id.slice(2), n: this.names.get(id) || '?', d }); return; }
+    const u = String(j.from || '').slice(0, 16); if (!u || u === this.myId || this.rejected.has('L:' + u) || this.tunneled.has(u)) return;
+    this.via.set(u, id); this.tnames.set('T:' + u, clean(j.n)); this._onBytes('T:' + u, Buffer.from(d, 'base64'));
+  }
   start() { this.lan.start(); this.hb = setInterval(() => this._beat(), this.hbMs); }
   /** Проверка, что связь жива: обрыв Wi-Fi не закрывает TCP сам. Молчит дольше 4 интервалов — рвём и подключаемся заново. */
   _beat() {
-    const now = Date.now();
+    const now = Date.now(); if (this.beats++ % 2 === 0) this._gossip();
+    for (const k of this.lan.known()) this._try('L:' + k.i, k.i);
+    for (const u of [...this.via.keys()]) this._tryTunnel(u);
     for (const id of [...this.connected]) {
       if (id.startsWith('m:')) continue;
       this.send(id, { t: 'hb' });
@@ -57,8 +97,8 @@ class Net extends EventEmitter {
   stop() { clearInterval(this.hb); this.timers.forEach(clearTimeout); this.lan.stop(); this.sess.clear(); this.connected.clear(); }
   /** «Обновить связь»: забыть устаревший список, закрыть зависшие подключения, заново искать и дать подключиться любой стороне. */
   refresh() {
-    this.forceUntil = Date.now() + 20000; this.pending.clear(); this.rejected.clear();
-    for (const [id, s] of [...this.sess]) if (!s.ready) { this.lan.disconnect(id); this.sess.delete(id); this.remember.delete(id); }
+    this.forceUntil = Date.now() + 20000; this.pending.clear(); this.rejected.clear(); this.fails.clear(); this.failAt.clear();
+    for (const [id, s] of [...this.sess]) if (!s.ready) { this._close(id); this.sess.delete(id); this.remember.delete(id); }
     for (const id of [...this.names.keys()]) if (!this.connected.has(id) && !this.sess.has(id)) this.names.delete(id);
     this.lan.refresh(); this.emit('change');
   }
@@ -67,7 +107,7 @@ class Net extends EventEmitter {
     const now = Date.now(); const q = (this.hits.get(id) || []).filter((t) => now - t <= 1000); q.push(now); this.hits.set(id, q);
     return q.length > 1200;                                   // передача файла и звонки через сеть дают сотни пакетов в секунду
   }
-  _raw(id, obj) { this.lan.send(id, Buffer.from(JSON.stringify(obj))); }
+  _raw(id, obj) { if (id.startsWith('T:')) { const x = this.via.get(id.slice(2)); if (x) this.send(x, { t: 'tn', to: id.slice(2), d: Buffer.from(JSON.stringify(obj)).toString('base64') }); return; } this.lan.send(id, Buffer.from(JSON.stringify(obj))); }
   _session(id) {
     let s = this.sess.get(id); if (!s) { s = new Secure(); this.sess.set(id, s); }
     if (!s.kSent) { s.kSent = true; this._raw(id, { t: 'k', p: s.publicKey() }); }
@@ -76,11 +116,12 @@ class Net extends EventEmitter {
   _sendId(id, s) {
     this.send(id, { t: 'id', k: this.ident.pub().toString('base64'), e: this.ident.encPubB64(), sig: this.ident.sign(s.signData()).toString('base64') });
   }
-  _alert(id, nick) { this.emit('alert', nick); this.lan.disconnect(id); }
+  _alert(id, nick) { this.emit('alert', nick); this._close(id); }
   _dropped(id) {
     const was = this.connected.has(id);
     this.connected.delete(id); this.pubs.delete(id); this.encPubs.delete(id); this.linkAddr.delete(id); this.lastRx.delete(id);
     this.pending.delete(id); this.sess.delete(id); this.remember.delete(id); this.lanWait.delete(id); this.heldId.delete(id);
+    this.firstSeen.delete(id); for (const [u, x] of this.via) if (x === id) this.via.delete(u);
     this.emit('unverify', id);
     if (was) this.emit('down', id);
     this.emit('change');
@@ -88,13 +129,17 @@ class Net extends EventEmitter {
 
   _auth(id, s, j) {
     if (this.lanWait.has(id)) { this.heldId.set(id, j); return; }        // ждём, пока пользователь подтвердит код
-    const nm = this.names.get(id); if (!nm) return;
+    const nm = this._name(id); if (!nm) return;
     const pub = Buffer.from(String(j.k), 'base64'), sig = Buffer.from(String(j.sig), 'base64');
     if (pub.length > 200 || !Ident.verify(pub, s.verifyData(), sig)) { this._alert(id, nm); return; }   // нет подтверждения владения ключом
     const fp = Ident.fpFull(pub), known = this.trust.get(nm);
     if (known && known !== fp) { this._alert(id, nm); return; }          // под знакомым ником чужой ключ
     if (!known && this.remember.delete(id)) this.trust.set(nm, fp);
     const ad = Ident.addr(pub);
+    if (id.startsWith('T:')) {                                             // познакомились через соседа: дальше работает сеть ретрансляции
+      const u = id.slice(2); if (!this.tunneled.has(u)) { this.tunneled.add(u); this.names.delete('L:' + u); this.viaAddrs.add(ad); this.emit('intro', pub, String(j.e || ''), nm); }
+      this._later(15000, () => this._dropTunnel(id)); this.emit('change'); return;
+    }
     for (const [k, v] of this.linkAddr) if (v === ad && k !== id && this.connected.has(k)) { this.lan.disconnect(id); return; }   // уже подключено
     this.pubs.set(id, pub); if (typeof j.e === 'string' && j.e.length > 0 && j.e.length <= 200) this.encPubs.set(id, j.e);
     this.linkAddr.set(id, ad); this.connected.add(id);
@@ -102,7 +147,7 @@ class Net extends EventEmitter {
   }
 
   _onBytes(id, buf) {
-    if (buf.length === 0 || buf.length > 70000 || this._flood(id)) { this.lan.disconnect(id); return; }
+    if (buf.length === 0 || buf.length > 70000 || this._flood(id)) { this._close(id); return; }
     if (this.lastRx.has(id)) this.lastRx.set(id, Date.now());
     try {
       if (buf[0] === 0x42) {                                     // двоичный пакет: сеть ретрансляции или голос
@@ -110,21 +155,24 @@ class Net extends EventEmitter {
         return;
       }
       const j = JSON.parse(buf.toString('utf8')); const t = j.t;
+      if (t === 'x' && id.startsWith('T:')) { this._dropTunnel(id); return; }
+      if (t === 'k' && id.startsWith('T:')) { const o = this.sess.get(id); if (o && o.ready && o.peerKey !== j.p) this._dropTunnel(id); }      // собеседник начал заново
       let s = this.sess.get(id);
       if (!s) { if (t === 'k') s = this._session(id); else return; }
       if (t === 'k') {
         if (!s.ready) {
-          s.accept(j.p);
-          if (!this.trust.get(this.names.get(id) || '')) { this.lanWait.add(id); this.emit('verify', { id, name: this.names.get(id) || '?', digits: s.sas() }); }   // новое устройство: сверка кода
+          s.accept(j.p); if (id.startsWith('T:')) this._expire(id);
+          if (!this.trust.get(this._name(id))) { this.lanWait.add(id); this.emit('verify', { id, name: this._name(id) || '?', digits: s.sas() }); }   // новое устройство: сверка кода
           else this._sendId(id, s);
         }
       } else if (t === 'e' && s.ready) {
         const inner = JSON.parse(s.decrypt(Buffer.from(String(j.d), 'base64')).toString('utf8'));
+        if (inner.t === 'lp' || inner.t === 'tn') { if (this.connected.has(id) && id.startsWith('L:')) { if (inner.t === 'lp') this._onGossip(id, inner); else this._onTunnel(id, inner); } return; }
         if (inner.t === 'hb') { if (this.connected.has(id)) this.lastRx.set(id, Date.now()); return; }
         if (this.connected.has(id)) this.emit('msg', id, inner);
         else if (inner.t === 'id') this._auth(id, s, inner);
       }
-    } catch (e) { this.lan.disconnect(id); }
+    } catch (e) { this._close(id); }
   }
 
   accept(id, rememberDevice) {
@@ -136,7 +184,7 @@ class Net extends EventEmitter {
     if (held) this._auth(id, s, held);
   }
   reject(id) {
-    this.rejected.add(id);
+    this.rejected.add('L:' + id.slice(2)); if (id.startsWith('T:')) { this._close(id); return; }
     this.pending.delete(id); this.lanWait.delete(id); this.heldId.delete(id); this.sess.delete(id); this.remember.delete(id);
     this.lan.disconnect(id);
   }

@@ -98,9 +98,9 @@ function nearTab() {
   return h('div', { class: 'scroll', id: 'scroll' },
     wait.map((k) => h('div', { class: 'card click', onclick: () => openChat(k) }, h('div', { class: 'grow nm' }, '💬 ' + nameOf(k)), badge(k))),
     S.peers.length ? S.peers.map((p) => h('div', { class: 'card' },
-      h('div', { class: 'grow click', onclick: () => { if (p.connected && p.addr) openChat(p.addr); } }, h('div', { class: 'nm' }, '💬 ' + p.name), h('div', { class: 'sub' }, p.connected ? t('on') : t('search'))), badge(p.addr),
+      h('div', { class: 'grow click', onclick: () => { if (p.connected && p.addr) openChat(p.addr); } }, h('div', { class: 'nm' }, '💬 ' + p.name), h('div', { class: 'sub' }, p.reach > 0 ? t('via') + ' ' + p.reach : p.connected ? t('on') : t('search'))), badge(p.addr),
       p.connected && p.addr && !p.isContact ? btn('👤＋', 'orange', () => cmd('addContactNearby', { id: p.id }), { cls: 'small', title: t('tocon') }) : null,
-      callButtons(p.addr, p.connected ? { id: p.id, reach: 0 } : null, p.name))) : h('p', null, t('empty')),
+      callButtons(p.addr, p.connected ? { id: p.id, reach: p.reach || 0 } : null, p.name))) : h('p', null, t('empty')),
     h('div', { class: 'row', style: 'margin-top:12px' }, h('h3', { class: 'grow' }, t('groups')), btn(t('newg'), 'orange', () => { ui.newg = true; ui.gname = ''; ui.sel = new Set(); render(); })),
     S.groups.length ? S.groups.map((g) => h('div', { class: 'card click', onclick: () => openChat('g:' + g.id) }, h('div', { class: 'grow' }, h('div', { class: 'nm' }, '👥 ' + g.name), h('div', { class: 'sub' }, g.members.map((m) => m.name).join(', '))), badge('g:' + g.id))) : h('p', { class: 'note' }, t('nogroups')));
 }

@@ -65,8 +65,9 @@ class Controller extends EventEmitter {
     const n = this.net;
     const peers = n ? [...n.names.entries()].map(([id, name]) => {
       const addr = n.linkAddr.get(id) || null, c = addr && this.d.contacts[addr];
-      return { id, name, connected: n.connected.has(id), addr, isContact: !!(c && !c.implicit) };
+      return { id, name, connected: n.connected.has(id), addr, isContact: !!(c && !c.implicit), reach: 0 };
     }) : [];
+    if (n) for (const a of n.viaAddrs) { const c = this.d.contacts[a], r = this.reach(a); if (c && r > 0) peers.push({ id: 'm:' + a, name: c.name, connected: true, addr: a, isContact: true, reach: r }); }
     const contacts = Object.values(this.d.contacts).filter((c) => !c.implicit).map((c) => {
       const reach = this.reach(c.addr);
       return { addr: c.addr, name: c.name, id: this.targetFor(c.addr), online: reach >= 0, reach, later: !!c.ek, photo: !!this.d.photos[c.addr] };
@@ -92,7 +93,7 @@ class Controller extends EventEmitter {
     this.d.nick = nick; this.d.auto = true; this.store.save();
     const n = this.net = new Net(this.ident, this.trust, nick, this.netOpts);
     const m = this.mesh = new Mesh(n, this.ident, () => this.d.contacts, this.netOpts);
-    m.relay = this.d.relay;
+    m.relay = this.d.relay; n.relay = this.d.relay;
     m.onJson = (addr, j) => this._safe(() => this._onMsg('m:' + addr, j));
     m.onAudio = (addr, b) => this.host.signal({ voice: true, addr, data: b });
     m.onChange = () => this.push();
@@ -103,6 +104,7 @@ class Controller extends EventEmitter {
     n.on('change', () => this.push());
     n.on('verify', (v) => { this.verifyQ = this.verifyQ.filter((x) => x.id !== v.id); this.verifyQ.push(v); this.host.notify('Talk Wi-Fi', '🔒 ' + v.name); this.push(); });
     n.on('unverify', (id) => { this.verifyQ = this.verifyQ.filter((x) => x.id !== id); this.push(); });
+    n.on('intro', (pub, ek, nm) => { const a = Ident.addr(pub), old = this.d.contacts[a]; this.addContact(pub.toString('base64'), old && !old.implicit ? old.name : nm, ek); m.pump(a); this.push(); });
     n.on('alert', (nk) => { this.alertNick = nk; this.push(); });
     n.on('authed', (id, pub) => {
       const a = Ident.addr(pub), c = this.d.contacts[a], e = n.encPubs.get(id); this.lastAddr.set(id, a);
@@ -287,7 +289,7 @@ class Controller extends EventEmitter {
       }
       case 'clearAll': this.d.chats = {}; this.d.groups = {}; this.d.calls = []; this.d.outbox = []; this.d.acked = []; this.unread = {}; this.store.save(); this.push(); return true;
       case 'forgetTrust': this.trust.forget(String(a.nick)); this.push(); return true;
-      case 'relay': this.d.relay = !!a.on; if (this.mesh) this.mesh.relay = this.d.relay; this.store.save(); this.push(); return true;
+      case 'relay': this.d.relay = !!a.on; if (this.mesh) this.mesh.relay = this.net.relay = this.d.relay; this.store.save(); this.push(); return true;
       case 'autostart': this.d.autostart = !!a.on; if (this.host.setAutostart) this.host.setAutostart(this.d.autostart); this.store.save(); this.push(); return true;
       case 'updateApp': if (this.updater) this.updater.start(); return true;
       case 'copyId': this.host.copy(this.myId()); return true;

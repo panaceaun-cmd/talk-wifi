@@ -74,6 +74,7 @@ internal val S = mapOf(
         "dq1" to "Удалить переписку и журнал звонков с этим собеседником на этом телефоне?", "dq2" to "Удалить переписку и журнал звонков у вас и попросить собеседника удалить у себя? Если он не в сети, запрос дойдёт позже. Файлы в «Загрузках» не удаляются.",
         "privnote" to "Контакты, фото, переписка и журнал звонков хранятся только на этом телефоне в зашифрованном виде. Серверов нет.", "novideo" to "Видео работает только с контактами рядом",
         "ready" to "Готовность к звонкам", "r_notif" to "Уведомления разрешены", "r_batt" to "Без ограничений батареи (работа в фоне)", "r_fsi" to "Звонок на заблокированном экране", "fix" to "Исправить", "spk_on" to "🔊 Громко", "spk_off" to "🔈 Тихо", "mic_on" to "🎤 Микрофон", "mic_off" to "🔇 Выключен",
+        "d_title" to "Проверка связи", "d_perm" to "Нет разрешений «Устройства поблизости» / геолокации: поиск телефонов по Bluetooth не работает", "d_bt" to "Bluetooth выключен", "d_wifi" to "Wi-Fi выключен", "d_loc" to "Геолокация выключена: на этой версии Android без неё поиск по Bluetooth не работает", "d_vpn" to "Включён VPN: он может мешать поиску по Wi-Fi", "d_near" to "Ошибка поиска Bluetooth:", "relayed_near" to "через соседнее устройство (сообщения и голос)",
         "r_oem" to "Если телефон всё равно «засыпает» (Xiaomi, Huawei, Samsung…) — включите автозапуск и снимите ограничения: dontkillmyapp.com",
         "scan" to "📷 Сканировать QR-код", "myqr" to "Мой QR-код: покажите его собеседнику, чтобы он вас добавил",
         "queued" to "Контакт не в сети: сообщение сохранится и будет доставлено позже (⏳ → ✓, до 7 дней).",
@@ -105,6 +106,7 @@ internal val S = mapOf(
         "dq1" to "Delete the conversation and call log with this person on this phone?", "dq2" to "Delete the conversation and call log here and ask the other person to delete theirs? If they are offline the request arrives later. Files in Downloads are not deleted.",
         "privnote" to "Contacts, photos, chats and call log are stored only on this phone, encrypted. There are no servers.", "novideo" to "Video works only with contacts nearby",
         "ready" to "Call readiness", "r_notif" to "Notifications allowed", "r_batt" to "No battery restrictions (background work)", "r_fsi" to "Call on the lock screen", "fix" to "Fix", "spk_on" to "🔊 Speaker", "spk_off" to "🔈 Earpiece", "mic_on" to "🎤 Mic on", "mic_off" to "🔇 Mic off",
+        "d_title" to "Connection check", "d_perm" to "No Nearby devices / location permission: finding phones over Bluetooth does not work", "d_bt" to "Bluetooth is off", "d_wifi" to "Wi-Fi is off", "d_loc" to "Location is off: this Android version needs it to search over Bluetooth", "d_vpn" to "VPN is on: it may block the Wi-Fi search", "d_near" to "Bluetooth search error:", "relayed_near" to "through a nearby device (messages and voice)",
         "r_oem" to "If your phone still puts the app to sleep (Xiaomi, Huawei, Samsung…) enable autostart and remove limits: dontkillmyapp.com",
         "scan" to "📷 Scan QR code", "myqr" to "My QR code: show it to the other person so they can add you",
         "queued" to "Contact is offline: the message is saved and will be delivered later (⏳ → ✓, up to 7 days).",
@@ -233,16 +235,27 @@ class MainActivity : ComponentActivity() {
                     when (c.tab) {
                         0 -> { // ===== Рядом + группы =====
                             Text("${t["near"]}: ${c.nick}", style = MaterialTheme.typography.titleMedium)
-                            val list = c.net?.names?.entries?.filter { !it.key.startsWith("m:") } ?: emptyList()
+                            val list = c.net?.names?.entries?.filter { !it.key.startsWith("m:") || it.key.removePrefix("m:") in c.net!!.viaAddrs } ?: emptyList()
                             if (list.isEmpty()) Text(t["empty"]!!)
+                            val probs = remember(c.resumeTick, c.refreshing) { Diag.check(ctx) }
+                            val nerr = c.net?.nearbyErr ?: ""
+                            if (probs.isNotEmpty() || nerr.isNotEmpty()) Column(Modifier.fillMaxWidth().card().padding(8.dp)) {
+                                Text("⚠️ " + t["d_title"]!!, style = MaterialTheme.typography.titleSmall)
+                                probs.forEach { p -> Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text("• " + t[p.key]!!, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                                    p.fix?.let { fx -> GButton({ try { startActivity(fx) } catch (e: Exception) { } }, kind = GKind.Orange, contentPadding = PaddingValues(10.dp, 6.dp)) { Text(t["fix"]!!) } }
+                                } }
+                                if (nerr.isNotEmpty()) Text("${t["d_near"]} ${nerr.take(120)}", style = MaterialTheme.typography.bodySmall)
+                            }
                             LazyColumn(Modifier.weight(1f)) {
                                 items(list) { (pid, name) ->
                                     val ok = pid in (c.net?.connected ?: emptySet())
                                     val a = c.addrOf(pid)
                                     Row(Modifier.fillMaxWidth().card().padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                                        TextButton({ draft = ""; c.open = if (a != null && c.contacts.containsKey(a)) "c:$a" else pid }, Modifier.weight(1f)) { Text("💬 $name · ${if (ok) t["on"]!! else t["search"]!!}", fontWeight = FontWeight.Bold, color = Color(0xFF111111)) }
+                                        TextButton({ draft = ""; c.open = if (a != null && c.contacts.containsKey(a)) "c:$a" else pid }, Modifier.weight(1f)) { Text("💬 $name · ${if (pid.startsWith("m:")) t["relayed_near"]!! else if (ok) t["on"]!! else t["search"]!!}", fontWeight = FontWeight.Bold, color = Color(0xFF111111)) }
                                         if (ok && a != null && c.canAdd(a)) { GButton({ c.addContactNearby(pid) }, kind = GKind.Orange, contentPadding = PaddingValues(8.dp, 6.dp)) { Text("👤＋") } }
                                         for ((icon, m) in listOf("📞" to "a", "🎙" to "w", "🎥" to "v")) {
+                                            if (m == "v" && pid.startsWith("m:")) continue
                                             GButton({ c.ring(pid, m) }, enabled = ok && c.state == "idle", kind = kindOf(m), contentPadding = PaddingValues(8.dp)) { Text(icon) }
                                             Spacer(Modifier.width(3.dp))
                                         }
