@@ -3,14 +3,14 @@
 html, body { height: 100%; margin: 0; }
 body { font: 15px "Segoe UI", system-ui, sans-serif; color: #111; background: linear-gradient(180deg, #bde5f8, #e9f7ff 50%, #bfe8f7); }
 #app { height: 100%; display: flex; flex-direction: column; max-width: 860px; margin: 0 auto; background: rgba(255,255,255,.25); box-shadow: 0 0 30px rgba(0,60,120,.2); }
-#banner { position: relative; display: flex; align-items: center; justify-content: center; min-height: 84px; padding: 8px 100px;
-  background: linear-gradient(180deg, #e8101c, #b00311); text-align: center; }
-#banner .logo { position: absolute; left: 10px; top: 8px; width: 110px; height: auto; }
-#banner .title { font-size: 34px; font-weight: 900; font-style: italic; background: linear-gradient(180deg, #fff6b0, #ffc928 55%, #b8860b);
-  -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(2px 3px 2px #4a2e00); line-height: 1.1; }
-#banner .tag { color: #fff; font-weight: 700; font-size: 13px; margin-top: 2px; }
-#banner .lang { position: absolute; right: 12px; top: 12px; width: 46px; height: 46px; border-radius: 50%; border: 2px solid #fff; color: #fff; font-weight: 700; cursor: pointer;
-  background: linear-gradient(180deg, #5ba9ff, #1654c0); }
+#banner { background: #000; flex: none; }
+#banner .top { display: flex; align-items: center; gap: 10px; padding: 8px 10px; }
+#banner .logo { width: 26%; max-width: 210px; height: auto; flex: none; }
+#banner .mid { flex: 1; min-width: 0; display: flex; justify-content: center; }
+#banner .art { width: 100%; max-width: 420px; height: auto; border-radius: 10px; display: block; }
+#banner .strip { display: flex; align-items: center; gap: 8px; padding: 4px 12px; background: linear-gradient(180deg, #e8101c, #b00311); }
+#banner .tag { flex: 1; color: #fff; font-weight: 700; font-size: 14px; }
+#banner .lang { width: 36px; height: 36px; border-radius: 50%; border: 2px solid #fff; color: #fff; font-weight: 700; cursor: pointer; background: linear-gradient(180deg, #5ba9ff, #1654c0); }
 .body { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 8px 12px; gap: 6px; }
 .scroll { flex: 1; min-height: 0; overflow-y: auto; padding-right: 4px; }
 

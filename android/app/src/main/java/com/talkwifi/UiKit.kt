@@ -21,9 +21,7 @@ import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -78,25 +76,29 @@ fun GTab(icon: String, label: String, selected: Boolean, onClick: () -> Unit, mo
     }
 }
 
-/** Красный баннер: торговая марка Panacea Universal в левом верхнем углу, золотой заголовок, кнопка языка справа. */
+/** Шапка: на чёрном фоне слева торговая марка Panacea Universal, баннер — по центру места между ней и правым краем; ниже полоса с девизом и кнопкой языка. */
 @Composable
 fun Banner(lang: String, tagline: String, onLang: () -> Unit) {
-    val gold = Brush.verticalGradient(listOf(Color(0xFFFFF6B0), Color(0xFFFFC928), Color(0xFFB8860B)))
-    Box(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color(0xFFE8101C), Color(0xFFB00311)))).padding(horizontal = 10.dp, vertical = 8.dp)) {
-        Image(painterResource(R.drawable.panacea_logo), "Panacea Universal", Modifier.align(Alignment.TopStart).size(84.dp, 46.dp))
-        Column(Modifier.align(Alignment.Center).fillMaxWidth().padding(horizontal = 86.dp).padding(vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("Talk Wi-Fi", maxLines = 1, style = TextStyle(brush = gold, fontSize = 30.sp, fontWeight = FontWeight.Black, fontStyle = FontStyle.Italic,
-                shadow = Shadow(Color(0xFF4A2E00), Offset(2f, 3f), 4f)))
-            Text(tagline, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, maxLines = 2)
+    Column(Modifier.fillMaxWidth().background(Color.Black)) {
+        BoxWithConstraints(Modifier.fillMaxWidth().padding(8.dp)) { val logoW = minOf(maxWidth * 0.28f, 170.dp); Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Image(painterResource(R.drawable.panacea_logo), "Panacea Universal", Modifier.width(logoW).aspectRatio(LOGO_RATIO))
+            Spacer(Modifier.width(8.dp))
+            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                Image(painterResource(R.drawable.talk_banner), "Talk Wi-Fi", Modifier.widthIn(max = 420.dp).fillMaxWidth().aspectRatio(3f).clip(RoundedCornerShape(10.dp)))
+            }
+        } }
+        Row(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color(0xFFE8101C), Color(0xFFB00311)))).padding(horizontal = 10.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(tagline, Modifier.weight(1f), color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 2)
+            Box(
+                Modifier.size(40.dp).clip(CircleShape)
+                    .background(Brush.verticalGradient(listOf(Color(0xFF5BA9FF), Color(0xFF1654C0))), CircleShape).border(2.dp, Color.White, CircleShape)
+                    .clickable(onClick = onLang),
+                contentAlignment = Alignment.Center
+            ) { Text(if (lang == "ru") "EN" else "RU", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold) }
         }
-        Box(
-            Modifier.align(Alignment.TopEnd).size(44.dp).clip(CircleShape)
-                .background(Brush.verticalGradient(listOf(Color(0xFF5BA9FF), Color(0xFF1654C0))), CircleShape).border(2.dp, Color.White, CircleShape)
-                .clickable(onClick = onLang),
-            contentAlignment = Alignment.Center
-        ) { Text(if (lang == "ru") "EN" else "RU", color = Color.White, fontWeight = FontWeight.Bold) }
     }
 }
+private const val LOGO_RATIO = 1.8141f
 
 /** Белая карточка с голубой рамкой для строк списков. */
 fun Modifier.card(): Modifier = this.padding(vertical = 3.dp).clip(RoundedCornerShape(14.dp))

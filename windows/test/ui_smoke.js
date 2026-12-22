@@ -25,7 +25,7 @@ const need = (s, where) => { if (!texts().some((x) => x.includes(s))) throw new 
 const run = (c) => vm.runInContext(c, sandbox);
 (async () => {
   await new Promise((r) => setTimeout(r, 0)); stateCb({ ...S, nick: 'я' }); stateCb(S);
-  need('Talk Wi-Fi', 'Рядом'); need('Боб <script>', 'Рядом'); need('Семья', 'Рядом');
+  need('Чат, звонки и рация', 'шапка'); need('Боб <script>', 'Рядом'); need('Семья', 'Рядом');
   for (const lang of ['ru', 'en']) {
     stateCb({ ...S, lang });
     for (const [tab, s] of [[0, 'Гена'], [1, 'Дальний'], [2, '1:05'], [3, 'AAAA BBBB']]) { run(`ui.tab = ${tab}; render();`); need(s, 'вкладка ' + tab); }

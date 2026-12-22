@@ -73,9 +73,9 @@ function openChat(key) { ui.chat = key; ui.draft = ''; ui.menu = false; cmd('rea
 
 /* ---------- вид ---------- */
 function banner() {
-  return h('div', { id: 'banner' }, h('img', { class: 'logo', src: 'logo.png', alt: 'Panacea Universal' }),
-    h('div', null, h('div', { class: 'title' }, 'Talk Wi-Fi'), h('div', { class: 'tag' }, t('tagline'))),
-    h('button', { class: 'lang', onclick: () => cmd('lang', { lang: S.lang === 'ru' ? 'en' : 'ru' }) }, S.lang === 'ru' ? 'EN' : 'RU'));
+  return h('div', { id: 'banner' },
+    h('div', { class: 'top' }, h('img', { class: 'logo', src: 'logo.png', alt: 'Panacea Universal' }), h('div', { class: 'mid' }, h('img', { class: 'art', src: 'banner.jpg', alt: 'Talk Wi-Fi' }))),
+    h('div', { class: 'strip' }, h('div', { class: 'tag' }, t('tagline')), h('button', { class: 'lang', onclick: () => cmd('lang', { lang: S.lang === 'ru' ? 'en' : 'ru' }) }, S.lang === 'ru' ? 'EN' : 'RU')));
 }
 function loginView() {
   const inp = h('input', { type: 'text', id: 'nick', class: 'grow', maxlength: 20, placeholder: t('nick'), value: S.nick, onkeydown: (e) => { if (e.key === 'Enter') go(); } });
