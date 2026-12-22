@@ -1,0 +1,16 @@
+# Android
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+*.iml
+.idea/
+*.jks
+*.keystore
+keystore.properties
+# Windows / Node
+windows/node_modules/
+windows/dist/
+# системное
+.DS_Store
+Thumbs.db

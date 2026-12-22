@@ -14,7 +14,11 @@ const T = {
     fp: 'Ваш отпечаток', trusted: 'Доверенные устройства', none: '—', clear: '🗑 Очистить всю историю', clq: 'Удалить всю переписку с этого компьютера?', encOn: 'Данные на компьютере зашифрованы средствами Windows.', encOff: '⚠ Шифрование Windows недоступно: данные хранятся без шифрования.',
     privnote: 'Контакты и переписка хранятся только на этом компьютере. Серверов нет. Связь идёт по общей Wi-Fi сети.', back: 'Назад', nocam: 'Камера недоступна — звонок только со звуком.',
     upd_title: 'Обновление', upd_ver: 'Версия', upd_btn: 'Обновить приложение', upd_restart: 'Перезапустить и установить', upd_checking: 'Проверяем наличие новой версии…', upd_none: 'Установлена последняя версия', upd_down: 'Скачиваем версию', upd_ready: 'Скачано. Нажмите кнопку, чтобы перезапустить и установить.', upd_portable: 'В версии без установки обновление кнопкой недоступно: скачайте новую версию вручную.', upd_dev: 'Обновление недоступно в этой сборке (запуск из исходников или сборка не через GitHub).', upd_err: 'Не удалось обновиться:',
-    firewall: 'При первом запуске Windows спросит про доступ к сети — разрешите «частные сети».', limits: 'В Windows-версии пока нет: групповых чатов и звонков, файлов, сообщений «на потом» и связи через цепочку телефонов.' },
+    firewall: 'При первом запуске Windows спросит про доступ к сети — разрешите «частные сети».',
+    tab_calls: 'Звонки', nocalls: 'Звонков пока нет', clearcalls: 'Очистить журнал звонков', groups: 'Группы', nogroups: 'Групп пока нет', newg: '＋ Новая группа', gname: 'Название группы', pick: 'Участники (контакты и устройства рядом):', create: 'Создать', nopick: 'Сначала добавьте контакт или подключитесь к кому-нибудь рядом.', delg: 'Удалить группу у меня', dqg: 'Удалить группу и её переписку на этом компьютере?',
+    via: 'через сеть, переходов:', queued: 'Не в сети: сообщение сохранится и будет доставлено позже (⏳ → ✓, до 7 дней).', nokey: 'Не в сети. Писать «на потом» можно только контактам, с которыми вы уже соединялись.', viaNet: 'Звонок идёт через сеть устройств (только голос)', incall: 'Участников в звонке', relink: 'Связь прервалась, восстанавливаем…', mute: '🎤 Микрофон включён', unmute: '🔇 Микрофон выключен',
+    filein: 'хочет отправить файл', openf: '📂 Папка с файлами', photo: '📷 Фото', rmphoto: 'Убрать фото', myqr: 'Мой QR-код: отсканируйте его телефоном (Контакты → ＋ Контакт → Сканировать)', micErr: 'Нет доступа к микрофону. Проверьте, что он подключён и разрешён: Параметры Windows → Конфиденциальность → Микрофон.', from: 'Звонит',
+    relay: 'Работать как ретранслятор', relayinfo: 'Компьютер передаёт чужие зашифрованные пакеты дальше, чтобы сообщения и звонки доходили до тех, кто далеко. Прочитать их он не может.', relayed: 'Передано через вас, КБ', auto: 'Запускать вместе с Windows', trayinfo: 'Крестик прячет окно в значок возле часов: звонки и сообщения продолжают приходить. Полный выход — правой кнопкой по значку → «Выйти».', quit: '⏻ Отключиться от сети' },
   en: { tagline: 'Chat, calls and walkie-talkie without internet', nick: 'Your nickname', go: 'Start', near: 'Nearby', empty: 'Nobody nearby…', tab_near: 'Nearby', tab_con: 'Contacts', tab_more: 'More',
     refresh: 'Refresh connection', refreshing: 'Refreshing… searching for devices and contacts', on: 'online', search: 'searching…', offline: 'No link — waiting to reconnect',
     nocon: 'No contacts yet. Add a person by ID or from Nearby.', addc: '＋ Contact', myid: 'My ID (send it to a contact any way you like)', copy: 'Copy', paste: 'Paste',
@@ -28,12 +32,15 @@ const T = {
     fp: 'Your fingerprint', trusted: 'Trusted devices', none: '—', clear: '🗑 Clear all history', clq: 'Delete all conversations from this computer?', encOn: 'Data on this computer is encrypted with Windows.', encOff: '⚠ Windows encryption is unavailable: data is stored unencrypted.',
     privnote: 'Contacts and chats are stored only on this computer. There are no servers. Communication goes over the shared Wi-Fi network.', back: 'Back', nocam: 'Camera unavailable — audio-only call.',
     upd_title: 'Update', upd_ver: 'Version', upd_btn: 'Update the app', upd_restart: 'Restart and install', upd_checking: 'Checking for a new version…', upd_none: 'You have the latest version', upd_down: 'Downloading version', upd_ready: 'Downloaded. Press the button to restart and install.', upd_portable: 'The portable version cannot be updated with the button: download the new version manually.', upd_dev: 'Updating is unavailable in this build (run from source or not built on GitHub).', upd_err: 'Update failed:',
-    firewall: 'On first start Windows will ask about network access — allow "private networks".', limits: 'Not in the Windows version yet: group chats and calls, files, messages for offline contacts, and relaying through a chain of phones.' },
+    firewall: 'On first start Windows will ask about network access — allow "private networks".',
+    tab_calls: 'Calls', nocalls: 'No calls yet', clearcalls: 'Clear call log', groups: 'Groups', nogroups: 'No groups yet', newg: '＋ New group', gname: 'Group name', pick: 'Members (contacts and nearby devices):', create: 'Create', nopick: 'First add a contact or connect to someone nearby.', delg: 'Delete group for me', dqg: 'Delete the group and its messages on this computer?',
+    via: 'via network, hops:', queued: 'Offline: the message is saved and will be delivered later (⏳ → ✓, up to 7 days).', nokey: 'Offline. You can leave messages only for contacts you have connected to before.', viaNet: 'The call goes through a chain of devices (voice only)', incall: 'In the call', relink: 'Connection lost, reconnecting…', mute: '🎤 Microphone on', unmute: '🔇 Microphone off',
+    filein: 'wants to send a file', openf: '📂 Received files', photo: '📷 Photo', rmphoto: 'Remove photo', myqr: 'My QR code: scan it with the phone (Contacts → ＋ Contact → Scan)', micErr: 'No access to the microphone. Check that it is connected and allowed: Windows Settings → Privacy → Microphone.', from: 'Calling',
+    relay: 'Work as a relay', relayinfo: 'This computer forwards other people\'s encrypted packets so messages and calls reach farther. It cannot read them.', relayed: 'Relayed through you, KB', auto: 'Start with Windows', trayinfo: 'Closing the window hides it to the icon near the clock: calls and messages keep arriving. To exit, right-click the icon → Quit.', quit: '⏻ Go offline' },
 };
 
-let S = null, lastJson = '';
-const ui = { tab: 0, chat: null, draft: '', add: false, paste: '', addErr: false, edit: null, editName: '', wipe: null, menu: false, refreshing: false, remember: true, confirmClear: false };
-let call = null, incoming = null;
+let S = null, lastJson = '', photos = {}, photoVer = -1;
+const ui = { tab: 0, chat: null, draft: '', add: false, paste: '', addErr: false, edit: null, editName: '', wipe: null, menu: false, refreshing: false, remember: true, confirmClear: false, newg: false, gname: '', sel: new Set(), micErr: false };
 const t = (k) => (T[S ? S.lang : 'ru'][k]) || k;
 const kindOf = (m) => (m === 'w' ? 'purple' : m === 'v' ? 'navy' : 'green');
 
@@ -49,11 +56,20 @@ function h(tag, props, ...kids) {
   for (const c of kids.flat(Infinity)) if (c != null && c !== false) e.append(c && c.nodeType ? c : document.createTextNode(String(c)));
   return e;
 }
-const btn = (label, kind, onclick, o = {}) => h('button', { class: 'btn ' + kind + (o.cls ? ' ' + o.cls : ''), onclick, disabled: o.disabled }, label);
+const btn = (label, kind, onclick, o = {}) => h('button', { class: 'btn ' + kind + (o.cls ? ' ' + o.cls : ''), onclick, disabled: o.disabled, title: o.title }, label);
 const cmd = (n, a) => window.api.cmd(n, a || {});
-const nameOf = (addr) => { const c = S.contacts.find((x) => x.addr === addr); if (c) return c.name; const p = S.peers.find((x) => x.addr === addr); return p ? p.name : '?'; };
-const peerFor = (addr) => S.peers.find((p) => p.addr === addr && p.connected) || null;
+const isG = (key) => key.startsWith('g:');
+const groupBy = (key) => S.groups.find((g) => 'g:' + g.id === key) || null;
+const contact = (addr) => S.contacts.find((x) => x.addr === addr) || null;
+const nameOf = (key) => { if (isG(key)) { const g = groupBy(key); return '👥 ' + (g ? g.name : '?'); } const c = contact(key); if (c) return c.name; const p = S.peers.find((x) => x.addr === key); return p ? p.name : '?'; };
+/** Связь с адресом: { id, reach } — напрямую или через сеть; null — не в сети. */
+const linkTo = (addr) => { const c = contact(addr); if (c) return c.id ? { id: c.id, reach: c.reach } : null; const p = S.peers.find((x) => x.addr === addr && x.connected); return p ? { id: p.id, reach: 0 } : null; };
 const fmtTime = (ts) => new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+const fmtDate = (ts) => new Date(ts).toLocaleString([], { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+const badge = (key) => (S.unread[key] ? h('span', { class: 'badge' }, S.unread[key]) : null);
+const sizeOf = (n) => (n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB');
+function avatar(addr, name, cls) { const x = photos[addr]; return x ? h('img', { class: 'avatar ' + (cls || ''), src: x, alt: '' }) : h('div', { class: 'avatar ' + (cls || '') }, (name || '?').slice(0, 1).toUpperCase()); }
+function openChat(key) { ui.chat = key; ui.draft = ''; ui.menu = false; cmd('read', { key }); render(); const d = document.getElementById('draft'); if (d) d.focus(); }
 
 /* ---------- вид ---------- */
 function banner() {
@@ -65,201 +81,158 @@ function loginView() {
   const inp = h('input', { type: 'text', id: 'nick', class: 'grow', maxlength: 20, placeholder: t('nick'), value: S.nick, onkeydown: (e) => { if (e.key === 'Enter') go(); } });
   const go = () => { if (inp.value.trim()) cmd('start', { nick: inp.value }); };
   return h('div', { class: 'body' }, h('h3', null, t('nick')), h('div', { class: 'row' }, inp, btn(t('go'), 'green', go)),
-    h('p', { class: 'note' }, t('firewall')), h('p', { class: 'note' }, t('limits')));
+    h('p', { class: 'note' }, t('firewall')), h('p', { class: 'note' }, t('trayinfo')));
 }
-function callButtons(addr, id, name, small) {
-  const online = !!id && !call;
-  return ['a', 'w', 'v'].map((m) => btn(m === 'a' ? '📞' : m === 'w' ? '🎙' : '🎥', kindOf(m), (e) => { e.stopPropagation(); ring(addr, id, name, m); }, { disabled: !online, cls: small ? 'small' : '' }));
+const ICONS = { a: '📞', w: '🎙', v: '🎥' };
+function callButtons(addr, link, name) {
+  return ['a', 'w', 'v'].map((m) => btn(ICONS[m], kindOf(m), (e) => { e.stopPropagation(); if (link) ring(addr, link.id, name, m); }, { disabled: !link || !!call || (m === 'v' && link.reach > 0), cls: 'small' }));
 }
 function tabsBar() {
-  return h('div', { class: 'tabs' }, [['📡', 'tab_near'], ['👤', 'tab_con'], ['⚙️', 'tab_more']].map(([ic, k], i) =>
-    h('div', { class: 'tab' + (ui.tab === i ? ' sel' : ''), onclick: () => { ui.tab = i; render(); } }, h('span', { class: 'ico' }, ic), t(k))));
+  const un = Object.keys(S.unread).length;
+  return h('div', { class: 'tabs' }, [['📡', 'tab_near'], ['👤', 'tab_con'], ['📞', 'tab_calls'], ['⚙️', 'tab_more']].map(([ic, k], i) =>
+    h('div', { class: 'tab' + (ui.tab === i ? ' sel' : ''), onclick: () => { ui.tab = i; render(); } }, h('span', { class: 'ico' }, ic), t(k), i === 0 && un ? h('span', { class: 'badge' }, un) : null)));
 }
 function nearTab() {
-  const list = S.peers;
-  return h('div', { class: 'scroll' }, list.length ? list.map((p) => h('div', { class: 'card' },
-    h('div', { class: 'grow click', onclick: () => { if (p.connected && p.addr) { ui.chat = p.addr; render(); } } }, h('div', { class: 'nm' }, '💬 ' + p.name), h('div', { class: 'sub' }, p.connected ? t('on') : t('search'))),
-    p.connected && p.addr && !p.isContact ? btn('👤＋', 'orange', () => cmd('addContactNearby', { id: p.id }), { cls: 'small' }) : null,
-    callButtons(p.addr, p.connected ? p.id : null, p.name, true))) : h('p', null, t('empty')));
+  const known = new Set(S.peers.filter((p) => p.connected).map((p) => p.addr));
+  const wait = Object.keys(S.unread).filter((k) => !isG(k) && !known.has(k));        // непрочитанное от тех, кто уже ушёл из сети
+  return h('div', { class: 'scroll', id: 'scroll' },
+    wait.map((k) => h('div', { class: 'card click', onclick: () => openChat(k) }, h('div', { class: 'grow nm' }, '💬 ' + nameOf(k)), badge(k))),
+    S.peers.length ? S.peers.map((p) => h('div', { class: 'card' },
+      h('div', { class: 'grow click', onclick: () => { if (p.connected && p.addr) openChat(p.addr); } }, h('div', { class: 'nm' }, '💬 ' + p.name), h('div', { class: 'sub' }, p.connected ? t('on') : t('search'))), badge(p.addr),
+      p.connected && p.addr && !p.isContact ? btn('👤＋', 'orange', () => cmd('addContactNearby', { id: p.id }), { cls: 'small', title: t('tocon') }) : null,
+      callButtons(p.addr, p.connected ? { id: p.id, reach: 0 } : null, p.name))) : h('p', null, t('empty')),
+    h('div', { class: 'row', style: 'margin-top:12px' }, h('h3', { class: 'grow' }, t('groups')), btn(t('newg'), 'orange', () => { ui.newg = true; ui.gname = ''; ui.sel = new Set(); render(); })),
+    S.groups.length ? S.groups.map((g) => h('div', { class: 'card click', onclick: () => openChat('g:' + g.id) }, h('div', { class: 'grow' }, h('div', { class: 'nm' }, '👥 ' + g.name), h('div', { class: 'sub' }, g.members.map((m) => m.name).join(', '))), badge('g:' + g.id))) : h('p', { class: 'note' }, t('nogroups')));
 }
+const reachText = (c) => (c.reach === 0 ? t('direct') : c.reach > 0 ? t('via') + ' ' + c.reach : t('offl'));
 function contactsTab() {
-  return h('div', { class: 'scroll' },
+  return h('div', { class: 'scroll', id: 'scroll' },
     h('div', { class: 'row' }, h('h3', { class: 'grow' }, t('tab_con')), btn(t('addc'), 'orange', () => { ui.add = true; ui.paste = ''; ui.addErr = false; render(); })),
-    S.contacts.length ? S.contacts.slice().sort((a, b) => a.name.localeCompare(b.name)).map((c) => h('div', { class: 'card click', onclick: () => { ui.chat = c.addr; render(); } },
-      h('div', { class: 'avatar' }, c.name.slice(0, 1).toUpperCase()), h('div', { class: 'grow' }, h('div', { class: 'nm' }, c.name), h('div', { class: 'sub' }, c.online ? t('direct') : t('offl'))),
-      callButtons(c.addr, c.id, c.name, true), btn('✏', 'light', (e) => { e.stopPropagation(); ui.edit = c.addr; ui.editName = c.name; render(); }, { cls: 'small' }))) : h('p', null, t('nocon')));
+    S.contacts.length ? S.contacts.slice().sort((a, b) => a.name.localeCompare(b.name)).map((c) => h('div', { class: 'card click', onclick: () => openChat(c.addr) },
+      avatar(c.addr, c.name), h('div', { class: 'grow' }, h('div', { class: 'nm' }, c.name), h('div', { class: 'sub' }, reachText(c))), badge(c.addr),
+      callButtons(c.addr, linkTo(c.addr), c.name), btn('✏', 'light', (e) => { e.stopPropagation(); ui.edit = c.addr; ui.editName = c.name; render(); }, { cls: 'small' }))) : h('p', null, t('nocon')));
 }
+function callsTab() {
+  const arrow = { out: '↗', in: '↙', miss: '✖' };
+  return h('div', { class: 'scroll', id: 'scroll' }, S.calls.length ? S.calls.map((r) => h('div', { class: 'card' },
+    h('div', { class: 'arrow ' + r.dir }, arrow[r.dir] || ''), h('div', { class: 'grow' }, h('div', { class: 'nm' }, (contact(r.key) ? contact(r.key).name : r.name) + (r.mode === 'a' ? '' : ' ' + ICONS[r.mode])),
+      h('div', { class: 'sub' }, fmtDate(r.t) + (r.dur ? ' · ' + Math.floor(r.dur / 60) + ':' + String(r.dur % 60).padStart(2, '0') : ''))), btn('✖', 'light', () => cmd('deleteCall', { t: r.t }), { cls: 'small' }))) : h('p', null, t('nocalls')),
+  S.calls.length ? btn(t('clearcalls'), 'light', () => cmd('clearCalls')) : null);
+}
+const check = (label, on, f) => h('label', { class: 'row' }, h('input', { type: 'checkbox', checked: on, onchange: (e) => f(e.target.checked) }), h('b', null, label));
 function moreTab() {
   const u = S.update || { s: 'dev' };
   const status = { checking: t('upd_checking'), none: t('upd_none'), downloading: t('upd_down') + ' ' + (u.newVersion || '') + ': ' + (u.pct || 0) + '%', ready: t('upd_ready'), portable: t('upd_portable'), dev: t('upd_dev'), error: t('upd_err') + ' ' + (u.err || '') }[u.s] || '';
-  return h('div', { class: 'scroll' }, h('div', { class: 'card', style: 'display:block' },
+  return h('div', { class: 'scroll', id: 'scroll' }, h('div', { class: 'card', style: 'display:block' },
     h('h3', null, t('upd_title')), h('p', { class: 'note' }, t('upd_ver') + ': ' + (S.version || '')), status ? h('p', { class: 'note' }, status) : null,
     btn('🔄 ' + (u.s === 'ready' ? t('upd_restart') : t('upd_btn')), 'green', () => cmd('updateApp'), { cls: 'big', disabled: ['checking', 'downloading', 'dev', 'portable'].includes(u.s) }),
+    h('hr'), check(t('auto'), S.autostart, (on) => cmd('autostart', { on })), h('p', { class: 'note' }, t('trayinfo')),
+    check(t('relay'), S.relay, (on) => cmd('relay', { on })), h('p', { class: 'note' }, t('relayinfo') + ' ' + t('relayed') + ': ' + S.relayKb), btn(t('openf'), 'light', () => cmd('openFolder')),
     h('hr'), h('p', { class: 'note' }, t('privnote')), h('p', { class: 'note' }, S.encrypted ? t('encOn') : t('encOff')),
     h('p', { class: 'note' }, t('fp') + ': ' + S.fp), h('h3', null, t('trusted')),
     S.trusted.length ? S.trusted.map((x) => h('div', { class: 'row' }, h('span', { class: 'grow note' }, x.nick + ' · ' + x.fp), btn('✖', 'light', () => cmd('forgetTrust', { nick: x.nick }), { cls: 'small' }))) : h('p', { class: 'note' }, t('none')),
-    h('p', { class: 'note' }, t('limits')), btn(t('clear'), 'light', () => { ui.confirmClear = true; render(); })));
+    h('div', { class: 'row', style: 'margin-top:10px' }, btn(t('clear'), 'light', () => { ui.confirmClear = true; render(); }), btn(t('quit'), 'red', () => { if (call) endCall(true); cmd('stop'); }))));
 }
+const MARK = { ok: ' ✓', wait: ' ⏳', fail: ' ✗' };
 function chatView() {
-  const addr = ui.chat; const p = peerFor(addr); const msgs = S.chats[addr] || []; const isC = S.contacts.some((c) => c.addr === addr);
-  const send = () => { const el = document.getElementById('draft'); const x = ui.draft.trim(); if (x && p) { cmd('chat', { addr, text: x }); ui.draft = ''; if (el) el.value = ''; } };
+  const key = ui.chat, grp = isG(key) ? groupBy(key) : null, c = contact(key), link = grp ? null : linkTo(key), msgs = S.chats[key] || [];
+  const near = grp ? grp.members.some((m) => !m.me && m.reach === 0) : !!link && link.reach === 0, online = grp ? grp.members.some((m) => !m.me && m.reach >= 0) : !!link;
+  const can = !!grp || online || !!(c && c.later);
+  const send = () => { const el = document.getElementById('draft'); const x = ui.draft.trim(); if (x && can) { cmd('chat', { addr: key, text: x }); ui.draft = ''; if (el) el.value = ''; } };
+  const item = (label, kind, f) => btn(label, kind, () => { ui.menu = false; f(); render(); });
   return h('div', { class: 'body' },
-    h('div', { class: 'row' }, btn('←', 'light', () => { ui.chat = null; ui.menu = false; render(); }, { cls: 'small' }), h('h3', { class: 'grow' }, nameOf(addr)),
-      callButtons(addr, p ? p.id : null, nameOf(addr), true),
+    h('div', { class: 'row' }, btn('←', 'light', () => { ui.chat = null; ui.menu = false; render(); }, { cls: 'small' }), c ? avatar(key, c.name) : null, h('div', { class: 'grow', style: 'min-width:0' }, h('h3', { class: 'nm' }, nameOf(key)), grp ? h('div', { class: 'note' }, grp.members.map((m) => m.name + (m.me || m.reach >= 0 ? ' 🟢' : '')).join(', ')) : null),
+      grp ? ['a', 'w', 'v'].map((m) => btn(ICONS[m], kindOf(m), () => ringGroup(grp.id, m), { disabled: !online || !!call, cls: 'small' })) : callButtons(key, link, nameOf(key)),
       h('div', { style: 'position:relative' }, btn('⋮', 'light', () => { ui.menu = !ui.menu; render(); }, { cls: 'small' }),
-        ui.menu ? h('div', { style: 'position:absolute;right:0;top:40px;background:#fff;border:2px solid #86bfea;border-radius:12px;padding:6px;z-index:10;display:flex;flex-direction:column;gap:6px;min-width:190px' },
-          !isC && p ? btn(t('tocon'), 'orange', () => { ui.menu = false; cmd('addContactNearby', { id: p.id }); }) : null,
-          btn(t('delme'), 'light', () => { ui.menu = false; ui.wipe = { addr, both: false }; render(); }),
-          btn(t('delboth'), 'light', () => { ui.menu = false; ui.wipe = { addr, both: true }; render(); })) : null)),
-    p ? null : h('div', { class: 'note', style: 'color:#b00020;font-weight:700' }, t('offline')),
-    h('div', { class: 'msgs', id: 'msgs' }, msgs.map((m) => h('div', { class: 'm' + (m.m ? ' me' : '') }, m.x, h('small', null, fmtTime(m.t))))),
-    h('div', { class: 'row' }, h('input', { type: 'text', id: 'draft', class: 'grow', placeholder: t('msg'), value: ui.draft, disabled: !p,
-      oninput: (e) => { ui.draft = e.target.value; }, onkeydown: (e) => { if (e.key === 'Enter') send(); } }), btn(t('send'), 'green', send, { disabled: !p })));
+        ui.menu ? h('div', { class: 'menu' },
+          !c && link ? item(t('tocon'), 'orange', () => cmd('addContactNearby', { id: link.id })) : null,
+          item(grp ? t('delg') : t('delme'), 'light', () => { ui.wipe = { addr: key, both: false }; }),
+          grp ? null : item(t('delboth'), 'light', () => { ui.wipe = { addr: key, both: true }; })) : null)),
+    link && link.reach > 0 ? h('div', { class: 'note' }, t('via') + ' ' + link.reach) : null,
+    online ? null : h('div', { class: 'note', style: 'color:#b00020;font-weight:700' }, can ? t('queued') : c ? t('nokey') : t('offline')),
+    h('div', { class: 'msgs', id: 'msgs' }, msgs.map((m) => h('div', { class: 'm' + (m.m ? ' me' : '') }, m.x, h('small', null, fmtTime(m.t) + (m.s ? MARK[m.s] : ''))))),
+    S.progress.map((p) => h('div', { class: 'note' }, '📎 ' + p.name + ' · ' + p.pct + '%', h('progress', { max: 100, value: p.pct, style: 'width:100%' }))),
+    h('div', { class: 'row' }, btn('📎', 'light', () => cmd('pickFile', { key }), { disabled: !near }),
+      h('input', { type: 'text', id: 'draft', class: 'grow', maxlength: 2000, placeholder: t('msg'), value: ui.draft, disabled: !can,
+        oninput: (e) => { ui.draft = e.target.value; }, onkeydown: (e) => { if (e.key === 'Enter' && !e.isComposing) send(); } }), btn(t('send'), 'green', send, { disabled: !can })));
 }
 function dialog(title, content, buttons) { return h('div', { class: 'overlay' }, h('div', { class: 'dlg' }, h('h2', null, title), content, h('div', { class: 'btns' }, buttons))); }
+/** Выбранное фото сжимается до квадрата 256×256 прямо здесь и хранится только на этом компьютере. */
+async function setPhoto(addr, file) {
+  try {
+    const b = await createImageBitmap(file), n = Math.min(b.width, b.height), cv = h('canvas', { width: 256, height: 256 });
+    cv.getContext('2d').drawImage(b, (b.width - n) / 2, (b.height - n) / 2, n, n, 0, 0, 256, 256); await cmd('setPhoto', { addr, data: cv.toDataURL('image/jpeg', 0.85) });
+  } catch (e) { /* не картинка */ }
+}
 function dialogs() {
-  const out = [];
+  const out = [], close = (k, v) => () => { ui[k] = v; render(); };
+  if (ui.wipe) { const g = isG(ui.wipe.addr); out.push(dialog(g ? t('delg') : ui.wipe.both ? t('delboth') : t('delme'), h('p', null, g ? t('dqg') : ui.wipe.both ? t('dq2') : t('dq1')),
+    [btn(t('cancel'), 'light', close('wipe', null)), btn(t('yes'), 'green', () => { const w = ui.wipe; ui.wipe = null; ui.chat = null; if (g) cmd('deleteGroup', { gid: w.addr.slice(2) }); else cmd('wipe', w); render(); })])); }
+  if (ui.confirmClear) out.push(dialog(t('clear'), h('p', null, t('clq')), [btn(t('cancel'), 'light', close('confirmClear', false)), btn(t('yes'), 'green', () => { ui.confirmClear = false; cmd('clearAll'); render(); })]));
+  if (ui.newg) {
+    const c = S.contacts.map((x) => [x.addr, x.name]).concat(S.peers.filter((p) => p.connected && p.addr && !p.isContact).map((p) => [p.addr, p.name]));
+    out.push(dialog(t('newg'), h('div', null, h('input', { type: 'text', id: 'gname', style: 'width:100%', maxlength: 30, placeholder: t('gname'), value: ui.gname, oninput: (e) => { ui.gname = e.target.value; } }), h('p', null, c.length ? t('pick') : t('nopick')),
+      c.map(([a, n]) => h('label', { class: 'row' }, h('input', { type: 'checkbox', checked: ui.sel.has(a), onchange: (e) => { if (e.target.checked) ui.sel.add(a); else ui.sel.delete(a); } }), n))),
+    [btn(t('cancel'), 'light', close('newg', false)), btn(t('create'), 'green', async () => { if (!ui.gname.trim() || !ui.sel.size) return; const id = await cmd('createGroup', { name: ui.gname, sel: [...ui.sel] }); if (id) { ui.newg = false; render(); } })]));
+  }
+  if (ui.add) {
+    const near = S.peers.filter((p) => p.connected && p.addr && !p.isContact);
+    out.push(dialog(t('addc'), h('div', null, S.qr ? h('div', { style: 'text-align:center' }, h('p', { class: 'note' }, t('myqr')), h('img', { class: 'qr', src: S.qr, alt: 'QR' })) : null,
+      h('p', { class: 'note' }, t('myid')), h('textarea', { class: 'idbox', readonly: true }, S.myId), btn(t('copy'), 'light', () => cmd('copyId'), { cls: 'small' }),
+      h('p', null, t('pasteid')), h('textarea', { class: 'idbox grow', id: 'pasteid', value: ui.paste, oninput: (e) => { ui.paste = e.target.value; ui.addErr = false; } }),
+      ui.addErr ? h('p', { style: 'color:#b00020' }, t('bad')) : null,
+      near.length ? h('div', null, h('h3', null, t('fromnear')), near.map((p) => h('div', { class: 'row' }, h('span', { class: 'grow' }, p.name), btn('＋', 'green', () => { cmd('addContactNearby', { id: p.id }); }, { cls: 'small' })))) : null),
+      [btn(t('cancel'), 'light', close('add', false)),
+        btn(t('add'), 'green', async () => { ui.addErr = !(await cmd('addContactById', { text: ui.paste })); if (!ui.addErr) ui.add = false; render(); })]));
+  }
+  if (ui.edit) {
+    const c = contact(ui.edit);
+    if (!c) ui.edit = null; else {
+      const pick = h('input', { type: 'file', accept: 'image/*', style: 'display:none', onchange: (e) => { if (e.target.files[0]) setPhoto(c.addr, e.target.files[0]); } });
+      out.push(dialog(t('edit'), h('div', null, h('div', { class: 'row' }, avatar(c.addr, c.name, 'large'), pick, btn(t('photo'), 'light', () => pick.click()), c.photo ? btn(t('rmphoto'), 'light', () => cmd('setPhoto', { addr: c.addr })) : null),
+        h('p', null, t('name')), h('input', { type: 'text', id: 'ename', style: 'width:100%', maxlength: 30, value: ui.editName, oninput: (e) => { ui.editName = e.target.value; } }),
+        h('p', { class: 'note' }, 'ID: ' + c.addr.slice(0, 16)), btn(t('delc'), 'red', () => { cmd('deleteContact', { addr: c.addr }); ui.edit = null; if (ui.chat === c.addr) ui.chat = null; render(); })),
+      [btn(t('cancel'), 'light', close('edit', null)), btn(t('save'), 'green', () => { cmd('renameContact', { addr: c.addr, name: ui.editName }); ui.edit = null; render(); })]));
+    }
+  }
+  if (S.offer) out.push(dialog('📎 ' + S.offer.from + ' ' + t('filein'), h('p', null, S.offer.name + ' · ' + sizeOf(S.offer.size)), [btn(t('no'), 'red', () => cmd('offer', { accept: false })), btn(t('yes'), 'green', () => cmd('offer', { accept: true }))]));
+  if (ui.micErr) out.push(dialog('🎤', h('p', null, t('micErr')), [btn(t('ok'), 'green', close('micErr', false))]));
+  if (S.alert) out.push(dialog(t('alertT'), h('p', null, '«' + S.alert + '» ' + t('alertQ')), [btn(t('ok'), 'green', () => cmd('dismissAlert'))]));
   if (S.verify) out.push(dialog(t('vt'), h('div', null, h('div', null, S.verify.name), h('div', null, t('vq')), h('div', { class: 'digits' }, S.verify.digits),
     h('label', null, h('input', { type: 'checkbox', checked: ui.remember, onchange: (e) => { ui.remember = e.target.checked; } }), ' ' + t('rem'))),
     [btn(t('vn'), 'red', () => cmd('verify', { accept: false })), btn(t('vy'), 'green', () => cmd('verify', { accept: true, remember: ui.remember }))]));
-  if (S.alert) out.push(dialog(t('alertT'), h('p', null, '«' + S.alert + '» ' + t('alertQ')), [btn(t('ok'), 'green', () => cmd('dismissAlert'))]));
-  if (incoming) out.push(dialog(t('inc_' + incoming.mode) + ': ' + incoming.name, h('p', null, '📞'), [btn(t('no'), 'red', declineCall), btn(t('yes'), 'green', acceptCall)]));
-  if (ui.wipe) out.push(dialog(ui.wipe.both ? t('delboth') : t('delme'), h('p', null, ui.wipe.both ? t('dq2') : t('dq1')),
-    [btn(t('cancel'), 'light', () => { ui.wipe = null; render(); }), btn(t('yes'), 'green', () => { const w = ui.wipe; ui.wipe = null; ui.chat = null; cmd('wipe', w); })]));
-  if (ui.confirmClear) out.push(dialog(t('clear'), h('p', null, t('clq')), [btn(t('cancel'), 'light', () => { ui.confirmClear = false; render(); }), btn(t('yes'), 'green', () => { ui.confirmClear = false; cmd('clearAll'); })]));
-  if (ui.add) {
-    const near = S.peers.filter((p) => p.connected && p.addr && !p.isContact);
-    out.push(dialog(t('addc'), h('div', null, h('p', { class: 'note' }, t('myid')), h('textarea', { class: 'idbox', readonly: true }, S.myId),
-      btn(t('copy'), 'light', () => cmd('copyId'), { cls: 'small' }),
-      h('p', null, t('pasteid')), h('textarea', { class: 'idbox grow', id: 'pasteid', oninput: (e) => { ui.paste = e.target.value; ui.addErr = false; } }, ui.paste),
-      ui.addErr ? h('p', { style: 'color:#b00020' }, t('bad')) : null,
-      near.length ? h('div', null, h('h3', null, t('fromnear')), near.map((p) => h('div', { class: 'row' }, h('span', { class: 'grow' }, p.name), btn('＋', 'green', () => { cmd('addContactNearby', { id: p.id }); }, { cls: 'small' })))) : null),
-      [btn(t('cancel'), 'light', () => { ui.add = false; render(); }),
-        btn(t('add'), 'green', async () => { if (await cmd('addContactById', { text: ui.paste })) { ui.add = false; render(); } else { ui.addErr = true; render(); } })]));
-  }
-  if (ui.edit) {
-    const c = S.contacts.find((x) => x.addr === ui.edit);
-    if (!c) ui.edit = null; else out.push(dialog(t('edit'), h('div', null, h('p', null, t('name')), h('input', { type: 'text', class: 'grow', style: 'width:100%', maxlength: 20, value: ui.editName, oninput: (e) => { ui.editName = e.target.value; } }),
-      h('p', { class: 'note' }, 'ID: ' + c.addr.slice(0, 16)), btn(t('delc'), 'red', () => { cmd('deleteContact', { addr: c.addr }); ui.edit = null; })),
-      [btn(t('cancel'), 'light', () => { ui.edit = null; render(); }), btn(t('save'), 'green', () => { cmd('renameContact', { addr: c.addr, name: ui.editName }); ui.edit = null; })]));
-  }
+  if (incoming) out.push(dialog(t('inc_' + incoming.mode) + ': ' + incoming.name, h('p', null, incoming.gid ? t('from') + ': ' + incoming.from : '📞'), [btn(t('no'), 'red', declineCall), btn(t('yes'), 'green', acceptCall)]));
   return out;
 }
 function render() {
   if (!S) return;
   const root = document.getElementById('app');
   const act = document.activeElement; const keep = act && act.id; const pos = act && act.selectionStart;
+  const old = document.getElementById('scroll'), top = old && old.dataset && old.dataset.tab === String(ui.tab) ? old.scrollTop : 0;
+  const om = document.getElementById('msgs'), stick = !om || om.dataset.key !== ui.chat || om.scrollHeight - om.scrollTop - om.clientHeight < 60, mtop = om ? om.scrollTop : 0;
   const kids = [banner()];
   if (!S.started) kids.push(loginView());
   else if (ui.chat) kids.push(chatView());
   else {
     const body = h('div', { class: 'body' }, tabsBar());
-    if (ui.tab !== 2) body.append(btn(ui.refreshing ? t('refreshing') : '🔄 ' + t('refresh'), 'green', doRefresh, { cls: 'big', disabled: ui.refreshing }));
-    body.append(ui.tab === 0 ? nearTab() : ui.tab === 1 ? contactsTab() : moreTab());
+    if (ui.tab < 2) body.append(btn(ui.refreshing ? t('refreshing') : '🔄 ' + t('refresh'), 'green', doRefresh, { cls: 'big', disabled: ui.refreshing }));
+    body.append([nearTab, contactsTab, callsTab, moreTab][ui.tab]());
     kids.push(body);
   }
   root.replaceChildren(...kids, ...dialogs());
-  const m = document.getElementById('msgs'); if (m) m.scrollTop = m.scrollHeight;
+  const m = document.getElementById('msgs'); if (m) { m.dataset.key = ui.chat; m.scrollTop = stick ? m.scrollHeight : mtop; }
+  const sc = document.getElementById('scroll'); if (sc && sc.dataset) { sc.dataset.tab = String(ui.tab); sc.scrollTop = top; }
   if (keep) { const el = document.getElementById(keep); if (el) { el.focus(); try { el.setSelectionRange(pos, pos); } catch (e) { /* не текстовое поле */ } } }
 }
 function doRefresh() { ui.refreshing = true; render(); cmd('refresh'); setTimeout(() => { ui.refreshing = false; render(); }, 6000); }
 
-/* ---------- звонки (WebRTC; сигналы идут через зашифрованную связь, формат совместим с Android) ---------- */
-async function startMedia(c) {
-  const audio = { echoCancellation: true, noiseSuppression: true };
-  let s;
-  try { s = await navigator.mediaDevices.getUserMedia({ audio, video: c.mode === 'v' ? { width: 640, height: 480 } : false }); }
-  catch (e) {
-    if (c.mode !== 'v') throw e;
-    s = await navigator.mediaDevices.getUserMedia({ audio, video: false }); c.noCam = true;     // камеры нет — звонок только со звуком
-  }
-  if (c.mode === 'w') s.getAudioTracks().forEach((x) => { x.enabled = false; });                 // рация: микрофон выключен до нажатия
-  return s;
+function onState(s) {
+  const j = JSON.stringify(s); if (j === lastJson) return; lastJson = j; S = s;
+  if (!S.started || (ui.chat && isG(ui.chat) && !groupBy(ui.chat))) ui.chat = null;
+  if (ui.chat && S.unread[ui.chat] && document.hasFocus()) cmd('read', { key: ui.chat });
+  if (S.photoVer !== photoVer) { photoVer = S.photoVer; cmd('photos').then((p) => { photos = p || {}; render(); }); }
+  render();
 }
-function makePc() {
-  const c = call; const pc = new RTCPeerConnection({ iceServers: [] });
-  c.stream.getTracks().forEach((x) => pc.addTrack(x, c.stream));
-  pc.onicecandidate = (e) => { if (e.candidate) cmd('send', { id: c.id, obj: { t: 'ice', m: e.candidate.sdpMid, i: e.candidate.sdpMLineIndex, s: e.candidate.candidate } }); };
-  pc.ontrack = (e) => {
-    c.remote = e.streams[0] || new MediaStream([e.track]);
-    document.getElementById('remoteAudio').srcObject = c.remote;
-    const v = document.getElementById('remoteVideo'); if (v && v.srcObject !== c.remote) v.srcObject = c.remote;
-  };
-  pc.oniceconnectionstatechange = async () => {            // автовосстановление: звонящий перезапускает соединение
-    if (pc.iceConnectionState === 'failed' && c.role === 'caller' && call === c) { try { pc.restartIce(); const o = await pc.createOffer({ iceRestart: true }); await pc.setLocalDescription(o); cmd('send', { id: c.id, obj: { t: 'offer', s: o.sdp } }); } catch (e) { /* ждём */ } }
-  };
-  c.pc = pc; return pc;
-}
-async function flushIce(c) { for (const x of c.pending) await c.pc.addIceCandidate(x).catch(() => {}); c.pending = []; }
-function ring(addr, id, name, mode) {
-  if (call || !id) return;
-  call = { id, addr, name, mode, role: 'caller', state: 'ringing', pending: [], talking: false, started: 0 };
-  cmd('send', { id, obj: { t: 'ring', m: mode } }); renderCall();
-}
-async function acceptCall() {
-  const inc = incoming; incoming = null;
-  call = { id: inc.id, addr: inc.addr, name: inc.name, mode: inc.mode, role: 'callee', state: 'talk', pending: [], talking: false, started: Date.now() };
-  const c = call;
-  c.ready = startMedia(c).then((s) => { c.stream = s; }); c.ready.catch(() => { if (call === c) endCall(true); });
-  cmd('send', { id: c.id, obj: { t: 'yes' } }); renderCall(); render();
-}
-function declineCall() { cmd('send', { id: incoming.id, obj: { t: 'no' } }); incoming = null; render(); }
-function endCall(notify) {
-  const c = call; if (!c) return; call = null;
-  if (notify) cmd('send', { id: c.id, obj: { t: 'bye' } });
-  try { c.pc && c.pc.close(); } catch (e) { /* ignore */ }
-  if (c.stream) c.stream.getTracks().forEach((x) => x.stop());
-  document.getElementById('remoteAudio').srcObject = null; renderCall(); render();
-}
-function setTalking(on) { if (!call || call.mode !== 'w' || !call.stream) return; call.talking = on; call.stream.getAudioTracks().forEach((x) => { x.enabled = on; }); renderCall(); }
-window.api.onSignal(async (m) => {
-  const o = m.obj || {};
-  try {
-    if (o.t === 'ring') {
-      if (call || incoming) { cmd('send', { id: m.id, obj: { t: 'no' } }); return; }
-      incoming = { id: m.id, addr: m.addr, name: m.name, mode: ['a', 'w', 'v'].includes(o.m) ? o.m : 'a' }; render();
-    } else if (o.t === 'yes' && call && call.role === 'caller' && call.state === 'ringing' && call.id === m.id) {
-      const c = call; c.state = 'talk'; c.started = Date.now(); renderCall();
-      c.stream = await startMedia(c); makePc();
-      const off = await c.pc.createOffer(); await c.pc.setLocalDescription(off); cmd('send', { id: c.id, obj: { t: 'offer', s: off.sdp } });
-    } else if ((o.t === 'no' || o.t === 'bye' || o.t === 'down')) {
-      if (call && call.id === m.id) endCall(false); else if (incoming && incoming.id === m.id) { incoming = null; render(); }
-    } else if (o.t === 'offer' && call && call.id === m.id && call.role === 'callee') {
-      await call.ready; const c = call; if (!c) return; if (!c.pc) makePc();
-      await c.pc.setRemoteDescription({ type: 'offer', sdp: String(o.s) }); await flushIce(c);
-      const ans = await c.pc.createAnswer(); await c.pc.setLocalDescription(ans); cmd('send', { id: c.id, obj: { t: 'answer', s: ans.sdp } });
-    } else if (o.t === 'answer' && call && call.pc && call.id === m.id) {
-      await call.pc.setRemoteDescription({ type: 'answer', sdp: String(o.s) }); await flushIce(call);
-    } else if (o.t === 'ice' && call && call.id === m.id) {
-      const cand = { candidate: String(o.s), sdpMid: o.m, sdpMLineIndex: o.i };
-      if (call.pc && call.pc.remoteDescription) await call.pc.addIceCandidate(cand).catch(() => {}); else call.pending.push(cand);
-    }
-  } catch (e) { endCall(true); }
-});
-function renderCall() {
-  const layer = document.getElementById('callLayer');
-  if (!call) { layer.replaceChildren(); return; }
-  const c = call; const vid = c.mode === 'v' && !c.noCam;
-  const kids = [h('div', { class: 'callname' }, (c.mode === 'v' ? '🎥 ' : c.mode === 'w' ? '🎙 ' : '📞 ') + c.name),
-    h('div', { id: 'ctimer' }, c.state === 'ringing' ? t('ringing') : t('talk')), c.noCam ? h('div', { class: 'note' }, t('nocam')) : null];
-  if (vid) {
-    const rv = h('video', { id: 'remoteVideo', autoplay: true, playsinline: true }); const lv = h('video', { id: 'localVideo', autoplay: true, playsinline: true, muted: true });
-    rv.muted = true;                                              // звук собеседника играет через отдельный <audio>
-    if (c.remote) rv.srcObject = c.remote; if (c.stream) { lv.srcObject = c.stream; lv.muted = true; }
-    kids.push(h('div', { class: 'vids' }, rv, lv));
-  } else kids.push(h('div', { style: 'flex:1' }));
-  if (c.mode === 'w' && c.state === 'talk') {
-    kids.push(h('div', { class: 'note' }, t('wmode')));
-    const b = btn(c.talking ? t('speak') : t('hold'), c.talking ? 'red' : 'green', () => {}, { cls: 'ptt' });
-    b.addEventListener('mousedown', () => setTalking(true)); b.addEventListener('mouseup', () => setTalking(false)); b.addEventListener('mouseleave', () => setTalking(false));
-    kids.push(b);
-  }
-  kids.push(btn(t('hang'), 'red', () => endCall(true), { cls: 'big' }));
-  layer.replaceChildren(h('div', { class: 'call' }, ...kids));
-}
-window.addEventListener('keydown', (e) => { if (e.code === 'Space' && call && call.mode === 'w' && !e.repeat && !(document.activeElement && document.activeElement.tagName === 'INPUT')) { e.preventDefault(); setTalking(true); } });
-window.addEventListener('keyup', (e) => { if (e.code === 'Space' && call && call.mode === 'w') setTalking(false); });
-setInterval(() => { if (call && call.state === 'talk' && call.started) { const s = Math.floor((Date.now() - call.started) / 1000); const el = document.getElementById('ctimer'); if (el) el.textContent = t('talk') + ' · ' + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); } }, 1000);
-
-window.api.onState((s) => { const j = JSON.stringify(s); if (j === lastJson) return; lastJson = j; S = s; if (!S.started) ui.chat = null; render(); });
-cmd('state').then((s) => { S = s; lastJson = JSON.stringify(s); render(); });
+window.addEventListener('focus', () => { if (S && ui.chat && S.unread[ui.chat]) cmd('read', { key: ui.chat }); });
+window.api.onState(onState);
+cmd('state').then(onState);

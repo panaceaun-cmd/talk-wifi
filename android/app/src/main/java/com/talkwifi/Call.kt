@@ -11,6 +11,9 @@ class Call(
     private val onVideo: (VideoTrack) -> Unit
 ) {
     private val f = Rtc.factory(ctx)
+    private val early = ArrayList<IceCandidate>()              // адреса, пришедшие раньше описания собеседника
+    private var remoteSet = false
+    private fun remoteReady() { synchronized(early) { remoteSet = true; early.forEach { pc.addIceCandidate(it) }; early.clear() } }
     private var gotRemote: VideoTrack? = null
     private fun remote(t: MediaStreamTrack?) { (t as? VideoTrack)?.let { if (it !== gotRemote) { gotRemote = it; onVideo(it) } } }
 
@@ -56,14 +59,15 @@ class Call(
     fun onSignal(m: JSONObject) {
         when (m.getString("t")) {
             "offer" -> pc.setRemoteDescription(object : Sdp() {
-                override fun onSetSuccess() = pc.createAnswer(object : Sdp() {
+                override fun onSetSuccess() { remoteReady(); pc.createAnswer(object : Sdp() {
                     override fun onCreateSuccess(d: SessionDescription) {
                         pc.setLocalDescription(Sdp(), d); net.send(peer, JSONObject().put("t", "answer").put("s", d.description))
                     }
-                }, MediaConstraints())
+                }, MediaConstraints()) }
             }, SessionDescription(SessionDescription.Type.OFFER, m.getString("s")))
-            "answer" -> pc.setRemoteDescription(Sdp(), SessionDescription(SessionDescription.Type.ANSWER, m.getString("s")))
-            "ice" -> pc.addIceCandidate(IceCandidate(m.getString("m"), m.getInt("i"), m.getString("s")))
+            "answer" -> pc.setRemoteDescription(object : Sdp() { override fun onSetSuccess() { remoteReady() } }, SessionDescription(SessionDescription.Type.ANSWER, m.getString("s")))
+            "ice" -> { val c = IceCandidate(m.getString("m"), m.getInt("i"), m.getString("s"))
+                synchronized(early) { if (remoteSet) pc.addIceCandidate(c) else early.add(c) } }
         }
     }
     fun restartIce() { if (isCaller) offer(true) }

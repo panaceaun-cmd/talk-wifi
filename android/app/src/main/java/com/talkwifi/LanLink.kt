@@ -36,6 +36,7 @@ class LanLink(ctx: Context, private val myId: String, private val nick: String, 
         var id = ""
         @Volatile var silent = false
         val out = DataOutputStream(sock.getOutputStream())
+        val writer = Executors.newSingleThreadExecutor()       // своя очередь: зависшее соединение не тормозит остальные
     }
     private class Peer(val addr: InetAddress, val port: Int, val uid: String, val seen: Long)
 
@@ -43,7 +44,6 @@ class LanLink(ctx: Context, private val myId: String, private val nick: String, 
     private val conns = ConcurrentHashMap<String, Conn>()
     private val wifi = ctx.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
     private val main = Handler(Looper.getMainLooper())
-    private val writer = Executors.newSingleThreadExecutor()
     @Volatile private var running = false
     private var server: ServerSocket? = null
     private var udp: DatagramSocket? = null
@@ -66,7 +66,7 @@ class LanLink(ctx: Context, private val myId: String, private val nick: String, 
         running = false
         try { server?.close() } catch (e: Exception) { }
         try { udp?.close() } catch (e: Exception) { }
-        conns.values.forEach { it.silent = true; try { it.sock.close() } catch (e: Exception) { } }
+        conns.values.forEach { it.silent = true; it.writer.shutdownNow(); try { it.sock.close() } catch (e: Exception) { } }
         conns.clear(); peers.clear(); server = null; udp = null
         try { lock?.release() } catch (e: Exception) { }
     }
@@ -125,7 +125,7 @@ class LanLink(ctx: Context, private val myId: String, private val nick: String, 
     fun disconnect(id: String) { conns[id]?.let { close(it) } }
     fun send(id: String, b: ByteArray) {
         val c = conns[id] ?: return
-        writer.execute { try { write(c, b) } catch (e: Exception) { close(c) } }
+        try { c.writer.execute { try { write(c, b) } catch (e: Exception) { close(c) } } } catch (e: Exception) { }     // соединение уже закрыто
     }
 
     private fun write(c: Conn, b: ByteArray) { synchronized(c) { c.out.writeInt(b.size); c.out.write(b); c.out.flush() } }
@@ -146,7 +146,7 @@ class LanLink(ctx: Context, private val myId: String, private val nick: String, 
             val nm = h.optString("n").take(20)
             val id = "L:$uid"; c.id = id
             s.soTimeout = 0
-            if (!register(c)) { try { s.close() } catch (e: Exception) { }; return }
+            if (!register(c)) { c.silent = true; close(c); return }
             main.post { cb.onLinked(id, nm) }
             while (running && !c.silent) { val f = readFrame(inp); main.post { cb.onData(id, f) } }
         } catch (e: Exception) { }
@@ -163,6 +163,7 @@ class LanLink(ctx: Context, private val myId: String, private val nick: String, 
         conns[c.id] = c; return true
     }
     private fun close(c: Conn) {
+        c.writer.shutdownNow()
         try { c.sock.close() } catch (e: Exception) { }
         if (c.id.isNotEmpty() && !c.silent && conns.remove(c.id, c)) main.post { cb.onClosed(c.id) }
     }

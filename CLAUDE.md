@@ -2,16 +2,19 @@
 
 Проект: **Talk Wi-Fi** — мессенджер без интернета для Android и Windows (чат, звонки, видео, рация, шифрование). Владелец говорит по-русски: отвечай по-русски, давай пошаговые инструкции с готовыми командами и ссылками.
 
+Репозиторий: https://github.com/panaceaun-cmd/talk-wifi (публичный, `main`). Прежний адрес до 22.12.2026: `pugachej2-png/talk-wifi` (больше не используется).
+
 ## Структура
 - `android/` — Android (Kotlin, Jetpack Compose). Связь: Google Nearby и общая Wi-Fi сеть (`LanLink.kt`), ядро в `Net.kt`, `Core.kt`, `Mesh.kt`, шифрование `Secure.kt`, `Sealed.kt`.
-- `windows/` — Windows (Electron). Ядро в `src/` (`net.js`, `lan.js`, `secure.js`, `controller.js`), окно в `renderer/`.
+- `windows/` — Windows (Electron). Ядро в `src/` (`net.js`, `lan.js`, `secure.js`, `mesh.js`, `sealed.js`, `files.js`, `controller.js`), окно в `renderer/` (`app.js` — экраны, `calls.js` — звонки, `voice.js` — голос через сеть). Файлы повторяют логику одноимённых `.kt`: исправляя ошибку в одном приложении, проверь второе.
+- `android/jvmtest/` — стенд: настоящее ядро Android на Java + Windows-ядро по сети.
 - `docs/PROTOCOL.md` — общий протокол Android ↔ Windows. **Меняешь протокол — меняй обе стороны и этот файл.**
 - `.github/workflows/build.yml` — сборка обоих приложений и автоматический релиз при push в `main`.
 
 ## Как внести изменение
 1. Правь файлы, коммить от имени «Claude», `git push origin main`.
 2. Перед пушем в `windows/` выполни `cd windows && npm install && npm test` (проверки шифрования, подключения, чата, обновления, экранов). Для совместимости с Android: `npm run test:interop` (нужна Java).
-3. Android в сессии собрать нельзя (нет SDK), поэтому после пуша смотри сборку: `gh run list --limit 3`, затем `gh run view <id> --log-failed`. Ошибку компиляции исправь и запушь снова.
+3. Окна Windows: `xvfb-run -a npm run test:e2e`. Ядро Android: `bash android/jvmtest/build.sh && node android/jvmtest/bridge.js` (проверяет типы и работу всего, кроме экранов, Nearby, WebRTC). Полный APK в сессии собрать нельзя (нет SDK), поэтому после пуша смотри сборку: `gh run list --limit 3`, затем `gh run view <id> --log-failed`. Ошибку компиляции исправь и запушь снова.
 4. Релиз создаётся сам, только если зелёные **обе** сборки (job `release` ждёт `android` и `windows`). Проверка: `gh api repos/{owner}/{repo}/releases/latest`.
 5. В приложениях кнопка **«Обновить приложение»** (вкладка «Ещё») скачивает последний релиз с GitHub и ставит его. Не ломай её: `android/.../Updater.kt`, `windows/src/updater.js`, настройки `publish` в `build.yml`.
 
@@ -19,9 +22,9 @@
 - Не коммить ключи, пароли и файлы `*.jks`. Секреты подписи Android хранятся в GitHub Secrets (`ANDROID_KEYSTORE_B64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`). Не меняй подпись: от неё зависят обновления.
 - Репозиторий должен оставаться публичным, иначе кнопка обновления не получит релизы.
 - Приложение выходит в интернет только по нажатию «Обновить приложение» и только к GitHub. Если меняешь сетевое поведение — обнови `docs/PRIVACY_POLICY.md`.
-- Версия задаётся в CI (`0.14.<номер запуска>`), вручную её не правь.
+- Версия задаётся в CI (`0.15.<номер запуска>`), вручную её не правь.
 - Все тексты интерфейса — на русском и английском (Android: словарь `S` в `MainActivity.kt`; Windows: `T` в `renderer/app.js`).
 - Данные собеседников из сети выводи только как текст (не HTML).
 
 ## Что пока не сделано
-Windows: группы, файлы, сообщения «на потом», сеть ретрансляции, фоновая работа. Android: R8 выключен (включить после первой успешной проверки на телефонах). Связь Android ↔ Windows и обновление кнопкой ещё не проверены на реальных устройствах.
+Android: R8 выключен (включить после проверки на телефонах). На реальных устройствах ещё не проверены: Nearby, WebRTC на телефоне, фон, обновление кнопкой. Для Google Play: убрать кнопку обновления и `REQUEST_INSTALL_PACKAGES`, собрать `.aab`. Для Windows: сертификат подписи кода.

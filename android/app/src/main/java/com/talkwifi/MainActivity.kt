@@ -73,7 +73,8 @@ internal val S = mapOf(
         "relayed" to "Передано через вас, КБ:", "delme" to "Удалить у меня", "delboth" to "Удалить у обоих", "tocon" to "👤 В контакты",
         "dq1" to "Удалить переписку и журнал звонков с этим собеседником на этом телефоне?", "dq2" to "Удалить переписку и журнал звонков у вас и попросить собеседника удалить у себя? Если он не в сети, запрос дойдёт позже. Файлы в «Загрузках» не удаляются.",
         "privnote" to "Контакты, фото, переписка и журнал звонков хранятся только на этом телефоне в зашифрованном виде. Серверов нет.", "novideo" to "Видео работает только с контактами рядом",
-        "ready" to "Готовность к звонкам", "r_notif" to "Уведомления разрешены", "r_batt" to "Без ограничений батареи (работа в фоне)", "r_fsi" to "Звонок на заблокированном экране", "fix" to "Исправить", "r_oem" to "Если телефон всё равно «засыпает» (Xiaomi, Huawei, Samsung…) — включите автозапуск и снимите ограничения: dontkillmyapp.com",
+        "ready" to "Готовность к звонкам", "r_notif" to "Уведомления разрешены", "r_batt" to "Без ограничений батареи (работа в фоне)", "r_fsi" to "Звонок на заблокированном экране", "fix" to "Исправить", "spk_on" to "🔊 Громко", "spk_off" to "🔈 Тихо", "mic_on" to "🎤 Микрофон", "mic_off" to "🔇 Выключен",
+        "r_oem" to "Если телефон всё равно «засыпает» (Xiaomi, Huawei, Samsung…) — включите автозапуск и снимите ограничения: dontkillmyapp.com",
         "scan" to "📷 Сканировать QR-код", "myqr" to "Мой QR-код: покажите его собеседнику, чтобы он вас добавил",
         "queued" to "Контакт не в сети: сообщение сохранится и будет доставлено позже (⏳ → ✓, до 7 дней).",
         "refresh" to "Обновить связь", "refreshing" to "Обновляем… ищем устройства и контакты",
@@ -103,7 +104,8 @@ internal val S = mapOf(
         "relayed" to "Relayed through you, KB:", "delme" to "Delete for me", "delboth" to "Delete for both", "tocon" to "👤 Add to contacts",
         "dq1" to "Delete the conversation and call log with this person on this phone?", "dq2" to "Delete the conversation and call log here and ask the other person to delete theirs? If they are offline the request arrives later. Files in Downloads are not deleted.",
         "privnote" to "Contacts, photos, chats and call log are stored only on this phone, encrypted. There are no servers.", "novideo" to "Video works only with contacts nearby",
-        "ready" to "Call readiness", "r_notif" to "Notifications allowed", "r_batt" to "No battery restrictions (background work)", "r_fsi" to "Call on the lock screen", "fix" to "Fix", "r_oem" to "If your phone still puts the app to sleep (Xiaomi, Huawei, Samsung…) enable autostart and remove limits: dontkillmyapp.com",
+        "ready" to "Call readiness", "r_notif" to "Notifications allowed", "r_batt" to "No battery restrictions (background work)", "r_fsi" to "Call on the lock screen", "fix" to "Fix", "spk_on" to "🔊 Speaker", "spk_off" to "🔈 Earpiece", "mic_on" to "🎤 Mic on", "mic_off" to "🔇 Mic off",
+        "r_oem" to "If your phone still puts the app to sleep (Xiaomi, Huawei, Samsung…) enable autostart and remove limits: dontkillmyapp.com",
         "scan" to "📷 Scan QR code", "myqr" to "My QR code: show it to the other person so they can add you",
         "queued" to "Contact is offline: the message is saved and will be delivered later (⏳ → ✓, up to 7 days).",
         "refresh" to "Refresh connection", "refreshing" to "Refreshing… searching for devices and contacts",
@@ -239,7 +241,7 @@ class MainActivity : ComponentActivity() {
                                     val a = c.addrOf(pid)
                                     Row(Modifier.fillMaxWidth().card().padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                                         TextButton({ draft = ""; c.open = if (a != null && c.contacts.containsKey(a)) "c:$a" else pid }, Modifier.weight(1f)) { Text("💬 $name · ${if (ok) t["on"]!! else t["search"]!!}", fontWeight = FontWeight.Bold, color = Color(0xFF111111)) }
-                                        if (ok && a != null && !c.contacts.containsKey(a)) { GButton({ c.addContactNearby(pid) }, kind = GKind.Orange, contentPadding = PaddingValues(8.dp, 6.dp)) { Text("👤＋") } }
+                                        if (ok && a != null && c.canAdd(a)) { GButton({ c.addContactNearby(pid) }, kind = GKind.Orange, contentPadding = PaddingValues(8.dp, 6.dp)) { Text("👤＋") } }
                                         for ((icon, m) in listOf("📞" to "a", "🎙" to "w", "🎥" to "v")) {
                                             GButton({ c.ring(pid, m) }, enabled = ok && c.state == "idle", kind = kindOf(m), contentPadding = PaddingValues(8.dp)) { Text(icon) }
                                             Spacer(Modifier.width(3.dp))
@@ -372,7 +374,7 @@ class MainActivity : ComponentActivity() {
                         Box {
                             GButton({ menu = true }, kind = GKind.Light, contentPadding = PaddingValues(12.dp, 6.dp)) { Text("⋮", fontSize = 18.sp) }
                             DropdownMenu(menu, { menu = false }) {
-                                if (!isG && !isC && addr != null && !c.contacts.containsKey(addr)) DropdownMenuItem({ Text(t["tocon"]!!) }, { menu = false; c.addContactNearby(id) })
+                                if (!isG && addr != null && c.canAdd(addr) && c.directId(addr) != null) DropdownMenuItem({ Text(t["tocon"]!!) }, { menu = false; c.directId(addr)?.let { c.addContactNearby(it) } })
                                 DropdownMenuItem({ Text(t["delme"]!!) }, { menu = false; wipeAsk = id to false })
                                 if (!isG) DropdownMenuItem({ Text(t["delboth"]!!) }, { menu = false; wipeAsk = id to true })
                             }
@@ -414,6 +416,7 @@ class MainActivity : ComponentActivity() {
                             color = if (c.talking) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
                         ) { Box(contentAlignment = Alignment.Center) { Text(if (c.talking) t["speak"]!! else t["hold"]!!, color = MaterialTheme.colorScheme.onPrimary, style = MaterialTheme.typography.titleMedium) } }
                     }
+                    if (c.state == "talk") CallAudioButtons(t)
                     Row {
                         GButton({ c.endCall(true) }, kind = GKind.Red) { Text(t["hang"]!!) }
                         if (c.mode == "v" && c.state == "talk") { Spacer(Modifier.width(8.dp)); GButton({ c.switchCamera() }, kind = GKind.Light) { Text("🔄 ${t["cam"]}") } }
@@ -461,7 +464,7 @@ class MainActivity : ComponentActivity() {
                 dismissButton = { GButton(kind = GKind.Light, onClick = { confirmClear = false }) { Text(t["cancel"]!!) } })
         }
         if (addDlg) {
-            val near = (c.net?.connected ?: emptySet()).filter { !it.startsWith("m:") && c.net?.pubs?.containsKey(it) == true && c.addrOf(it)?.let { a -> c.contacts.containsKey(a) } != true }
+            val near = (c.net?.connected ?: emptySet()).filter { !it.startsWith("m:") && c.net?.pubs?.containsKey(it) == true && c.addrOf(it)?.let { a -> c.canAdd(a) } == true }
             AlertDialog(onDismissRequest = { addDlg = false }, title = { Text(t["addc"]!!) },
                 text = { Column(Modifier.verticalScroll(rememberScrollState())) {
                     Text(t["myid"]!!, style = MaterialTheme.typography.bodySmall)
@@ -514,5 +517,15 @@ class MainActivity : ComponentActivity() {
                 }) { Text(t["create"]!!) } },
                 dismissButton = { GButton(kind = GKind.Light, onClick = { newGroup = false }) { Text(t["cancel"]!!) } })
         }
+    }
+}
+
+/** Громкая связь и микрофон во время звонка. */
+@Composable
+fun CallAudioButtons(t: Map<String, String>) {
+    val c = Core
+    Row(Modifier.padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        GButton({ c.toggleSpeaker() }, kind = if (c.speaker) GKind.Orange else GKind.Light) { Text(if (c.speaker) t["spk_on"]!! else t["spk_off"]!!) }
+        if (c.mode != "w") GButton({ c.toggleMute() }, kind = if (c.muted) GKind.Orange else GKind.Light) { Text(if (c.muted) t["mic_off"]!! else t["mic_on"]!!) }
     }
 }

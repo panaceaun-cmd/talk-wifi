@@ -14,10 +14,17 @@ class Ident {
       };
       store.save();
     }
+    if (!d.enc) {                                            // ключ для сообщений, отправленных, пока нас не было в сети
+      const kp = crypto.generateKeyPairSync('ec', { namedCurve: 'prime256v1' });
+      d.enc = { priv: kp.privateKey.export({ type: 'pkcs8', format: 'der' }).toString('base64'), pub: kp.publicKey.export({ type: 'spki', format: 'der' }).toString('base64') };
+      store.save();
+    }
+    this.encPriv = crypto.createPrivateKey({ key: Buffer.from(d.enc.priv, 'base64'), format: 'der', type: 'pkcs8' });
     this.privKey = crypto.createPrivateKey({ key: Buffer.from(d.identity.priv, 'base64'), format: 'der', type: 'pkcs8' });
     this.pubDer = Buffer.from(d.identity.pub, 'base64');
   }
   pub() { return this.pubDer; }
+  encPubB64() { return this.store.data.enc.pub; }
   sign(data) { return crypto.sign('sha256', data, this.privKey); }
   static verify(pubDer, data, sig) {
     try { return crypto.verify('sha256', data, crypto.createPublicKey({ key: pubDer, format: 'der', type: 'spki' }), sig); } catch (e) { return false; }

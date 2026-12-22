@@ -71,6 +71,7 @@ fun CallScreen(onClose: () -> Unit) {
                 ) { Box(contentAlignment = Alignment.Center) { Text(if (c.talking) t["speak"]!! else t["hold"]!!, color = MaterialTheme.colorScheme.onPrimary, style = MaterialTheme.typography.titleMedium) } }
             }
         }
+        if (c.state == "talk") CallAudioButtons(t)
         Row(Modifier.fillMaxWidth().padding(bottom = 24.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
             if (c.ringFrom != null) {
                 GButton({ c.declineRing() }, kind = GKind.Red, contentPadding = PaddingValues(24.dp, 16.dp)) { Text("✖ " + t["no"]!!) }

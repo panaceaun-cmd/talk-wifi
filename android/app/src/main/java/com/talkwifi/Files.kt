@@ -81,7 +81,7 @@ class Files(private val ctx: Context, private val net: Net, private val note: (S
                                     Thread.sleep(5); if (++waited > 6000 || id !in net.connected) throw IOException("stall")
                                 }
                                 net.send(id, JSONObject().put("t", "fc").put("f", fid).put("d", Base64.encodeToString(buf, 0, r, Base64.NO_WRAP)))
-                                n++
+                                n++; if (n % 3 == 0) Thread.sleep(10)              // ~300 кусков в секунду: быстрее получатель сочтёт потоком-атакой
                             }
                             net.send(id, JSONObject().put("t", "fe").put("f", fid))
                         }
@@ -95,10 +95,14 @@ class Files(private val ctx: Context, private val net: Net, private val note: (S
                 if (i.got > i.size) { abort(key); return }
                 i.os.write(b); i.chunks++
                 if (i.chunks % 16 == 0) net.send(id, JSONObject().put("t", "fa").put("f", fid).put("n", i.chunks)) }
-            "fe" -> { val i = ins.remove(key) ?: return; i.os.close()
+            "fe" -> { val i = ins[key] ?: return
+                if (i.got != i.size) { abort(key); note(id, "⚠ ✗ ${i.name}", false); return }      // пришло не всё
+                ins.remove(key); i.os.close()
                 i.uri?.let { ctx.contentResolver.update(it, ContentValues().apply { put(MediaStore.Downloads.IS_PENDING, 0) }, null, null) }
                 note(id, "✅ ${i.name} → Downloads/TalkWifi", false) }
         }
     }
+    /** Связь оборвалась: недокачанные файлы удаляются. */
+    fun down(id: String) { ins.keys.filter { it.startsWith("$id|") }.forEach { abort(it) } }
     private fun abort(key: String) { ins.remove(key)?.let { try { it.os.close() } catch (e: Exception) {}; it.uri?.let { u -> ctx.contentResolver.delete(u, null, null) } } }
 }

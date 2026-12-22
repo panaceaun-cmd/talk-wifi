@@ -1,19 +1,21 @@
 {
   "name": "talk-wifi-desktop",
   "productName": "Talk Wi-Fi",
-  "version": "0.14.0",
+  "version": "0.15.0",
   "description": "Talk Wi-Fi для Windows: чат и звонки без интернета по общей Wi-Fi сети",
   "main": "main.js",
   "author": "Panacea Universal",
   "private": true,
   "scripts": {
     "start": "electron .",
-    "test": "node test/selftest.js && node test/controller_test.js && node test/updater_test.js && node test/ui_smoke.js",
+    "test": "node test/selftest.js && node test/controller_test.js && node test/features_test.js && node test/updater_test.js && node test/ui_smoke.js",
     "test:interop": "node test/interop.js",
-    "dist": "electron-builder --win --publish never"
+    "dist": "electron-builder --win --publish never",
+    "test:e2e": "node test/e2e.js"
   },
   "dependencies": {
-    "electron-updater": "^6.3.9"
+    "electron-updater": "^6.3.9",
+    "qrcode-generator": "^1.4.4"
   },
   "devDependencies": {
     "electron": "^33.2.0",
@@ -22,9 +24,27 @@
   "build": {
     "appId": "com.panaceauniversal.talkwifi",
     "productName": "Talk Wi-Fi",
-    "files": ["main.js", "preload.js", "src/**/*", "renderer/**/*", "build/icon.ico"],
-    "win": { "target": ["nsis", "portable"], "icon": "build/icon.ico" },
-    "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true, "artifactName": "TalkWifi-Setup-${version}.exe" },
-    "portable": { "artifactName": "TalkWifi-Portable-${version}.exe" }
+    "files": [
+      "main.js",
+      "preload.js",
+      "src/**/*",
+      "renderer/**/*",
+      "build/icon.ico"
+    ],
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ],
+      "icon": "build/icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "TalkWifi-Setup-${version}.exe"
+    },
+    "portable": {
+      "artifactName": "TalkWifi-Portable-${version}.exe"
+    }
   }
 }

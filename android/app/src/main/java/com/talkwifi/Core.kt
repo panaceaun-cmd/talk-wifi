@@ -61,6 +61,9 @@ object Core {
     var peer by mutableStateOf<String?>(null)
     var peersIn by mutableIntStateOf(0)
     var talking by mutableStateOf(false)
+    var muted by mutableStateOf(false)
+    var speaker by mutableStateOf(false)
+    private val lost = mutableMapOf<String, Long>()           // связь с участником звонка прервалась: id -> когда
     var offerIn by mutableStateOf<FileOffer?>(null)
     var alertNick by mutableStateOf<String?>(null)
     var localVideo by mutableStateOf<VideoTrack?>(null)
@@ -127,6 +130,13 @@ object Core {
         else -> listOf(k)
     }
     private fun sendToAddr(a: String, j: JSONObject): Boolean { val t = targetFor(a) ?: return false; net?.send(t, j); return true }
+    /** Важное сообщение: рядом — сразу; издалека или не в сети — «запечатанным» с подтверждением, чтобы не пропало. null — отправить нельзя, "" — ушло, иначе id для ⏳/✓. */
+    private fun deliver(a: String, j: JSONObject): String? {
+        if (reach(a) != 0) { val mid = outboxAdd(a, j); if (mid.isNotEmpty()) return mid }
+        return if (sendToAddr(a, j)) "" else null
+    }
+    /** Можно ли добавить в контакты: незнакомый или известный только как участник группы. */
+    fun canAdd(a: String) = contacts[a]?.implicit != false
     fun status(mid: String): String = if (acked.contains(mid)) "✓" else if (outbox.any { it.mid == mid }) "⏳" else "✗"
 
     fun init(a: Application) {
@@ -311,7 +321,8 @@ object Core {
     fun ensureStarted() {
         if (started || nick.isBlank()) return
         val n = Net(app, nick, { id, m -> ui { try { handle(id, m) } catch (e: Exception) { } } },
-            { id, nm, d -> ui { verifyQ.add(Triple(id, nm, d)); if (!appVisible) Notifs.post(app, 3, Notifs.simple(app, "Talk Wi-Fi", Notifs.s("ver"))) } },
+            { id, nm, d -> ui { verifyQ.removeAll { it.first == id }; verifyQ.add(Triple(id, nm, d)); if (!appVisible) Notifs.post(app, 3, Notifs.simple(app, "Talk Wi-Fi", Notifs.s("ver"))) } },
+            { id -> ui { if (verifyQ.removeAll { it.first == id }) Notifs.cancel(app, 3) } },
             { nm -> ui { alertNick = nm; if (!appVisible) Notifs.post(app, 5, Notifs.simple(app, "⚠ Talk Wi-Fi", nm)) } }) {
             ui { tick++; val p = peer; if (gcall == null && p != null && p !in net!!.connected && state == "ringing") endCall(false) }
         }
@@ -321,12 +332,12 @@ object Core {
         m.onJson = { addr, j -> ui { try { handle("m:$addr", j) } catch (e: Exception) { } } }
         m.onAudio = { addr, b -> onAudio(addr, b) }
         m.onChange = { tick++ }
-        m.onTick = { relayKb = m.relayedBytes / 1024; retryWipes(); pumpOutbox() }
+        m.onTick = { relayKb = m.relayedBytes / 1024; retryWipes(); pumpOutbox(); watchCall() }
         n.onAuthed = { id, pub -> ui {
             val a = Ident.addr(pub); val e = n.encPubs[id]
             contacts[a]?.let { c -> if (e != null && c.ek != e) { contacts[a] = c.copy(ek = e); persist() } }   // обновить ключ шифрования знакомого устройства
             m.onLink(id, pub) } }
-        n.onDown = { id -> ui { m.onLinkDown(id) } }
+        n.onDown = { id -> ui { m.onLinkDown(id); files?.down(id); if (offerIn?.id == id) offerIn = null } }
         n.onBin = { id, b -> ui {
             if (b.isNotEmpty() && b[0] == 0x41.toByte()) addrOf(id)?.let { onAudio(it, b.copyOfRange(1, b.size)) }   // голос напрямую (групповой звонок через сеть)
             else m.handle(id, b) } }
@@ -363,14 +374,13 @@ object Core {
                 val g = groups[o.removePrefix("g:")] ?: return
                 memberAddrs(g).forEach { a ->
                     val j = JSONObject().put("t", "gm").put("gid", g.id).put("x", x)
-                    if (!sendToAddr(a, j)) outboxAdd(a, j)           // не в сети — доставится позже
+                    deliver(a, j)                                    // не в сети — доставится позже
                 }
                 addMsg(o, true, x)
             }
             o.startsWith("c:") -> {
                 val a = o.removePrefix("c:"); val j = JSONObject().put("t", "chat").put("x", x)
-                if (sendToAddr(a, j)) addMsg(o, true, x)
-                else { val mid = outboxAdd(a, j); if (mid.isNotEmpty()) addMsg(o, true, x, mid) }
+                deliver(a, j)?.let { mid -> addMsg(o, true, x, mid) }
             }
             else -> { n.send(o, JSONObject().put("t", "chat").put("x", x)); addMsg(keyFor(o) ?: return, true, x) }
         }
@@ -389,9 +399,10 @@ object Core {
         val members = listOf(GMember(myAddr, b64(Ident.pub()), Ident.encPubB64(), nick)) + sel.mapNotNull { memberFor(it) }
         val g = Group(UUID.randomUUID().toString().take(8), name.trim().take(30), members)
         groups[g.id] = g; persist()
+        members.filter { it.addr != myAddr && !contacts.containsKey(it.addr) }.forEach { addContact(it.pub, it.ek, it.name, implicit = true) }
         memberAddrs(g).forEach { a ->
             val j = JSONObject().put("t", "g").put("gid", g.id).put("name", g.name).put("m", membersJson(g.members))
-            if (!sendToAddr(a, j)) outboxAdd(a, j)                   // приглашение дойдёт, когда участник появится в сети
+            deliver(a, j)                                            // приглашение дойдёт, когда участник появится в сети
         }
     }
 
@@ -430,7 +441,8 @@ object Core {
     private fun startMedia(m: String, relay: Boolean = false) {
         val mm = if (relay && m == "v") "a" else m              // видео через цепочку телефонов не поддерживается
         if (!relay) { media = LocalMedia(app, mm == "v"); if (mm == "w") media!!.mute(true); localVideo = media!!.video }
-        mode = mm; state = "talk"; talkStart = now(); wake(true); TalkService.instance?.refresh()
+        mode = mm; state = "talk"; talkStart = now(); wake(true); muted = false; lost.clear()
+        speaker = mm != "a" && !AudioRoute.headset(app); AudioRoute.enter(app, speaker); TalkService.instance?.refresh()
     }
     fun endCall(notify: Boolean) {
         val n = net
@@ -441,8 +453,10 @@ object Core {
         }
         finishRec()
         calls.values.forEach { it.close() }; calls.clear()
+        val inTalk = state == "talk"
         voice?.stop(); voice = null; vparts.clear(); gRelay = false
-        media?.close(); media = null
+        media?.close(); media = null; lost.clear()
+        if (inTalk) AudioRoute.leave(app)
         gcall?.let { gj.remove(it) }
         remoteVideos.clear(); localVideo = null; peersIn = 0
         state = "idle"; peer = null; ringFrom = null; ringGid = null; gcall = null; mode = "a"; talking = false
@@ -462,6 +476,8 @@ object Core {
         peer = id; mode = m; state = "ringing"
         curRec = CallRec(keyFor(id) ?: titleFor(id), titleFor(id), "out", m, now())
         net!!.send(id, JSONObject().put("t", "ring").put("m", m))
+        val at = curRec!!.t
+        main.postDelayed({ if (state == "ringing" && peer == id && curRec?.t == at) endCall(true) }, 50000)     // не отвечают
     }
     /** Групповой звонок. Если кто-то доступен только через сеть, звонок идёт «через сеть» для всех (без видео). */
     fun ringGroup(g: Group, m0: String) {
@@ -488,6 +504,20 @@ object Core {
         ringFrom = null; ringGid = null; Notifs.cancel(app, 2); stopRing(); finishRec()
     }
     fun ptt(on: Boolean) { talking = on; media?.mute(!on); voice?.muted = !on }
+    fun toggleMute() { muted = !muted; media?.mute(muted); voice?.muted = muted }
+    fun toggleSpeaker() { speaker = !speaker; AudioRoute.speaker(app, speaker) }
+    /** Раз в 3 секунды во время разговора: связь вернулась — переподключаем поток; нет её 30 секунд — завершаем. */
+    private fun watchCall() {
+        val n = net ?: return; if (state != "talk") return
+        val ids = if (gcall == null) listOfNotNull(peer) else calls.keys.toList()
+        ids.forEach { id ->
+            if (id in n.connected) { if (lost.remove(id) != null) calls[id]?.restartIce() }
+            else if (now() - lost.getOrPut(id) { now() } > 30000) {
+                lost.remove(id)
+                if (gcall == null) endCall(false) else { calls.remove(id)?.close(); remoteVideos.remove(id); peersIn = calls.size + vparts.size }
+            }
+        }
+    }
     fun switchCamera() { media?.switchCamera() }
 
     // ---- входящие сообщения (уже расшифрованы и проверены) ----
@@ -495,8 +525,7 @@ object Core {
         val n = net ?: return
         val t = m.getString("t"); val a = addrOf(id)
         val implicit = a != null && contacts[a]?.implicit == true   // «участник группы»: ему разрешены только групповые сообщения и звонки
-        if (implicit && t !in listOf("gm", "gj", "gl", "ring", "ack", "yes", "no", "bye")) return
-        if (implicit && t == "ring" && !m.has("g")) return
+        if (implicit && id.startsWith("m:") && (t !in listOf("gm", "gj", "gl", "ring", "ack", "yes", "no", "bye") || (t == "ring" && !m.has("g")))) return   // рядом с ним — обычное подключение с кодом
         val mid = m.optString("mid")
         val tracked = mid.isNotEmpty() && t in listOf("chat", "gm", "g")
         if (tracked) {                                              // повторы одного сообщения отбрасываем, но подтверждаем снова
@@ -529,7 +558,16 @@ object Core {
             "gj" -> { val gid = m.getString("gid"); val g = groups[gid]
                 if (g != null && a != null && g.members.any { it.addr == a }) {
                     if (gcall == gid && gRelay) { if (vparts.add(a)) { peersIn = calls.size + vparts.size; sendToAddr(a, JSONObject().put("t", "gj").put("gid", gid).put("ts", myTs)) } }
-                    else { gj.getOrPut(gid) { mutableMapOf() }[id] = m.optLong("ts"); if (gcall == gid) link(gid) }
+                    else {
+                        val ts = m.optLong("ts"); val old = gj.getOrPut(gid) { mutableMapOf() }.put(id, ts)
+                        if (gcall == gid) {
+                            if (old != ts) {                          // вошёл или вошёл заново: сообщаем о себе, иначе он о нас не узнает
+                                if (old != null) { calls.remove(id)?.close(); remoteVideos.remove(id) }
+                                sendToAddr(a, JSONObject().put("t", "gj").put("gid", gid).put("ts", myTs))
+                            }
+                            link(gid)
+                        }
+                    }
                 } }
             "gl" -> { if (a != null) { vparts.remove(a); voice?.drop(a) }
                 calls.remove(id)?.close(); remoteVideos.remove(id); peersIn = calls.size + vparts.size; gj[m.getString("gid")]?.remove(id) }

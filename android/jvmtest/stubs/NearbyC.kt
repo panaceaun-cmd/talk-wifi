@@ -1,0 +1,27 @@
+package com.google.android.gms.nearby.connection
+class Task { fun addOnFailureListener(f: (Exception) -> Unit): Task = this }
+class Status(val isSuccess: Boolean, val statusCode: Int)
+object ConnectionsStatusCodes { const val STATUS_CONNECTION_REJECTED = 8004 }
+class ConnectionInfo(val endpointName: String, val authenticationDigits: String)
+class ConnectionResolution(val status: Status)
+class DiscoveredEndpointInfo(val endpointName: String)
+class PayloadTransferUpdate
+class Payload(private val b: ByteArray) { fun asBytes(): ByteArray? = b; companion object { @JvmStatic fun fromBytes(b: ByteArray) = Payload(b) } }
+abstract class ConnectionLifecycleCallback { abstract fun onConnectionInitiated(id: String, info: ConnectionInfo); abstract fun onConnectionResult(id: String, r: ConnectionResolution); abstract fun onDisconnected(id: String) }
+abstract class PayloadCallback { abstract fun onPayloadReceived(id: String, p: Payload); abstract fun onPayloadTransferUpdate(id: String, u: PayloadTransferUpdate) }
+abstract class EndpointDiscoveryCallback { abstract fun onEndpointFound(id: String, info: DiscoveredEndpointInfo); abstract fun onEndpointLost(id: String) }
+class Strategy { companion object { @JvmField val P2P_CLUSTER = Strategy() } }
+class AdvertisingOptions { class Builder { fun setStrategy(s: Strategy) = this; fun build() = AdvertisingOptions() } }
+class DiscoveryOptions { class Builder { fun setStrategy(s: Strategy) = this; fun build() = DiscoveryOptions() } }
+class ConnectionsClient {
+  fun startAdvertising(n: String, s: String, c: ConnectionLifecycleCallback, o: AdvertisingOptions) = Task()
+  fun startDiscovery(s: String, c: EndpointDiscoveryCallback, o: DiscoveryOptions) = Task()
+  fun requestConnection(n: String, id: String, c: ConnectionLifecycleCallback) = Task()
+  fun acceptConnection(id: String, c: PayloadCallback) = Task()
+  fun rejectConnection(id: String) = Task()
+  fun disconnectFromEndpoint(id: String) {}
+  fun stopAdvertising() {}
+  fun stopDiscovery() {}
+  fun stopAllEndpoints() {}
+  fun sendPayload(id: String, p: Payload) = Task()
+}

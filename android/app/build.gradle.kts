@@ -3,8 +3,8 @@ plugins {
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
 }
-val appVersionName = (project.findProperty("appVersionName") as String?) ?: "0.14.0"
-val appVersionCode = (project.findProperty("appVersionCode") as String?)?.toIntOrNull() ?: 14
+val appVersionName = (project.findProperty("appVersionName") as String?) ?: "0.15.0"
+val appVersionCode = (project.findProperty("appVersionCode") as String?)?.toIntOrNull() ?: 200
 val repoSlug = System.getenv("GITHUB_REPOSITORY") ?: ""            // «владелец/репозиторий»; в локальной сборке пусто
 val hasKey = !System.getenv("KEYSTORE_FILE").isNullOrEmpty()
 

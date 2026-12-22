@@ -1,36 +1,47 @@
 'use strict';
-// Проверка, что экраны строятся без ошибок (поддельный DOM, без браузера и Electron).
+// Проверка, что все экраны строятся без ошибок (поддельный DOM, без браузера и Electron).
 const fs = require('fs'); const vm = require('vm'); const path = require('path');
 function el(tag) {
-  const e = { tag, children: [], attrs: {}, style: {}, listeners: {}, className: '', textContent: '', value: '', nodeType: 1,
+  const e = { tag, children: [], attrs: {}, style: {}, dataset: {}, listeners: {}, className: '', textContent: '', value: '', nodeType: 1,
     append(...k) { this.children.push(...k); }, replaceChildren(...k) { this.children = k; }, setAttribute(k, v) { this.attrs[k] = v; },
-    addEventListener(n, f) { this.listeners[n] = f; }, focus() {}, setSelectionRange() {} };
+    addEventListener(n, f) { this.listeners[n] = f; }, focus() {}, setSelectionRange() {}, querySelectorAll() { return []; }, remove() {} };
   return e;
 }
-const byId = {}; for (const id of ['app', 'callLayer', 'remoteAudio']) byId[id] = el('div');
-const calls = [];
-const doc = { createElement: el, createTextNode: (s) => ({ nodeType: 3, text: String(s) }), getElementById: (id) => byId[id] || null, activeElement: null };
-let stateCb = null, signalCb = null;
-const sandbox = { document: doc, console, setInterval: () => 0, setTimeout: (f) => 0, Date, JSON, Math, String, Number, Object, Array, Promise, MediaStream: function () {},
-  navigator: {}, RTCPeerConnection: function () {}, window: { addEventListener() {}, api: { cmd: async (n, a) => { calls.push([n, a]); return n === 'state' ? S : true; }, onState: (f) => { stateCb = f; }, onSignal: (f) => { signalCb = f; } } } };
-sandbox.window.document = doc; vm.createContext(sandbox);
-const S = { lang: 'ru', nick: 'Алиса', started: true, encrypted: true, fp: 'AAAA BBBB CCCC DDDD', myId: 'tw1:xyz',
-  peers: [{ id: 'L:1', name: 'Боб <script>', connected: true, addr: 'a1', isContact: false }, { id: 'L:2', name: 'Вера', connected: false, addr: null, isContact: false }],
-  contacts: [{ addr: 'a1', name: 'Боб', id: 'L:1', online: true }, { addr: 'a9', name: 'Ян', id: null, online: false }],
-  chats: { a1: [{ m: true, x: 'Привет', t: 1 }, { m: false, x: '<b>hi</b>', t: 2 }] }, verify: null, alert: null, version: '0.14.1', update: { s: 'idle', version: '0.14.1', newVersion: '', pct: 0, err: '' }, trusted: [{ nick: 'Боб', fp: 'AAAA BBBB CCCC DDDD' }] };
-vm.runInContext(fs.readFileSync(path.join(__dirname, '../renderer/app.js'), 'utf8'), sandbox);
-const count = (n) => { let c = 0; (function w(x) { if (!x) return; c++; (x.children || []).forEach(w); })(n); return c; };
+const byId = {}; for (const id of ['app', 'callLayer', 'audios']) byId[id] = el('div');
+const calls = []; let stateCb = null, signalCb = null;
+const doc = { createElement: el, createTextNode: (s) => ({ nodeType: 3, text: String(s) }), getElementById: (id) => byId[id] || null, activeElement: null, hasFocus: () => true };
+const sandbox = { document: doc, console, setInterval: () => 0, clearInterval() {}, setTimeout: () => 0, clearTimeout() {}, Uint8Array, Int16Array, MediaStream: function () {}, navigator: {}, RTCPeerConnection: function () {} };
+sandbox.window = { addEventListener() {}, document: doc, api: { cmd: async (n, a) => { calls.push([n, a]); return n === 'state' ? S : n === 'photos' ? {} : true; }, onState: (f) => { stateCb = f; }, onSignal: (f) => { signalCb = f; } } };
+vm.createContext(sandbox);
+const S = { lang: 'ru', nick: 'Алиса', started: true, encrypted: true, fp: 'AAAA BBBB CCCC DDDD', myId: 'tw1:xyz', qr: 'data:image/gif;base64,AA', photoVer: 0, unread: { a1: 2 }, offer: null, progress: [{ name: 'f', pct: 5 }], relay: true, relayKb: 7, autostart: false,
+  peers: [{ id: 'L:1', name: 'Боб <script>', connected: true, addr: 'a1', isContact: true }, { id: 'L:2', name: 'Вера', connected: false, addr: null, isContact: false }, { id: 'L:3', name: 'Гена', connected: true, addr: 'a3', isContact: false }],
+  contacts: [{ addr: 'a1', name: 'Боб', id: 'L:1', online: true, reach: 0, later: true }, { addr: 'a9', name: 'Ян', id: null, online: false, reach: -1, later: true }, { addr: 'a8', name: 'Дальний', id: 'm:a8', online: true, reach: 2, later: true }],
+  groups: [{ id: 'g1', name: 'Семья', members: [{ addr: 'me', name: 'Алиса', me: true, reach: 0 }, { addr: 'a1', name: 'Боб', reach: 0 }] }],
+  calls: [{ key: 'a1', name: 'Боб', dir: 'miss', mode: 'v', t: 1, dur: 0 }, { key: 'g:g1', name: 'Семья', dir: 'out', mode: 'a', t: 2, dur: 65 }],
+  chats: { a1: [{ m: true, x: 'Привет', t: 1 }, { m: false, x: '<b>hi</b>', t: 2 }], a9: [{ m: true, x: 'потом', t: 3, mid: 'z', s: 'wait' }] }, verify: null, alert: null, version: '0.15.1', update: { s: 'idle', version: '0.15.1', newVersion: '', pct: 0, err: '' }, trusted: [{ nick: 'Боб', fp: 'AAAA BBBB CCCC DDDD' }] };
+for (const f of ['voice.js', 'calls.js', 'app.js']) vm.runInContext(fs.readFileSync(path.join(__dirname, '../renderer', f), 'utf8'), sandbox);
+const texts = () => { const o = []; (function w(x) { if (!x) return; if (x.text) o.push(x.text); (x.children || []).forEach(w); })(byId.app); return o; };
+const need = (s, where) => { if (!texts().some((x) => x.includes(s))) throw new Error(`«${where}»: нет текста «${s}»`); };
+const run = (c) => vm.runInContext(c, sandbox);
 (async () => {
-  await new Promise((r) => setTimeout(r, 0)); stateCb(S);
-  const texts = []; (function w(x) { if (x.text) texts.push(x.text); (x.children || []).forEach(w); })(byId.app);
-  if (!texts.includes('Talk Wi-Fi') || !texts.some((s) => s.includes('Боб <script>'))) throw new Error('экран «Рядом» не построен');
-  if (texts.some((s) => /<script>/.test(s)) === false) throw new Error('имя должно выводиться как текст');
-  console.log('OK экран «Рядом», элементов:', count(byId.app));
-  for (const variant of [{ verify: { id: 'L:1', name: 'Боб', digits: '1234' } }, { alert: 'Мошенник' }, { lang: 'en' }, { started: false }]) { stateCb({ ...S, ...variant, nick: 'x' + JSON.stringify(variant).length }); }
-  vm.runInContext('ui.tab = 2; render();', sandbox);
-  for (const st of ['checking', 'none', 'downloading', 'ready', 'portable', 'dev', 'error']) stateCb({ ...S, nick: 'u' + st, update: { s: st, version: '0.14.1', newVersion: '0.14.2', pct: 40, err: 'x' } });
-  vm.runInContext('ui.tab = 0; render();', sandbox);
-  signalCb({ id: 'L:1', addr: 'a1', name: 'Боб', obj: { t: 'ring', m: 'v' } });
-  signalCb({ id: 'L:1', addr: 'a1', name: 'Боб', obj: { t: 'bye' } });
-  console.log('OK диалоги (код, тревога, язык, вход, входящий звонок)'); process.exit(0);
+  await new Promise((r) => setTimeout(r, 0)); stateCb({ ...S, nick: 'я' }); stateCb(S);
+  need('Talk Wi-Fi', 'Рядом'); need('Боб <script>', 'Рядом'); need('Семья', 'Рядом');
+  for (const lang of ['ru', 'en']) {
+    stateCb({ ...S, lang });
+    for (const [tab, s] of [[0, 'Гена'], [1, 'Дальний'], [2, '1:05'], [3, 'AAAA BBBB']]) { run(`ui.tab = ${tab}; render();`); need(s, 'вкладка ' + tab); }
+    for (const [k, s] of [['a1', 'Привет'], ['a9', '⏳'], ['g:g1', 'Семья'], ['a8', '2']]) { run(`ui.chat = '${k}'; ui.menu = true; render();`); need(s, 'чат ' + k); }
+    run("ui.chat = null; ui.menu = false;");
+    for (const [set, un, s] of [["ui.newg = true", 'ui.newg = false', 'Гена'], ["ui.add = true; ui.addErr = true", 'ui.add = false', 'Гена'], ["ui.edit = 'a1'", 'ui.edit = null', 'a1'], ["ui.wipe = { addr: 'g:g1' }", 'ui.wipe = null', ''], ["ui.wipe = { addr: 'a1', both: true }", 'ui.wipe = null', ''], ['ui.confirmClear = true', 'ui.confirmClear = false', ''], ['ui.micErr = true', 'ui.micErr = false', '🎤']]) { run(set + '; render();'); need(s, set); run(un); }
+    if (texts().some((x) => /^[a-z]+_?[a-z]*$/.test(x) && !/^(offline|nearby|online)$/.test(x))) throw new Error('не переведён ключ: ' + texts().filter((x) => /^[a-z_]+$/.test(x)));
+  }
+  const T = run('T'), a = Object.keys(T.ru), b = Object.keys(T.en); const miss = a.filter((k) => !b.includes(k)).concat(b.filter((k) => !a.includes(k))); if (miss.length) throw new Error('нет перевода: ' + miss);
+  const src = ['calls.js', 'app.js'].map((f) => fs.readFileSync(path.join(__dirname, '../renderer', f), 'utf8')).join('\n'); for (const m of src.matchAll(/\bt\('(\w+)'\)/g)) if (!T.ru[m[1]]) throw new Error('нет текста для ключа ' + m[1]);
+  console.log('OK вкладки, чаты, диалоги, переводы RU/EN');
+  for (const v of [{ verify: { id: 'L:1', name: 'Боб', digits: '1234' } }, { alert: 'Мошенник' }, { offer: { id: 'L:1', f: 'x', name: 'f.pdf', size: 5e6, from: 'Боб' } }, { started: false }]) stateCb({ ...S, ...v });
+  run('ui.tab = 3; render();');
+  for (const st of ['checking', 'none', 'downloading', 'ready', 'portable', 'dev', 'error']) stateCb({ ...S, update: { s: st, version: '0.15.1', newVersion: '0.15.2', pct: 40, err: 'x' } });
+  run('Ringer.play = () => {}; Ringer.stop = () => {};'); const tickq = () => new Promise((r) => setTimeout(r, 5));
+  signalCb({ id: 'L:1', addr: 'a1', name: 'Боб', key: 'a1', obj: { t: 'ring', m: 'v' } }); await tickq(); need('Боб', 'входящий'); if (!run('incoming')) throw new Error('нет входящего звонка');
+  signalCb({ id: 'L:1', addr: 'a1', name: 'Боб', key: 'a1', obj: { t: 'bye' } }); await tickq(); if (run('incoming')) throw new Error('звонок не снят'); if (!calls.some((c) => c[0] === 'logCall' && c[1].dir === 'miss')) throw new Error('пропущенный звонок не записан');
+  console.log('OK код сверки, тревога, файл, обновление, входящий и пропущенный звонок'); process.exit(0);
 })().catch((e) => { console.error('ОШИБКА:', e.stack || e.message); process.exit(1); });

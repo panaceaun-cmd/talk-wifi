@@ -1,0 +1,68 @@
+#!/usr/bin/env bash
+# Собирает НАСТОЯЩЕЕ ядро Android (Core, Net, LanLink, Mesh, Files…) для запуска на обычной Java и соединяет его с Windows-версией по сети.
+# Нужны: JDK 17+, git, curl, unzip, node. Запуск: bash android/jvmtest/build.sh && node android/jvmtest/bridge.js
+# Не проверяются: Bluetooth/Nearby, WebRTC, микрофон, экраны и фоновая работа Android — это только на телефоне.
+set -e
+HERE="$(cd "$(dirname "$0")" && pwd)"; K="$HERE/../app/src/main/java/com/talkwifi"; W="${TW_JVM:-$HOME/.cache/talkwifi-jvm}"; mkdir -p "$W"; cd "$W"
+[ -d kotlinc ] || { curl -sSfL -o k.zip https://github.com/JetBrains/kotlin/releases/download/v2.0.20/kotlin-compiler-2.0.20.zip; unzip -q k.zip; rm k.zip; }
+[ -d json ] || git clone -q --depth 1 https://github.com/stleary/JSON-java json
+[ -d ap ] || { git clone -q --depth 1 --filter=blob:none --sparse https://github.com/Sable/android-platforms ap; git -C ap sparse-checkout set android-37; }
+rm -rf kt2 classes; mkdir kt2 classes; JAR=ap/android-37/android.jar
+javac -nowarn -d classes -cp $JAR $(find "$HERE/android-src" json/src/main/java -name '*.java')
+for f in Net LanLink Core Call Files Mesh Sealed Secure Ident Store Updater AudioRoute; do cp "$K/$f.kt" kt2/; done
+python3 -I - "$K" <<'P'
+import sys,re
+K=sys.argv[1]
+s=open('kt2/Ident.kt').read()     # вместо Android Keystore — обычный ключ в памяти (тот же алгоритм)
+a=s.index('    private fun pair()'); b=s.index('    fun pub(): ByteArray')
+s=s[:a]+'    private val kp by lazy { KeyPairGenerator.getInstance("EC").apply { initialize(ECGenParameterSpec("secp256r1")) }.generateKeyPair() }\n    private fun pair(): Pair<PrivateKey, PublicKey> = kp.private to kp.public\n'+s[b:]
+open('kt2/Ident.kt','w').write(s)
+s=open('kt2/Store.kt').read()
+a=s.index('    private fun key()'); b=s.index('    @Synchronized fun writeBlob')
+s=s[:a]+'    private val k: SecretKey = javax.crypto.spec.SecretKeySpec(ByteArray(32), "AES")\n    private fun key() = k\n'+s[b:]
+open('kt2/Store.kt','w').write(s)
+v=open(K+'/Voice.kt').read(); v=v[:v.index('/** Голос для звонков')]
+v+='''
+class RelayVoice(ctx: Context, val onFrame: (ByteArray) -> Unit) { var muted = false; @Volatile var got = 0; @Volatile var peak = 0
+  fun start() { last = this }; fun stop() {}; fun drop(f: String) {}
+  fun play(f: String, b: ByteArray) { got++; peak = maxOf(peak, Adpcm().decode(b).maxOf { kotlin.math.abs(it.toInt()) }) }
+  companion object { var last: RelayVoice? = null } }
+'''
+open('kt2/Voice.kt','w').write(v)
+P
+cat > kt2/Main.kt <<'K'
+package com.talkwifi
+import org.json.JSONObject
+import org.json.JSONArray
+object Notifs { val log = java.util.concurrent.CopyOnWriteArrayList<String>(); fun init(c: Any) {}; fun s(k: String) = k; fun message(a: Any, i: Int, t: String, x: String) = "$t: $x"; fun simple(a: Any, t: String, x: String) = "$t: $x"; fun ring(a: Any, t: String, x: String) = "RING $t"; fun post(c: Any, i: Int, n: String) { log.add(n) }; fun cancel(c: Any, i: Int) {} }
+class TalkService { fun refresh() {}; companion object { var instance: TalkService? = null } }
+fun <T> onUi(f: () -> T): T { val r = java.util.concurrent.CompletableFuture<T>(); Core.ui { try { r.complete(f()) } catch (e: Throwable) { r.completeExceptionally(e) } }; return r.get() }
+fun main() {
+  Core.init(android.app.Application()); val c = Core
+  while (true) { val l = readLine() ?: break; val j = JSONObject(l); val o = JSONObject()
+    try { o.put("r", onUi { when (j.getString("c")) {
+      "start" -> { c.begin(j.getString("n")); "ok" }
+      "accept" -> { c.verifyAccept(true); "ok" }
+      "text" -> { c.sendText(j.getString("k"), j.getString("x")); "ok" }
+      "byid" -> c.addContactById(j.getString("x")).toString()
+      "add" -> c.addContactNearby(c.directId(j.getString("a"))!!).toString()
+      "ring" -> { c.ring(c.targetFor(j.getString("a"))!!, j.getString("m")); "ok" }
+      "answer" -> { c.acceptRing(); "ok" }
+      "end" -> { c.endCall(true); "ok" }
+      "group" -> { val a = j.getJSONArray("s"); c.createGroup(j.getString("n"), (0 until a.length()).map { a.getString(it) }); c.groups.keys.first() }
+      "ringg" -> { c.ringGroup(c.groups[j.getString("g")]!!, "a"); "ok" }
+      "frame" -> { val pcm = ShortArray(640) { (9000 * kotlin.math.sin(it / 8.0)).toInt().toShort() }; val e = Adpcm(); repeat(20) { RelayVoice.last!!.onFrame(e.encode(pcm)) }; "ok" }
+      "file" -> { c.files!!.offer(android.net.Uri(j.getString("p")), c.targets(j.getString("k"))); "ok" }
+      "take" -> { val f = c.offerIn!!; c.offerIn = null; c.files!!.accept(f.id, f.fid, f.name, f.size); "ok" }
+      "wipe" -> { c.wipe(j.getString("k"), true); "ok" }
+      "refresh" -> { c.refreshLinks(); "ok" }
+      "quit" -> { kotlin.system.exitProcess(0) }
+      else -> JSONObject().put("id", c.myId()).put("me", c.myAddr).put("verify", c.verifyQ.firstOrNull()?.third ?: "").put("state", c.state).put("mode", c.mode).put("ring", c.ringFrom != null).put("gring", c.ringGid ?: "").put("offer", c.offerIn?.name ?: "")
+        .put("conn", JSONArray(c.net?.connected?.toList() ?: listOf<String>())).put("addrs", JSONArray(c.net?.linkAddr?.values?.toList() ?: listOf<String>())).put("groups", JSONArray(c.groups.keys.toList())).put("peersIn", c.peersIn)
+        .put("vgot", RelayVoice.last?.got ?: 0).put("vpeak", RelayVoice.last?.peak ?: 0).put("log", JSONArray(c.callLog.map { it.dir + ":" + it.mode }))
+        .put("chat", if (j.has("k")) JSONArray(c.chat(j.getString("k")).toList().map { it.text + (if (it.mid.isNotEmpty()) c.status(it.mid) else "") }) else JSONArray()).toString()
+    } }) } catch (e: Throwable) { o.put("e", (e.cause ?: e).toString()) }
+    println("@" + o) }
+}
+K
+kotlinc/bin/kotlinc -nowarn -no-reflect -cp classes:$JAR -d app.jar "$HERE"/stubs/*.kt kt2/*.kt
