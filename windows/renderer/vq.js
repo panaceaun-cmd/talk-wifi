@@ -18,7 +18,7 @@ class SendQ {
       if (eff < want) {
         this.good = 0;
         if (++this.low >= (this.up || eff < want / 3 ? 1 : 2)) {
-          const sag = src > 0 && src < 27 && !this.dark; if (sag && (!this.pr || src >= this.pr.src * 1.2)) this.pr = { from: this.lvl, src, n: 0 };
+          const sag = src > 0 && src < 27 && !this.dark; if (sag && (!this.pr || src >= Math.max(this.pr.src * 1.3, this.pr.src + 4))) this.pr = { from: this.lvl, src, n: 0 };
           if (sag && (this.pr.n >= 2 || this.lvl === last)) { this.dark = true; this.base = src; this.lvl = this.pr.from; this.pr = null; this.low = this.age = 0; }       // дважды уменьшили, а камере всё равно: темно
           else if (this.lvl < last) { const w = this.wait[this.lvl] || { n: 0 }; w.n++; w.t = this.now + Math.min(300, 20 * 2 ** (w.n - 1)); this.wait[this.lvl] = w; if (this.pr) this.pr.n++; this.lvl = Math.min(last, this.lvl + (eff < want / 3 ? 3 : eff < want / 2 ? 2 : 1)); }
           this.up = false;

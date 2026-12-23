@@ -28,7 +28,7 @@ class SendQ {
             if (eff < want) {
                 good = 0
                 if (++low >= (if (up || eff < want / 3) 1 else 2)) {
-                    val sag = src > 0 && src < 27 && !dark; if (sag && (pr == null || src >= pr!!.src * 1.2)) pr = Probe(lvl, src)
+                    val sag = src > 0 && src < 27 && !dark; if (sag && (pr == null || src >= maxOf(pr!!.src * 1.3, pr!!.src + 4))) pr = Probe(lvl, src)
                     if (sag && (pr!!.n >= 2 || lvl == last)) { dark = true; base = src; lvl = pr!!.from; pr = null; low = 0; age = 0 }       // дважды уменьшили, а камере всё равно: темно
                     else if (lvl < last) { val w = wait.getOrPut(lvl) { Wait() }; w.n++; w.t = now + minOf(300, 20 shl minOf(w.n - 1, 5)); pr?.let { it.n++ }; lvl = minOf(last, lvl + (if (eff < want / 3) 3 else if (eff < want / 2) 2 else 1)) }
                     up = false
