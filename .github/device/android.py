@@ -1,5 +1,5 @@
 import subprocess, time, re, sys, xml.etree.ElementTree as ET
-P = 'com.talkwifi'; APK = 'android/app/build/outputs/apk/release/app-release.apk'
+P = 'com.talkwifi'; APK = 'out/old.apk'
 def sh(c, t=90): return subprocess.run(['adb', 'shell', c], capture_output=True, text=True, timeout=t).stdout
 def adb(*a, t=300): r = subprocess.run(['adb', *a], capture_output=True, text=True, timeout=t); return r.stdout + r.stderr
 def nodes():
@@ -27,7 +27,7 @@ try:
         b = [b for t, b, _ in nodes() if re.search(r'^(Allow|ALLOW|Разрешить|While using the app)$', t)]
         if not b: break
         tap(b[0]); time.sleep(2)
-    ok('работа без ограничений батареи', P in sh('dumpsys deviceidle whitelist')); time.sleep(3); tt = texts(); ok('вкладки видны', any('Контакты' in x for x in tt), tt)
+    ok('работа без ограничений батареи', P in sh('dumpsys deviceidle whitelist')); time.sleep(3); tt = texts(); ok('вкладки видны', any('Контакты' in x for x in tt), tt); ok('поиск по Bluetooth запустился', not any('Ошибка поиска' in x for x in tt))
     svc = lambda: 'isForeground=true' in sh(f'dumpsys activity services {P}'); ok('фоновая служба', svc()); ok('не засыпает', 'talkwifi:online' in sh('dumpsys power'))
     ok('поиск по Wi-Fi слушает', 'B9F0' in sh('cat /proc/net/udp /proc/net/udp6').upper())
     sh('input keyevent 3'); sh('input keyevent 26'); pid = sh(f'pidof {P}').strip(); time.sleep(5); sh('dumpsys battery unplug; dumpsys deviceidle force-idle'); time.sleep(90)
@@ -49,7 +49,7 @@ try:
                 try: tap(find(x, 5))
                 except Exception: pass
         time.sleep(25)
-    print('версия:', re.findall('versionName=\S+', sh(f'dumpsys package {P}')))
+    print('версия:', re.findall(r'versionName=\S+', sh(f'dumpsys package {P}')))
     crash = [l for l in sh('logcat -d -b crash').splitlines() if 'talkwifi' in l.lower() or 'Exception' in l]; ok('нет падений', not crash, crash[:12])
     adb('reboot'); time.sleep(20); adb('wait-for-device'); 
     for _ in range(60):

@@ -39,9 +39,10 @@
       "icon": "build/icon.ico"
     },
     "nsis": {
-      "oneClick": false,
-      "allowToChangeInstallationDirectory": true,
-      "artifactName": "TalkWifi-Setup-${version}.exe"
+      "oneClick": true,
+      "artifactName": "TalkWifi-Setup-${version}.exe",
+      "perMachine": false,
+      "shortcutName": "Talk Wi-Fi"
     },
     "portable": {
       "artifactName": "TalkWifi-Portable-${version}.exe"

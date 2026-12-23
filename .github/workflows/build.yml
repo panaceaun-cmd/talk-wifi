@@ -11,6 +11,8 @@ on:
 permissions:
   contents: write   # нужно для публикации релиза
 
+concurrency: build-${{ github.ref }}
+
 env:
   VERSION: 0.15.${{ github.run_number }}
 
@@ -19,11 +21,7 @@ jobs:
     name: Android (APK)
     runs-on: ubuntu-latest
     env:
-      S_PASSWORD: ${{ secrets.ANDROID_SIGN_PASSWORD }}
-      S_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
-      S_STORE: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-      S_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-      S_KEY: ${{ secrets.ANDROID_KEY_PASSWORD }}
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4

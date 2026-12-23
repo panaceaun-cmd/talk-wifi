@@ -25,7 +25,7 @@ Talk Wi-Fi — мессенджер для общения с устройств�
 
 **QR-код:** для добавления контакта приложение использует сканер QR-кодов Google Play services. Кадры обрабатываются на устройстве и не передаются нам; при первом использовании Google может один раз скачать модуль сканера через интернет.
 
-**Разрешения:** микрофон и камера — для звонков; Bluetooth, Wi-Fi и «Устройства поблизости» — для поиска людей рядом; геолокация на Android 11 и ниже требуется системой для поиска Bluetooth/Wi-Fi устройств (мы её не используем и не передаём); уведомления — для сообщений и звонков; фоновая работа, автозапуск после включения телефона и отключение экономии батареи — чтобы принимать их при свёрнутом приложении и погашенном экране (можно выключить: «Ещё» → «Всегда на связи», «Выйти и остановить фон»). Windows-версия запускается вместе с Windows; это отключается в разделе «Ещё».
+**Разрешения:** микрофон и камера — для звонков; Bluetooth, Wi-Fi и «Устройства поблизости» — для поиска людей рядом; разрешение геолокации требуется системой Android и службой Google Nearby для поиска Bluetooth/Wi-Fi устройств (мы её не используем и не передаём); уведомления — для сообщений и звонков; фоновая работа, автозапуск после включения телефона и отключение экономии батареи — чтобы принимать их при свёрнутом приложении и погашенном экране (можно выключить: «Ещё» → «Всегда на связи», «Выйти и остановить фон»). Windows-версия запускается вместе с Windows; это отключается в разделе «Ещё».
 
 **Поиск рядом:** ваш ник виден другим устройствам поблизости, пока приложение работает. Подключение происходит только после подтверждения кода или с ранее запомненным вами устройством.
 
@@ -53,7 +53,7 @@ Talk Wi-Fi is a messenger for nearby devices that works without internet.
 
 **QR code:** to add a contact the app uses the Google Play services code scanner. Frames are processed on the device and are not sent to us; on first use Google may download the scanner module once over the internet.
 
-**Permissions:** microphone and camera for calls; Bluetooth, Wi-Fi and Nearby devices to find people around you; location (Android 11 and lower, required by the system for Bluetooth/Wi-Fi scanning; not used or shared); notifications for messages and calls; background service, start after boot and battery-optimisation exemption to receive them while the app is minimised or the screen is off (can be turned off under "More"). The Windows version starts with Windows; this can be turned off under "More".
+**Permissions:** microphone and camera for calls; Bluetooth, Wi-Fi and Nearby devices to find people around you; location permission (required by Android and Google Nearby for Bluetooth/Wi-Fi scanning; we do not use or share your location); notifications for messages and calls; background service, start after boot and battery-optimisation exemption to receive them while the app is minimised or the screen is off (can be turned off under "More"). The Windows version starts with Windows; this can be turned off under "More".
 
 **Nearby discovery:** your nickname is visible to nearby devices while the app is running. Connections are made only after code confirmation or with a device you chose to remember.
 

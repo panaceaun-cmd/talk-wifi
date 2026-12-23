@@ -13,11 +13,14 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: '22' }
-      - name: Собрать «старую» версию 0.15.0
+      - name: Собрать «старую» версию 0.15.0 или взять из релиза
         working-directory: windows
+        shell: bash
         run: |
+          F=$(tr -d '[:space:]' < ../.github/device/from.txt); if [ -n "$F" ]; then mkdir -p dist; curl -sSfL -o dist/old.exe https://github.com/${{ github.repository }}/releases/download/v$F/TalkWifi-Setup-$F.exe; exit 0; fi
           npm install
           npm run dist -- "-c.extraMetadata.version=0.15.0" "-c.publish.provider=github" "-c.publish.owner=${{ github.repository_owner }}" "-c.publish.repo=${{ github.event.repository.name }}"
+          cp dist/TalkWifi-Setup-0.15.0.exe dist/old.exe
       - name: Установить и нажать «Обновить приложение»
         shell: bash
         run: mkdir -p out; node .github/device/windows.js 2>&1 | tee out/windows.txt; exit ${PIPESTATUS[0]}
@@ -33,7 +36,10 @@ jobs:
         with: { distribution: temurin, java-version: '17' }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: '8.11.1' }
-      - run: cd android && gradle assembleRelease -PappVersionName=0.15.0 -PappVersionCode=1 && mkdir -p ../out
+      - run: |
+          mkdir -p out; F=$(tr -d '[:space:]' < .github/device/from.txt)
+          if [ -n "$F" ]; then curl -sSfL -o out/old.apk https://github.com/${{ github.repository }}/releases/download/v$F/TalkWifi-$F.apk; exit 0; fi
+          cd android && gradle assembleRelease -PappVersionName=0.15.0 -PappVersionCode=1 && cp app/build/outputs/apk/release/app-release.apk ../out/old.apk
       - run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
@@ -47,7 +53,7 @@ jobs:
           script: python3 -u .github/device/android.py > out/android.txt 2>&1 || (adb logcat -d > out/logcat.txt; tail -40 out/android.txt; exit 1)
       - if: always()
         uses: actions/upload-artifact@v4
-        with: { name: res-android, path: out }
+        with: { name: res-android, path: "out/*.txt" }
   report:
     if: always()
     needs: [windows, android]
