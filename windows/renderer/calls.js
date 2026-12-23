@@ -177,14 +177,14 @@ function setTalking(on) { if (!call || call.mode !== 'w' || call.talking === on)
 function toggleMute() { if (!call) return; call.muted = !call.muted; applyMic(call); renderCall(); }
 
 async function onSignal(m) {
-  if (m.dial) { const l = linkTo(m.dial); if (l) ring(m.dial, l.id, nameOf(m.dial), 'a'); return; }                 // «Позвонить» из меню значка возле часов
+  if (m.dial) { const l = linkTo(m.dial); if (l) ring(m.dial, l.id, nameOf(m.dial), m.mode || 'a'); return; }                 // «Позвонить» из меню значка возле часов
   if (m.pipe) { onPipe(m); return; }
   if (m.net) { if (call) call.peers.forEach(restart); return; }                       // сеть изменилась
   if (m.voice) { if (call && call.voice && call.vparts.has(m.addr)) call.voice.play(m.addr, m.data); return; }
   const o = m.obj || {}; const c = call;
   if (o.t === 'ring') {
     if (c || incoming) { if ((!m.gid || m.tmp) && !(c && c.gid === m.gid)) sendAddr(m.addr, { t: 'no', ...(m.gid ? { g: m.gid } : {}) }); return; }
-    incoming = { far: !!m.id && m.id.startsWith('m:') && !o.w, addr: m.addr, name: m.name, gid: m.gid, gname: m.gname, key: m.key, tmp: m.tmp, relay: !!o.r, mode: ['a', 'w', 'v'].includes(o.m) ? o.m : 'a', at: Date.now() };
+    incoming = { far: (!!m.id && m.id.startsWith('m:') && !o.w) || isFar(m.addr), addr: m.addr, name: m.name, gid: m.gid, gname: m.gname, key: m.key, tmp: m.tmp, relay: !!o.r, mode: ['a', 'w', 'v'].includes(o.m) ? o.m : 'a', at: Date.now() };
     if (m.gid) { incoming.from = m.name; incoming.name = '👥 ' + m.gname; }
     incoming.timer = setTimeout(() => missIncoming(false), 45000); Ringer.play('in'); render(); return;
   }
@@ -224,6 +224,7 @@ async function onSignal(m) {
     if (c.gid || c.addr !== m.addr || c.role !== 'caller' || c.state !== 'ringing') return;
     if (c.relay) c.vparts.add(c.addr); beginTalk(c); await c.ready; if (call === c && !c.relay) addPeer(c, c.addr, c.name, true); return;
   }
+  if (o.t === 'offer' && inCall(c, m.addr) && c.vparts.has(m.addr)) { sendAddr(m.addr, { t: 'far' }); return; }              // у нас нет прямого выхода: только голос через цепочку
   if (!['offer', 'answer', 'ice'].includes(o.t) || c.relay || c.state !== 'talk') return;
   if (c.gid ? !othersOf(c.gid).some((x) => x.addr === m.addr) : c.addr !== m.addr) return;
   await c.ready; if (call !== c) return;

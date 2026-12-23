@@ -86,14 +86,32 @@ class Mqtt extends EventEmitter {
   publish(topic, b, qos) { if (!this.up || (!qos && this.sock.writableLength > 512 * 1024)) return false; this._w(qos ? frame(0x32, str(topic), this._id(), b) : frame(0x30, str(topic), b)); return true; }
 }
 
+/** «Узел» через соседа: у нас интернета нет, а у него есть. Он передаёт наши запечатанные пакеты, прочитать их не может. */
+class Near extends EventEmitter {
+  constructor(wan) { super(); this.wan = wan; this.id = null; this.h = 0; this.was = null; this.topics = new Set(); this.n = -1; this.heard = new Map(); this.tx = () => {}; }
+  get up() { return !!this.id && !this.wan.direct; } get live() { return this.up; }
+  set(id, h) { this.id = id; this.h = h; this.check(); }
+  check() { const now = this.up ? this.id : null; if (now === this.was) return; if (this.was) this.tx(this.was, { t: 'gs', l: [] }); this.was = now; if (now) this._ask(); this.emit('state'); }
+  _ask() { this.tx(this.id, { t: 'gs', l: [...this.topics].slice(0, 800) }); }
+  setTopics(want) { const same = want.size === this.topics.size && [...want].every((t) => this.topics.has(t)); this.topics = new Set(want); if (this.up && !same) this._ask(); }
+  /** n — номер узла у соседа, где этого человека слышно: голос и файлы идут только через него, а не через все сразу. */
+  publish(topic, b, qos, n = -1) { if (!this.up) return false; this.tx(this.id, { t: 'gp', p: topic, d: b.toString('base64'), ...(qos ? { q: 1 } : {}), ...(n >= 0 ? { n } : {}) }); return true; }
+  hear(a) { if (this.n < 0) return; let m = this.heard.get(a); if (!m) this.heard.set(a, m = new Map()); m.set(this.n, Date.now()); }
+  best(a) { const m = this.heard.get(a); if (!m) return -1; const since = Math.min(Date.now() - 6000, Math.max(...m.values()) - 3000); return Math.min(...[...m].filter((x) => x[1] >= since).map((x) => x[0])); }
+  start() {} stop() { this.id = null; } kick() { if (this.up) this._ask(); }
+}
+
 class Wan extends EventEmitter {
   /** contacts() -> { адрес: { ek } }; событие 'packet' (адрес, пакет, свежий), 'request' (конверт), 'state'. */
   constructor({ encPriv, me, contacts, id, servers }) {
     super(); Object.assign(this, { encPriv, me, contacts }); this.pairs = new Map(); this.byTopic = new Map(); this.last = new Map();
-    this.ice = []; this.iceT = 0; this.inbox = Wan.inboxOf(me); this.list = (servers || SERVERS).map((u) => new Mqtt(u, id));
-    this.list.forEach((c) => { c.on('state', () => { if (!c.up) this.last.forEach((l) => l.delete(c)); this.emit('state'); }); c.on('ice', (j) => { const l = (Array.isArray(j.iceServers) ? j.iceServers : []).filter((x) => x && x.username).map((x) => ({ urls: [].concat(x.urls).filter((u) => /^turns?:/.test(u) && !/:53[?]?/.test(u)), username: String(x.username), credential: String(x.credential) })); if (l.length) { this.ice = l; this.iceT = Date.now(); } this.emit('state'); }); c.on('msg', (t, b, live) => this._in(c, t, b, live)); });
+    this.ice = []; this.iceT = 0; this.inbox = Wan.inboxOf(me); this.nodes = (servers || SERVERS).map((u) => new Mqtt(u, id)); this.near = new Near(this); this.list = [...this.nodes, this.near]; this.number = ''; this.guest = new Set();
+    this.list.forEach((c) => { c.on('state', () => { if (!c.up) this.last.forEach((l) => l.delete(c)); if (c !== this.near) this.near.check(); this.emit('state'); }); c.on('ice', (j) => { const l = (Array.isArray(j.iceServers) ? j.iceServers : []).filter((x) => x && x.username).map((x) => ({ urls: [].concat(x.urls).filter((u) => /^turns?:/.test(u) && !/:53[?]?/.test(u)), username: String(x.username), credential: String(x.credential) })); if (l.length) { this.ice = l; this.iceT = Date.now(); } this.emit('state'); }); c.on('msg', (t, b, live) => this._in(c, t, b, live)); });
   }
   static inboxOf(addr) { return 'tw1/i/' + crypto.createHash('sha256').update('tw-inbox|' + addr).digest('hex').slice(0, 40); }
+  /** Есть ли свой интернет; иначе — через соседа. */
+  get direct() { return this.nodes.some((c) => c.live); }
+  get viaNear() { return !this.direct && this.near.up; }
   get up() { return this.list.some((c) => c.live); }
   start() { this.sync(); this.list.forEach((c) => c.start()); }
   stop() { this.list.forEach((c) => c.stop()); }
@@ -109,14 +127,15 @@ class Wan extends EventEmitter {
   /** Список контактов изменился: подписаться на их ящики. */
   sync() {
     this.byTopic.clear(); for (const a of Object.keys(this.contacts())) { const p = this._pair(a); if (p) this.byTopic.set(p.in, a); }
-    const want = new Set([this.inbox, ...this.byTopic.keys()]); this.list.forEach((c) => c.setTopics(want));
+    const want = new Set([this.inbox, ...(this.number ? [this.number] : []), ...this.byTopic.keys(), ...this.guest]); this.list.forEach((c) => c.setTopics(want));
   }
   _in(c, topic, b, live) {
-    if (topic === this.inbox) { this.emit('request', b); return; }
+    if (this.guest.has(topic)) this.emit('guest', topic, b, live, c === this.near ? this.near.n : this.nodes.indexOf(c));                   // это соседу, у которого своего интернета нет
+    if (topic === this.inbox) { this.emit('request', b); return; } if (topic === this.number) { this.emit('number', b); return; }
     const a = this.byTopic.get(topic), p = a && this._pair(a); if (!p || b.length < 28) return;
     try {
       const d = crypto.createDecipheriv('aes-256-gcm', p.key, b.subarray(0, 12)); d.setAAD(Buffer.from(this.me)); d.setAuthTag(b.subarray(b.length - 16));
-      const x = Buffer.concat([d.update(b.subarray(12, b.length - 16)), d.final()]); if (live) { if (!this.last.has(a)) this.last.set(a, new Map()); this.last.get(a).set(c, Date.now()); } this.emit('packet', a, x, live);
+      const x = Buffer.concat([d.update(b.subarray(12, b.length - 16)), d.final()]); if (live) { if (!this.last.has(a)) this.last.set(a, new Map()); this.last.get(a).set(c, Date.now()); if (c === this.near) c.hear(a); } this.emit('packet', a, x, live);
     } catch (e) { /* чужой мусор в ящике */ }
   }
   /** keep — хранить на узле, пока получателя нет; bulk — голос и файлы: только один, самый живой узел. */
@@ -124,10 +143,12 @@ class Wan extends EventEmitter {
     const p = this._pair(a), on = this.list.filter((c) => c.up); if (!p || !on.length) return false;
     const iv = crypto.randomBytes(12), e = crypto.createCipheriv('aes-256-gcm', p.key, iv); e.setAAD(Buffer.from(a)); const b = Buffer.concat([iv, e.update(pkt), e.final(), e.getAuthTag()]);
     const l = bulk ? [this._best(a, on)] : on;
-    let ok = false; for (const c of l) ok = c.publish(p.out, b, keep ? 1 : 0) || ok; return ok;
+    let ok = false; for (const c of l) ok = c.publish(p.out, b, keep ? 1 : 0, bulk && c === this.near ? c.best(a) : -1) || ok; return ok;
   }
   /** Узел для голоса и файлов: первый (они перечислены по надёжности), где собеседник слышен прямо сейчас, иначе — где слышали его последним. */
   _best(a, on) { const l = this.last.get(a) || new Map(), at = (c) => l.get(c) || 0, since = Math.min(Date.now() - 6000, Math.max(...on.map(at)) - 3000); return on.find((c) => at(c) >= since); }
-  request(addr, b) { let ok = false; for (const c of this.list) if (c.up) ok = c.publish(Wan.inboxOf(addr), b, 1) || ok; return ok; }
+  request(addr, b) { return this.put(Wan.inboxOf(addr), b, true); }
+  /** n — просьба соседа отправить только через этот узел; если его сейчас нет — через все. */
+  put(topic, b, keep, n = -1) { if (this.viaNear) return this.near.publish(topic, b, keep ? 1 : 0, n); const one = this.nodes[n]; let ok = false; for (const c of one && one.live ? [one] : this.list) if (c.up) ok = c.publish(topic, b, keep ? 1 : 0) || ok; return ok; }
 }
 module.exports = { Wan, Mqtt, SERVERS };

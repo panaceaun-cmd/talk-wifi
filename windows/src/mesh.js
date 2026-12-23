@@ -22,7 +22,7 @@ class Mesh {
   neighbors() { return [...this.net.connected].filter((x) => !x.startsWith('m:')); }
   /** Путь к контакту: рядом → через цепочку устройств → через интернет. */
   near(a) { const r = this.routes.get(a); return r && r.exp > Date.now() ? r : null; }
-  route(a) { return this.near(a) || ((this.wr.get(a) || 0) > Date.now() && this.wan && this.wan.up ? { via: 'W', hops: WAN, exp: this.wr.get(a) } : null); }
+  route(a) { return this.near(a) || ((this.wr.get(a) || 0) > Date.now() && this.wan && this.wan.up ? { via: 'W', hops: this.wan.viaNear ? WAN - 1 : WAN, exp: this.wr.get(a) } : null); }
   _tx(r, dst, b, o) { if (r.via === 'W') this.wan.send(dst, b, o); else this.net.sendBin(r.via, b); }
   // ---- интернет ----
   _wrq(a) { if (this.wan && this.wan.up) { this.wrqAt.set(a, Date.now()); const p = this._pkt(RQ, 1, this.me, a, Buffer.alloc(0)); this._see(Mesh._pid(p)); this.wan.send(a, p); } }
@@ -121,7 +121,7 @@ class Mesh {
   _openSealed(src, payload) {
     const c = this.contacts()[src]; if (!c) return;                          // от незнакомых адресов ничего не принимаем
     const j = sealed.open(payload, Buffer.from(c.pub, 'base64'), this.ident);
-    if (j && ['chat', 'gm', 'g', 'ack', 'fo', 'fn', 'fx'].includes(j.t)) this.onJson(src, j);
+    if (j && ['chat', 'gm', 'g', 'ack', 'fo', 'fn', 'fx', 'cd'].includes(j.t)) this.onJson(src, j);
   }
   sendSealed(dst, payload) {
     const p = this._pkt(SEALED, 30, this.me, dst, payload); this._see(Mesh._pid(p));

@@ -57,6 +57,7 @@ import org.webrtc.VideoTrack
 
 internal val S = mapOf(
     "ru" to mapOf(
+        "viaGw" to "🌐 через интернет соседа", "dialT" to "Позвонить по номеру", "dialH" to "+34 612 345 678", "dialGo" to "Найти и позвонить", "dbad" to "Непонятный номер. Введите его целиком, например +34 612 345 678.", "dcc" to "Введите номер с кодом страны (+34…) или укажите свой номер в «Ещё»: код возьмём из него.", "dself" to "Это ваш собственный номер.", "doff" to "Этот человек есть в контактах, но сейчас не в сети.", "dwait" to "Ищем человека с номером", "dwait2" to "Когда он ответит, предложим позвонить. Найдётся, только если у него есть Talk Wi-Fi и он указал в программе этот номер.", "myph" to "Мой номер телефона", "myphinfo" to "Чтобы вас могли найти и вызвать по номеру, введите его с кодом страны. Контакты увидят его. СМС-проверки нет: номер каждый пишет сам, поэтому при первом знакомстве сверяйте человека голосом. Это звонки между программами Talk Wi-Fi: на обычные телефоны и в службу 112 позвонить нельзя.", "phone" to "Номер телефона", "foundQ" to "ответил на поиск по номеру. Номер он указал сам, проверки по СМС нет: убедитесь, что это нужный человек.", "byQ" to "ищет вас по номеру телефона. Добавить в контакты и разрешить звонки?", "callnow" to "📞 Добавить и позвонить", "book" to "Из телефонной книги",
         "viaInet" to "🌐 через интернет",
         "inet" to "Связь через интернет",
         "inetinfo" to "Когда контакт не рядом, сообщения, звонки и файлы идут через интернет (в том числе мобильный). Зашифрованные пакеты передаёт сервер Talk Wi-Fi (Cloudflare), а если он недоступен — запасные общедоступные узлы (HiveMQ, EMQX). Прочитать их они не могут, но видят ваш IP-адрес, размер и время.",
@@ -87,7 +88,7 @@ internal val S = mapOf(
         "pasteid" to "ID контакта", "add" to "Добавить", "bad" to "Неверный ID", "nocon" to "Контактов пока нет. Добавьте человека по ID или из списка «Рядом».",
         "direct" to "рядом", "viaMesh" to "через сеть, прыжков:", "offl" to "не в сети", "edit" to "Контакт", "name" to "Имя", "chphoto" to "📷 Фото", "rmphoto" to "Убрать фото",
         "delc" to "Удалить контакт", "save" to "Сохранить", "nocalls" to "Звонков пока нет", "clearcalls" to "Очистить журнал звонков",
-        "relay" to "Работать как ретранслятор", "relayinfo" to "Ваш телефон в фоне передаёт чужие зашифрованные пакеты, чтобы звонки и сообщения доходили дальше. Содержимое он прочитать не может. Расходует батарею и трафик Wi-Fi/Bluetooth.",
+        "relay" to "Работать как ретранслятор", "relayinfo" to "Ваш телефон в фоне передаёт чужие зашифрованные пакеты, чтобы звонки и сообщения доходили дальше, и даёт выход в интернет программе у тех, кто рядом без связи. Содержимое он прочитать не может. Расходует батарею и трафик, в том числе мобильный.",
         "relayed" to "Передано через вас, КБ:", "delme" to "Удалить у меня", "delboth" to "Удалить у обоих", "tocon" to "👤 В контакты",
         "dq1" to "Удалить переписку и журнал звонков с этим собеседником на этом телефоне?", "dq2" to "Удалить переписку и журнал звонков у вас и попросить собеседника удалить у себя? Если он не в сети, запрос дойдёт позже. Файлы в «Загрузках» не удаляются.",
         "privnote" to "Контакты, фото, переписка и журнал звонков хранятся только на этом телефоне в зашифрованном виде.", "novideo" to "Видео работает только с контактами рядом",
@@ -105,6 +106,7 @@ internal val S = mapOf(
         "rem" to "Запомнить устройство (потом без кода)", "trusted" to "Доверенные устройства", "myfp" to "Ваш отпечаток", "none" to "—",
         "alertT" to "⚠ Проверка подлинности не пройдена", "alertQ" to "не смог подтвердить личность. Возможна подмена, соединение разорвано. Если на том устройстве переустановили программу, нажмите зелёную кнопку и сверьте код ещё раз.", "retrust" to "Он переустановил — сверить код", "ok" to "OK"),
     "en" to mapOf(
+        "viaGw" to "🌐 via a neighbor's internet", "dialT" to "Call by number", "dialH" to "+34 612 345 678", "dialGo" to "Find and call", "dbad" to "Unclear number. Enter it in full, for example +34 612 345 678.", "dcc" to "Enter the number with the country code (+34…) or set your own number under More: the code will be taken from it.", "dself" to "This is your own number.", "doff" to "This person is in your contacts but is offline now.", "dwait" to "Looking for the person with number", "dwait2" to "When they answer, we will offer to call. They are found only if they have Talk Wi-Fi and entered this number in it.", "myph" to "My phone number", "myphinfo" to "To let people find and call you by number, enter it with the country code. Your contacts will see it. There is no SMS check: everyone types their own number, so verify a new person by voice. These are calls between Talk Wi-Fi apps: regular phones and emergency services (112) cannot be called.", "phone" to "Phone number", "foundQ" to "answered your search by number. They typed the number themselves, there is no SMS check: make sure this is the right person.", "byQ" to "is looking for you by phone number. Add to contacts and allow calls?", "callnow" to "📞 Add and call", "book" to "From phone book",
         "viaInet" to "🌐 via the internet",
         "inet" to "Internet connection",
         "inetinfo" to "When a contact is not nearby, messages, calls and files go over the internet (mobile data too). Encrypted packets travel through the Talk Wi-Fi server (Cloudflare) or, if it is unavailable, public backup nodes (HiveMQ, EMQX). They cannot read them, but they see your IP address, sizes and times.",
@@ -135,7 +137,7 @@ internal val S = mapOf(
         "pasteid" to "Contact ID", "add" to "Add", "bad" to "Invalid ID", "nocon" to "No contacts yet. Add a person by ID or from Nearby.",
         "direct" to "nearby", "viaMesh" to "via network, hops:", "offl" to "offline", "edit" to "Contact", "name" to "Name", "chphoto" to "📷 Photo", "rmphoto" to "Remove photo",
         "delc" to "Delete contact", "save" to "Save", "nocalls" to "No calls yet", "clearcalls" to "Clear call log",
-        "relay" to "Work as a relay", "relayinfo" to "In the background your phone forwards other people's encrypted packets so calls and messages reach farther. It cannot read the content. Uses battery and Wi-Fi/Bluetooth traffic.",
+        "relay" to "Work as a relay", "relayinfo" to "In the background your phone forwards other people's encrypted packets so calls and messages reach farther, and gives the app on nearby devices without a connection a way online. It cannot read the content. Uses battery and data, mobile data too.",
         "relayed" to "Relayed through you, KB:", "delme" to "Delete for me", "delboth" to "Delete for both", "tocon" to "👤 Add to contacts",
         "dq1" to "Delete the conversation and call log with this person on this phone?", "dq2" to "Delete the conversation and call log here and ask the other person to delete theirs? If they are offline the request arrives later. Files in Downloads are not deleted.",
         "privnote" to "Contacts, photos, chats and call log are stored only on this phone, encrypted.", "novideo" to "Video works only with contacts nearby",
@@ -211,6 +213,12 @@ class MainActivity : ComponentActivity() {
         var addErr by remember { mutableStateOf(false) }
         var editAddr by remember { mutableStateOf<String?>(null) }
         var editName by remember { mutableStateOf("") }
+        var editPh by remember { mutableStateOf("") }
+        var phErr by remember { mutableStateOf(false) }
+        var dialNo by remember { mutableStateOf("") }
+        var dialMsg by remember { mutableStateOf("") }
+        var myPh by remember { mutableStateOf<String?>(null) }
+        var myPhErr by remember { mutableStateOf(false) }
         var wipeAsk by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
         var menu by remember { mutableStateOf(false) }
         var callMin by remember { mutableStateOf(false) }          // видеоразговор свёрнут
@@ -237,6 +245,11 @@ class MainActivity : ComponentActivity() {
         val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
             val a = editAddr; if (uri != null && a != null) c.setPhoto(a, uri)
         }
+        // телефонная книга: Android показывает свой список и отдаёт нам только один выбранный номер, разрешение на все контакты не нужно
+        val book = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+            r.data?.data?.let { u -> try { contentResolver.query(u, arrayOf(android.provider.ContactsContract.CommonDataKinds.Phone.NUMBER), null, null, null)?.use { q -> if (q.moveToFirst()) { dialNo = q.getString(0) ?: ""; dialMsg = "" } } } catch (e: Exception) { } }
+        }
+        fun dial(m: String) { val r = c.dial(dialNo, m); dialMsg = when (r) { "ring", "wait" -> { dialNo = ""; "" }; else -> t["d$r"]!! } }
         BackHandler(c.open != null) { c.open = null }
 
         val video = c.state == "talk" && (c.localVideo != null || c.remoteVideos.isNotEmpty())
@@ -293,7 +306,7 @@ class MainActivity : ComponentActivity() {
                                     val ok = pid in (c.net?.connected ?: emptySet())
                                     val a = c.addrOf(pid)
                                     Row(Modifier.fillMaxWidth().card().padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                                        TextButton({ draft = ""; c.open = if (a != null && c.contacts.containsKey(a)) "c:$a" else pid }, Modifier.weight(1f)) { Text("💬 $name · ${if (pid.startsWith("m:")) (if (a != null && c.reach(a) == WAN) t["viaInet"]!! else t["relayed_near"]!!) else if (ok) t["on"]!! else t["search"]!!}", fontWeight = FontWeight.Bold, color = Color(0xFF111111)) }
+                                        TextButton({ draft = ""; c.open = if (a != null && c.contacts.containsKey(a)) "c:$a" else pid }, Modifier.weight(1f)) { Text("💬 $name · ${if (pid.startsWith("m:")) (if (a != null && c.reach(a) == WAN) t["viaInet"]!! else if (a != null && c.reach(a) == WAN - 1) t["viaGw"]!! else t["relayed_near"]!!) else if (ok) t["on"]!! else t["search"]!!}", fontWeight = FontWeight.Bold, color = Color(0xFF111111)) }
                                         if (ok && a != null && c.canAdd(a)) { GButton({ c.addContactNearby(pid) }, kind = GKind.Orange, contentPadding = PaddingValues(8.dp, 6.dp)) { Text("👤＋") } }
                                         for ((icon, m) in listOf("📞" to "a", "🎙" to "w", "🎥" to "v")) {
                                             if (m == "v" && a != null && c.isFar(a)) continue
@@ -327,7 +340,8 @@ class MainActivity : ComponentActivity() {
                                         Avatar(ct.addr, ct.name, 44.dp)
                                         Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
                                             Text(ct.name, style = MaterialTheme.typography.titleSmall)
-                                            Text(if (r == 0) t["direct"]!! else if (r == WAN) t["viaInet"]!! else if (r > 0) "${t["viaMesh"]} $r" else t["offl"]!!, style = MaterialTheme.typography.bodySmall)
+                                            if (ct.phone.isNotEmpty()) Text(ct.phone, style = MaterialTheme.typography.bodySmall)
+                                            Text(if (r == 0) t["direct"]!! else if (r == WAN) t["viaInet"]!! else if (r == WAN - 1) t["viaGw"]!! else if (r > 0) "${t["viaMesh"]} $r" else t["offl"]!!, style = MaterialTheme.typography.bodySmall)
                                         }
                                         if (r >= 0 && c.state == "idle") {
                                             for ((icon, m) in listOf("📞" to "a", "🎙" to "w", "🎥" to "v")) {
@@ -336,12 +350,24 @@ class MainActivity : ComponentActivity() {
                                                 Spacer(Modifier.width(3.dp))
                                             }
                                         }
-                                        GButton({ editName = ct.name; editAddr = ct.addr }, kind = GKind.Light, contentPadding = PaddingValues(10.dp, 6.dp)) { Text("✏") }
+                                        GButton({ editName = ct.name; editPh = ct.phone; phErr = false; editAddr = ct.addr }, kind = GKind.Light, contentPadding = PaddingValues(10.dp, 6.dp)) { Text("✏") }
                                     }
                                 }
                             }
                         }
                         2 -> { // ===== Журнал звонков (только на этом телефоне) =====
+                            Column(Modifier.fillMaxWidth().card().padding(10.dp)) {
+                                OutlinedTextField(dialNo, { dialNo = it.take(24); dialMsg = "" }, label = { Text(t["dialT"]!!) }, placeholder = { Text(t["dialH"]!!) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Phone))
+                                Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    GButton({ try { book.launch(Intent(Intent.ACTION_PICK, android.provider.ContactsContract.CommonDataKinds.Phone.CONTENT_URI)) } catch (e: Exception) { } }, kind = GKind.Light, contentPadding = PaddingValues(10.dp, 8.dp)) { Text("📒") }
+                                    Spacer(Modifier.weight(1f))
+                                    for ((icon, m) in listOf("📞" to "a", "🎙" to "w", "🎥" to "v")) GButton({ dial(m) }, enabled = dialNo.isNotBlank() && c.state == "idle", kind = kindOf(m), contentPadding = PaddingValues(14.dp, 8.dp)) { Text(icon) }
+                                }
+                                if (dialMsg.isNotEmpty()) Text(dialMsg, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                                c.look.toList().forEach { l -> Row(verticalAlignment = Alignment.CenterVertically) { Text("🔎 ${t["dwait"]} ${l.ph}", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall); TextButton({ c.lookEnd(l) }) { Text("✖") } } }
+                                if (c.look.isNotEmpty()) Text(t["dwait2"]!!, style = MaterialTheme.typography.bodySmall)
+                            }
                             if (c.callLog.isEmpty()) Text(t["nocalls"]!!)
                             LazyColumn(Modifier.weight(1f)) {
                                 items(c.callLog.toList()) { r ->
@@ -369,6 +395,15 @@ class MainActivity : ComponentActivity() {
                                     if (us.isNotEmpty()) Text(us, style = MaterialTheme.typography.bodySmall)
                                     GButton({ c.updateApp() }, Modifier.fillMaxWidth().padding(vertical = 6.dp), enabled = c.upd != "checking" && c.upd != "downloading", contentPadding = PaddingValues(12.dp)) {
                                         Text("🔄 " + t["upd_btn"]!!, fontSize = 16.sp) }
+                                    HorizontalDivider(Modifier.padding(vertical = 8.dp))
+                                    Text("📱 " + t["myph"]!!, style = MaterialTheme.typography.titleSmall)
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        OutlinedTextField(myPh ?: c.myPhone, { myPh = it.take(24); myPhErr = false }, Modifier.weight(1f), placeholder = { Text(t["dialH"]!!) }, singleLine = true, isError = myPhErr,
+                                            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Phone))
+                                        Spacer(Modifier.width(6.dp)); GButton({ if (c.setMyPhone(myPh ?: c.myPhone)) myPh = null else myPhErr = true }, contentPadding = PaddingValues(12.dp, 8.dp)) { Text(t["save"]!!) }
+                                    }
+                                    if (myPhErr) Text(t["dbad"]!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                                    Text(t["myphinfo"]!!, style = MaterialTheme.typography.bodySmall)
                                     HorizontalDivider(Modifier.padding(vertical = 8.dp))
                                     @Suppress("UNUSED_VARIABLE") val rt = c.resumeTick
                                     val okN = NotificationManagerCompat.from(this@MainActivity).areNotificationsEnabled()
@@ -446,7 +481,7 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                     }
-                    if (isC && reach > 0) Text(if (reach == WAN) t["viaInet"]!! else "${t["viaMesh"]} $reach", style = MaterialTheme.typography.bodySmall)
+                    if (isC && reach > 0) Text(if (reach == WAN) t["viaInet"]!! else if (reach == WAN - 1) t["viaGw"]!! else "${t["viaMesh"]} $reach", style = MaterialTheme.typography.bodySmall)
                     if (!online) Text(if (ok) t["queued"]!! else t["offline"]!!, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                     LazyColumn(Modifier.weight(1f), state = ls) {
                         items(msgs.toList()) { msg ->
@@ -506,8 +541,8 @@ class MainActivity : ComponentActivity() {
         }
         c.reqs.firstOrNull()?.let { q ->
             AlertDialog(onDismissRequest = {}, title = { Text(t["reqT"]!!) },
-                text = { Column { Text("«${q.name}» ${t["reqQ"]}"); Text(Ident.short(Ident.fpFull(android.util.Base64.decode(q.pub, android.util.Base64.NO_WRAP))), style = MaterialTheme.typography.bodySmall) } },
-                confirmButton = { GButton({ c.answerRequest(true) }) { Text(t["yes"]!!) } },
+                text = { Column { Text("«${q.name}» ${if (q.ph.isNotEmpty()) "(${q.ph}) " else ""}${t[when (q.how) { "found" -> "foundQ"; "by" -> "byQ"; else -> "reqQ" }]}"); Text(Ident.short(Ident.fpFull(android.util.Base64.decode(q.pub, android.util.Base64.NO_WRAP))), style = MaterialTheme.typography.bodySmall) } },
+                confirmButton = { GButton({ c.answerRequest(true) }) { Text(if (q.call.isNotEmpty()) t["callnow"]!! else t["yes"]!!) } },
                 dismissButton = { GButton(kind = GKind.Light, onClick = { c.answerRequest(false) }) { Text(t["no"]!!) } })
         }
         c.offerIn?.let { o ->
@@ -566,10 +601,13 @@ class MainActivity : ComponentActivity() {
                         Column { GButton({ photoPicker.launch("image/*") }, kind = GKind.Light) { Text(t["chphoto"]!!) }
                             if (ct.photo) GButton({ c.clearPhoto(a) }, kind = GKind.Light) { Text(t["rmphoto"]!!) } } }
                     OutlinedTextField(editName, { editName = it.take(30) }, label = { Text(t["name"]!!) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(editPh, { editPh = it.take(24); phErr = false }, label = { Text(t["phone"]!!) }, placeholder = { Text(t["dialH"]!!) }, singleLine = true, isError = phErr, modifier = Modifier.fillMaxWidth(),
+                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Phone))
+                    if (phErr) Text(t["dbad"]!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                     Text("ID: ${Ident.short(Ident.fpFull(android.util.Base64.decode(ct.pub, android.util.Base64.NO_WRAP)))}", Modifier.padding(top = 6.dp), style = MaterialTheme.typography.bodySmall)
                     GButton({ c.deleteContact(a); editAddr = null }, kind = GKind.Red) { Text(t["delc"]!!) }
                 } },
-                confirmButton = { GButton({ c.renameContact(a, editName); editAddr = null }) { Text(t["save"]!!) } },
+                confirmButton = { GButton({ if (c.setContactPhone(a, editPh)) { c.renameContact(a, editName); editAddr = null } else phErr = true }) { Text(t["save"]!!) } },
                 dismissButton = { GButton(kind = GKind.Light, onClick = { editAddr = null }) { Text(t["cancel"]!!) } })
         }
         if (newGroup) {

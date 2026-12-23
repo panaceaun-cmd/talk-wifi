@@ -24,10 +24,10 @@ import java.util.UUID
 import java.util.concurrent.Executors
 
 data class Msg(val mine: Boolean, val text: String, val mid: String = "")
-data class GMember(val addr: String, val pub: String, val ek: String, val name: String)
+data class GMember(val addr: String, val pub: String, val ek: String, val name: String, val ph: String = "", val how: String = "", val call: String = "")     // ph, how (found | by), call — только для запросов в контакты
 data class Group(val id: String, val name: String, val members: List<GMember>, val tmp: Boolean = false)       // tmp — «комната» разговора, к которому добавили людей; в списке групп не видна
 data class FileOffer(val addr: String, val fid: String, val name: String, val size: Long)
-data class Contact(val addr: String, val pub: String, val ek: String, val name: String, val photo: Boolean, val implicit: Boolean = false, val seen: Boolean = false)     // seen — через интернет от него уже что-то приходило
+data class Contact(val addr: String, val pub: String, val ek: String, val name: String, val photo: Boolean, val implicit: Boolean = false, val seen: Boolean = false, val phone: String = "", val phAuto: Boolean = false)     // seen — через интернет от него уже что-то приходило
 data class CallRec(val key: String, val name: String, val dir: String, val mode: String, val t: Long, val dur: Int = 0)   // dir: out | in | miss
 data class OutItem(val mid: String, val dst: String, val sealed: String, val t: Long, val tries: Int = 0, val last: Long = 0)
 
@@ -117,6 +117,19 @@ object Core {
     private val pipes = java.util.concurrent.ConcurrentHashMap<String, Pp>()      // прямые каналы для файлов через интернет
     private val reqAt = HashMap<String, Long>()
     private var callRelay = false
+    // ---- номер телефона и общая сеть ----
+    data class Look(val ph: String, val t: Long, val call: String, var aw: Long = 0, var al: Long = 0)
+    var myPhone by mutableStateOf("")
+    val look = mutableStateListOf<Look>()                     // кого ищем по номеру
+    var viaGw by mutableStateOf(false)                        // выходим в интернет через соседа
+    private var dialing: Triple<String, String, Long>? = null // после знакомства позвонить: адрес, вид, до какого времени
+    private val gws = HashMap<String, Int>()                  // соседи с интернетом: связь -> сколько ступеней до него
+    private val gwSubs = HashMap<String, Set<String>>()       // чьи ящики мы слушаем для соседей
+    private val flSeen = LinkedHashSet<String>()
+    private val rlAt = HashMap<String, Long>()
+    private val csAt = HashMap<String, Long>()
+    private val TOPIC = Regex("tw1/[A-Za-z0-9_/]{8,60}")
+    private val BOX = Regex("tw1/[in]/[A-Za-z0-9_]{40}")
     var media: LocalMedia? = null
     private val calls = mutableMapOf<String, Call>()
     private var voice: RelayVoice? = null                     // голос через сеть ретрансляции (1:1 и группа)
@@ -146,7 +159,7 @@ object Core {
     fun gtitle(g: Group): String = if (g.tmp) memberAddrs(g).joinToString(", ") { nameOf(it, g) }.take(60) else g.name
     fun directId(a: String): String? = net?.linkAddr?.entries?.firstOrNull { it.value == a && it.key in net!!.connected }?.key
     fun targetFor(a: String): String? = directId(a) ?: "m:$a".takeIf { net?.connected?.contains(it) == true }
-    /** -1 не в сети, 0 рядом, N — через N прыжков, 99 — через интернет. */
+    /** -1 не в сети, 0 рядом, N — через N прыжков, 98 — через интернет соседа, 99 — через интернет. */
     fun reach(a: String): Int = if (directId(a) != null) 0 else if (net?.connected?.contains("m:$a") == true) (mesh?.hops(a) ?: 1) else -1
     fun chatKey(o: String) = if (o.startsWith("c:") || o.startsWith("g:")) o else net?.names?.get(o) ?: "?"
     fun memberAddrs(g: Group) = g.members.map { it.addr }.filter { it != myAddr }
@@ -180,13 +193,14 @@ object Core {
         relayOn = prefs.getBoolean("relay", true)
         awakeOn = prefs.getBoolean("awake", true)
         inetOn = prefs.getBoolean("inet", true)
+        myPhone = prefs.getString("phone", "") ?: ""
         store.load()?.let { o ->
             o.optJSONObject("c")?.let { c -> c.keys().forEach { k ->
                 val arr = c.getJSONArray(k); for (i in 0 until arr.length()) { val p = arr.getJSONArray(i); chat(k).add(Msg(p.getBoolean(0), p.getString(1), p.optString(2, ""))) } } }
             o.optJSONArray("g")?.let { ga -> for (i in 0 until ga.length()) { val j = ga.getJSONObject(i)
                 groups[j.getString("id")] = Group(j.getString("id"), j.getString("n"), parseMembers(j.getJSONArray("m"))) } }
             o.optJSONArray("k")?.let { ka -> for (i in 0 until ka.length()) { val j = ka.getJSONObject(i)
-                contacts[j.getString("a")] = Contact(j.getString("a"), j.getString("p"), j.optString("e"), j.getString("n"), j.optBoolean("ph"), j.optBoolean("im"), j.optBoolean("w")) } }
+                contacts[j.getString("a")] = Contact(j.getString("a"), j.getString("p"), j.optString("e"), j.getString("n"), j.optBoolean("ph"), j.optBoolean("im"), j.optBoolean("w"), j.optString("tl"), j.optBoolean("ta")) } }
             o.optJSONArray("r")?.let { ra -> for (i in 0 until ra.length()) { val j = ra.getJSONObject(i)
                 callLog.add(CallRec(j.getString("k"), j.getString("n"), j.getString("d"), j.getString("m"), j.getLong("t"), j.getInt("u"))) } }
             o.optJSONArray("w")?.let { wa -> for (i in 0 until wa.length()) pendingWipes.add(wa.getString(i)) }
@@ -195,7 +209,8 @@ object Core {
             o.optJSONArray("a")?.let { aa -> for (i in 0 until aa.length()) acked.add(aa.getString(i)) }
             savedFiles = o.optJSONObject("f")
             o.optJSONArray("fo")?.let { a2 -> for (i in 0 until a2.length()) { val j = a2.getJSONObject(i); offers.add(FileOffer(j.getString("a"), j.getString("f"), j.getString("n"), j.getLong("s"))) } }
-            o.optJSONArray("q")?.let { reqs.addAll(parseMembers(it)) }
+            o.optJSONArray("q")?.let { q -> parseMembers(q).forEach { m -> val j = (0 until q.length()).map { q.getJSONObject(it) }.first { it.getString("a") == m.addr }; reqs.add(m.copy(ph = j.optString("ph"), how = j.optString("how"), call = j.optString("call"))) } }
+            o.optJSONArray("lk")?.let { a2 -> for (i in 0 until a2.length()) { val j = a2.getJSONObject(i); look.add(Look(j.getString("p"), j.getLong("t"), j.optString("c"))) } }
             o.optJSONArray("nq")?.let { a2 -> for (i in 0 until a2.length()) noReq.add(a2.getString(i)) }
             o.optJSONArray("s")?.let { sa -> for (i in 0 until sa.length()) seenMids.add(sa.getString(i)) }
         }
@@ -226,7 +241,7 @@ object Core {
     }
     fun changeLang(l: String) { lang = l; prefs.edit().putString("l", l).apply(); Notifs.init(app) }
     fun setAwake(on: Boolean) { awakeOn = on; prefs.edit().putBoolean("awake", on).apply(); TalkService.instance?.locks() }
-    fun setRelay(on: Boolean) { relayOn = on; mesh?.relay = on; prefs.edit().putBoolean("relay", on).apply() }
+    fun setRelay(on: Boolean) { relayOn = on; mesh?.relay = on; prefs.edit().putBoolean("relay", on).apply(); gwTell() }
 
     private fun parseMembers(arr: JSONArray): List<GMember> {
         val out = ArrayList<GMember>()
@@ -245,13 +260,14 @@ object Core {
         chats.forEach { (k, v) -> c.put(k, JSONArray(v.takeLast(300).map { JSONArray().put(it.mine).put(it.text).put(it.mid) })) }
         val o = JSONObject().put("c", c)
             .put("g", JSONArray(groups.values.filter { !it.tmp }.map { JSONObject().put("id", it.id).put("n", it.name).put("m", membersJson(it.members)) }))
-            .put("k", JSONArray(contacts.values.map { JSONObject().put("a", it.addr).put("p", it.pub).put("e", it.ek).put("n", it.name).put("ph", it.photo).put("im", it.implicit).put("w", it.seen) }))
+            .put("k", JSONArray(contacts.values.map { JSONObject().put("a", it.addr).put("p", it.pub).put("e", it.ek).put("n", it.name).put("ph", it.photo).put("im", it.implicit).put("w", it.seen).put("tl", it.phone).put("ta", it.phAuto) }))
             .put("r", JSONArray(callLog.take(200).map { JSONObject().put("k", it.key).put("n", it.name).put("d", it.dir).put("m", it.mode).put("t", it.t).put("u", it.dur) }))
             .put("w", JSONArray(pendingWipes.toList()))
             .put("o", JSONArray(outbox.map { JSONObject().put("m", it.mid).put("d", it.dst).put("s", it.sealed).put("t", it.t).put("n", it.tries).put("l", it.last) }))
             .put("f", files?.save() ?: savedFiles ?: JSONObject())
             .put("fo", JSONArray(offers.map { JSONObject().put("a", it.addr).put("f", it.fid).put("n", it.name).put("s", it.size) }))
-            .put("q", membersJson(reqs.toList())).put("nq", JSONArray(noReq.toList().takeLast(200)))
+            .put("q", JSONArray(reqs.map { JSONObject().put("a", it.addr).put("p", it.pub).put("e", it.ek).put("n", it.name).put("ph", it.ph).put("how", it.how).put("call", it.call) }))
+            .put("lk", JSONArray(look.map { JSONObject().put("p", it.ph).put("t", it.t).put("c", it.call) })).put("nq", JSONArray(noReq.toList().takeLast(200)))
             .put("a", JSONArray(acked.takeLast(500)))
             .put("s", JSONArray(seenMids.toList().takeLast(1000)))
         io.execute { store.save(o) }
@@ -307,7 +323,7 @@ object Core {
         val a = Ident.addr(pub); if (a == myAddr) return false
         val old = contacts[a]
         if (implicit && old != null) return true
-        contacts[a] = Contact(a, pubB64, if (ek.isNotEmpty()) ek else old?.ek ?: "", name.trim().take(30).ifBlank { old?.name ?: "?" }, old?.photo ?: false, implicit, old?.seen ?: false)
+        contacts[a] = Contact(a, pubB64, if (ek.isNotEmpty()) ek else old?.ek ?: "", name.trim().take(30).ifBlank { old?.name ?: "?" }, old?.photo ?: false, implicit, old?.seen ?: false, old?.phone ?: "", old?.phAuto ?: false)
         if (!implicit) { reqs.removeAll { it.addr == a }; noReq.remove(a) }
         persist(); wan?.sync(); mesh?.pump(a); mesh?.refresh(); if (!implicit) requests(a); return true
     }
@@ -317,6 +333,11 @@ object Core {
     } catch (e: Exception) { false }
     fun addContactNearby(id: String): Boolean { val p = net?.pubs?.get(id) ?: return false; return addContact(b64(p), net!!.encPubs[id] ?: "", net!!.names[id] ?: "?") }
     fun renameContact(a: String, name: String) { contacts[a]?.let { contacts[a] = it.copy(name = name.trim().take(30).ifBlank { it.name }) }; persist(); mesh?.refresh() }
+    /** Номер в карточке контакта. false — номер непонятный. */
+    fun setContactPhone(a: String, raw: String): Boolean {
+        val ph = if (raw.isBlank()) "" else Phone.norm(raw, myPhone); if (raw.isNotBlank() && ph.isEmpty()) return false
+        contacts[a]?.let { if (it.phone != ph) { contacts[a] = it.copy(phone = ph, phAuto = false); persist() } }; return true
+    }
     fun deleteContact(a: String) {
         contacts.remove(a); store.deleteBlob("ph_$a.bin"); photoCache.remove(a); pendingWipes.remove(a); outbox.removeAll { it.dst == a }
         noReq.add(a); mesh?.forget(a); wan?.sync(); photoVer++; persist()
@@ -378,12 +399,12 @@ object Core {
         m.onJson = { addr, j -> ui { try { handle("m:$addr", j) } catch (e: Exception) { } } }
         m.onAudio = { addr, b -> onAudio(addr, b) }
         m.onChange = { tick++ }
-        m.onTick = { relayKb = m.relayedBytes / 1024; retryWipes(); pumpOutbox(); pipes.toMap().forEach { (a, p) -> if (p.pipe?.open == true && files?.busy(a) != true && now() - p.used > 120000) pipeEnd(a) } }
+        m.onTick = { lookup(false); autoDial(); relayKb = m.relayedBytes / 1024; retryWipes(); pumpOutbox(); pipes.toMap().forEach { (a, p) -> if (p.pipe?.open == true && files?.busy(a) != true && now() - p.used > 120000) pipeEnd(a) } }
         n.onAuthed = { id, pub -> ui {
             val a = Ident.addr(pub); val e = n.encPubs[id]
             contacts[a]?.let { c -> if (e != null && c.ek != e) { contacts[a] = c.copy(ek = e); persist(); wan?.sync() } }   // обновить ключ шифрования знакомого устройства
-            m.onLink(id, pub); files?.again(a) } }
-        n.onDown = { id -> ui { m.onLinkDown(id); calls.values.forEach { it.heal() } } }
+            m.onLink(id, pub); files?.again(a); gwTell(id); requests(); lookup(true) } }
+        n.onDown = { id -> ui { gws.remove(id); if (gwSubs.remove(id) != null) gwSync(); gwPick(); m.onLinkDown(id); calls.values.forEach { it.heal() } } }
         n.onBin = { id, b -> ui {
             if (b.isNotEmpty() && b[0] == 0x41.toByte()) addrOf(id)?.let { onAudio(it, b.copyOfRange(1, b.size)) }   // голос напрямую (групповой звонок через сеть)
             else m.handle(id, b) } }
@@ -400,30 +421,116 @@ object Core {
         val id = prefs.getString("wan", null) ?: ("tw" + ByteArray(10).also { SecureRandom().nextBytes(it) }.joinToString("") { "%02x".format(it) }).also { prefs.edit().putString("wan", it).apply() }
         val w = Wan(main, myAddr, id) { contacts }; wan = w; m.wan = w
         w.onPacket = { a, b, live -> try { contacts[a]?.let { if (!it.seen) { contacts[a] = it.copy(seen = true); persist() } }; m.handleWan(a, b, live) } catch (e: Exception) { } }
+        w.onNumber = { b -> try { onNumber(b) } catch (e: Exception) { } }
+        w.near.tx = { i, o -> net?.send(i, o) }
+        w.onGuest = { p, b, live, k -> gwSubs.forEach { (i, s) -> if (p in s) net?.send(i, JSONObject().put("t", "gr").put("p", p).put("d", b64(b)).put("n", k).apply { if (!live) put("l", 0) }) } }
+        listenNumber(); gwSync(); gwPick()
         w.onIce = { Ice.onTurn(it) }
         w.onRequest = { b -> try { onRequest(b) } catch (e: Exception) { } }
         m.onHello = { a -> pipeRetry(a, 6000) }
-        w.onState = { inetUp = w.up; pipes.keys.toList().forEach { pipeRetry(it, 2000) }; m.onWan(); requests(); if (w.up) pumpOutbox(); tick++ }
+        w.onState = { inetUp = w.up; viaGw = w.viaNear; pipes.keys.toList().forEach { pipeRetry(it, 2000) }; m.onWan(); gwTell(); requests(); lookup(true); if (w.up) pumpOutbox(); tick++ }
         w.start()
     }
-    private fun stopWan() { val w = wan ?: return; mesh?.bye(); wan = null; mesh?.wan = null; inetUp = false; w.stop(); mesh?.refresh(); tick++ }
+    private fun stopWan() { val w = wan ?: return; mesh?.bye(); wan = null; mesh?.wan = null; inetUp = false; viaGw = false; w.stop(); gwTell(); mesh?.refresh(); tick++ }
     fun setInet(on: Boolean) { inetOn = on; prefs.edit().putBoolean("inet", on).apply(); if (on) startWan() else stopWan() }
     /** Познакомиться через интернет: попросить тех, от кого мы ещё ничего не получали, добавить нас в контакты. */
     private fun requests(only: String? = null) {
-        val w = wan ?: return; if (!w.up) return; val t = now()
-        contacts.values.filter { !it.implicit && !it.seen && it.ek.isNotEmpty() && (it.addr == only || t - (reqAt[it.addr] ?: 0L) > 6 * 3600 * 1000L) }.forEach { c ->
-            try { if (w.request(c.addr, Sealed.seal(JSONObject().put("t", "cr").put("k", b64(Ident.pub())).put("e", Ident.encPubB64()).put("n", nick).toString().toByteArray(), c.ek))) reqAt[c.addr] = t } catch (e: Exception) { }
+        val up = wan?.up == true; val near = neighbors().isNotEmpty(); if (!up && !near) return; val t = now()
+        contacts.values.filter { !it.implicit && !it.seen && it.ek.isNotEmpty() && reach(it.addr) < 0 }.forEach { c ->
+            val w = up && (c.addr == only || t - (reqAt[c.addr] ?: 0L) > 6 * 3600 * 1000L); val f = near && (c.addr == only || t - (rlAt[c.addr] ?: 0L) > 600000L)
+            if (w) reqAt[c.addr] = t; if (f) rlAt[c.addr] = t; if (w || f) sendCard(c.addr, c.ek, w, f)
         }
     }
-    private fun onRequest(b: ByteArray) {
-        if (b.size > 3000) return; val j = Sealed.openNew(b) ?: return; if (j.optString("t") != "cr") return
-        val k = j.getString("k"); val a = Ident.addr(Base64.decode(k, Base64.NO_WRAP))
-        if (a == myAddr || contacts[a]?.implicit == false || a in noReq || reqs.any { it.addr == a } || reqs.size >= 20) return
-        val n = j.optString("n").filter { !it.isISOControl() }.trim().take(30).ifBlank { "?" }
-        reqs.add(GMember(a, k, j.optString("e").take(200), n)); persist()
-        if (!appVisible) Notifs.post(app, 6, Notifs.simple(app, "👤 $n", Notifs.s("req")))
+    private fun card() = JSONObject().put("t", "cr").put("k", b64(Ident.pub())).put("e", Ident.encPubB64()).put("n", nick).put("ph", myPhone)
+    /** Наша карточка — в личный ящик человека: через интернет и через тех, кто рядом. */
+    private fun sendCard(a: String, ek: String, viaWan: Boolean = true, viaNear: Boolean = true) {
+        try { val b = Sealed.seal(card().toString().toByteArray(), ek); if (viaWan) wan?.request(a, b); if (viaNear) flood(Wan.inboxOf(a), b) } catch (e: Exception) { }
     }
-    fun answerRequest(yes: Boolean) { val q = reqs.firstOrNull() ?: return; reqs.removeAt(0); Notifs.cancel(app, 6); if (yes) addContact(q.pub, q.ek, q.name) else noReq.add(q.addr); persist() }
+    private fun onRequest(b: ByteArray) { if (b.size < 3000) Sealed.openNew(b)?.let { if (it.optString("t") == "cr") gotCard(it, false) } }
+    private fun onNumber(b: ByteArray) { if (b.size < 3000 && Phone.ready(myPhone) != null) Phone.open(myPhone, b)?.let { if (it.optString("t") == "cr") gotCard(it, true) } }
+    /** Пришла чья-то карточка: ответ на наш поиск по номеру, поиск нас по номеру или запрос по ID. Номер в ней человек написал сам. */
+    private fun gotCard(j: JSONObject, byNumber: Boolean) {
+        val k = j.getString("k"); val a = Ident.addr(Base64.decode(k, Base64.NO_WRAP)); val c = contacts[a]; val ph = Phone.norm(j.optString("ph")); val e = j.optString("e").take(200); val t = now(); if (a == myAddr) return
+        val found = if (ph.isEmpty()) null else look.firstOrNull { it.ph == ph }
+        if (c != null && !c.implicit) {                                               // уже знакомы, а он нас ищет: отвечаем сами
+            if (found != null) { look.remove(found); if (found.call.isNotEmpty()) dialing = Triple(a, found.call, t + 60000) }
+            if (ph.isNotEmpty() && (c.phone.isEmpty() || c.phAuto)) contacts[a] = c.copy(phone = ph, phAuto = true)
+            if (byNumber && t - (csAt[a] ?: 0L) > 60000) { csAt[a] = t; sendCard(a, e.ifEmpty { c.ek }) }
+            persist(); return
+        }
+        if ((a in noReq && found == null) || reqs.any { it.addr == a } || reqs.size >= 20) return
+        val n = j.optString("n").filter { !it.isISOControl() }.trim().take(30).ifBlank { "?" }
+        val q = GMember(a, k, e, n, ph, if (found != null) "found" else if (byNumber) "by" else "", found?.call ?: ""); if (found != null) reqs.add(0, q) else reqs.add(q); persist()
+        if (!appVisible) Notifs.post(app, 6, Notifs.simple(app, "👤 $n", Notifs.s(if (found != null) "found" else if (byNumber) "bynum" else "req")))
+    }
+    fun answerRequest(yes: Boolean) {
+        val q = reqs.firstOrNull() ?: return; reqs.removeAt(0); Notifs.cancel(app, 6); if (q.how == "found") look.removeAll { it.ph == q.ph }
+        if (yes) {
+            addContact(q.pub, q.ek, q.name); contacts[q.addr]?.let { if (q.ph.isNotEmpty()) contacts[q.addr] = it.copy(phone = q.ph, phAuto = q.how != "found") }
+            sendCard(q.addr, q.ek); if (q.how == "found" && q.call.isNotEmpty()) dialing = Triple(q.addr, q.call, now() + 60000)
+        } else noReq.add(q.addr)
+        persist()
+    }
+    // ---- номер телефона ----
+    /** Ящик номера вычисляется долго — в фоне, потом начинаем его слушать. */
+    private fun listenNumber() {
+        val ph = myPhone; if (ph.isEmpty()) { wan?.let { it.number = ""; it.sync() }; return }
+        io.execute { val b = Phone.box(ph); ui { if (myPhone == ph) wan?.let { it.number = b.topic; it.sync() } } }
+    }
+    /** Мой номер: контакты узнают его сами. false — номер непонятный. */
+    fun setMyPhone(raw: String): Boolean {
+        val ph = if (raw.isBlank()) "" else Phone.norm(raw); if (raw.isNotBlank() && ph.isEmpty()) return false; if (ph == myPhone) return true
+        myPhone = ph; prefs.edit().putString("phone", ph).apply(); listenNumber()
+        contacts.values.filter { !it.implicit && it.ek.isNotEmpty() }.forEach { outboxAdd(it.addr, JSONObject().put("t", "cd").put("ph", ph)) }; return true
+    }
+    /** Повторяем поиск, пока человек не ответит (до 7 дней): сразу, при появлении связи и раз в полчаса. */
+    private fun lookup(fast: Boolean) {
+        val t = now(); if (look.isEmpty()) return; look.removeAll { t - it.t > 7 * 24 * 3600 * 1000L }
+        fun due(x: Long) = t - x > (if (fast) 5000L else 1800000L)
+        val up = wan?.up == true; val near = neighbors().isNotEmpty()
+        look.toList().forEach { l ->
+            val w = up && due(l.aw); val f = near && due(l.al); if (!w && !f) return@forEach
+            if (w) l.aw = t; if (f) l.al = t; val c = card()
+            io.execute { try { val b = Phone.seal(l.ph, c); val p = Phone.box(l.ph).topic; ui { if (w) wan?.put(p, b, true); if (f) flood(p, b) } } catch (e: Exception) { } }
+        }
+    }
+    /** Набрали номер. "ring" — звоним контакту, "off" — контакт не в сети, "wait" — ищем человека, иначе ошибка: bad, cc, self. */
+    fun dial(raw: String, mode: String): String {
+        val ph = Phone.norm(raw, myPhone); if (ph.isEmpty()) return if (myPhone.isNotEmpty() || raw.trim().startsWith("+") || raw.trim().startsWith("00")) "bad" else "cc"
+        if (ph == myPhone) return "self"
+        val c = contacts.values.filter { !it.implicit && it.phone == ph }.sortedWith(compareBy({ it.phAuto }, { reach(it.addr) < 0 })).firstOrNull()
+        if (c != null) { val to = targetFor(c.addr) ?: return "off"; if (state == "idle" && ringFrom == null) ring(to, mode); return "ring" }
+        look.removeAll { it.ph == ph }; while (look.size > 9) look.removeAt(0); look.add(Look(ph, now(), mode)); lookup(true); persist(); return "wait"
+    }
+    fun lookEnd(l: Look) { look.remove(l); persist() }
+    private fun autoDial() { val d = dialing ?: return; if (now() > d.third) dialing = null else if (state == "idle" && ringFrom == null) targetFor(d.first)?.let { dialing = null; ring(it, d.second) } }
+    // ---- соседи: поиск без интернета и мост в интернет ----
+    private fun neighbors() = net?.connected?.filter { !it.startsWith("m:") } ?: emptyList()
+    /** Письмо в ящик обходит всех, кто рядом, от устройства к устройству. */
+    private fun flood(p: String, b: ByteArray, from: String? = null, i: String = ByteArray(8).also { SecureRandom().nextBytes(it) }.joinToString("") { "%02x".format(it) }, h: Int = 10) {
+        flSeen.add(i); if (flSeen.size > 1000) flSeen.remove(flSeen.first())
+        neighbors().forEach { if (it != from) net?.send(it, JSONObject().put("t", "fl").put("i", i).put("h", h).put("p", p).put("d", b64(b))) }
+    }
+    private fun gwSync() { val w = wan ?: return; w.guest = gwSubs.values.flatten().toSet(); w.sync() }
+    private fun gwPick() { val g = gws.minByOrNull { it.value }; wan?.near?.set(g?.key, g?.value ?: 0) }
+    /** Сказать соседям, есть ли через нас выход в интернет. Тому, через кого выходим сами, — нет: иначе получится кольцо. */
+    private fun gwTell(only: String? = null) {
+        val w = wan; val h = if (w == null || !relayOn) -1 else if (w.direct) 0 else if (w.viaNear) w.near.h + 1 else -1
+        (if (only != null) listOf(only) else neighbors()).forEach { net?.send(it, JSONObject().put("t", "gi").put("h", if (h > 3 || (h > 0 && w?.near?.gate == it)) -1 else h)) }
+    }
+    private fun nearMsg(id: String, m: JSONObject) {
+        val topic = m.optString("p"); fun body() = Base64.decode(m.optString("d"), Base64.NO_WRAP)
+        when (m.getString("t")) {
+            "gi" -> { val h = m.optInt("h", -1); if (h in 0..3) gws[id] = h else gws.remove(id); gwPick() }
+            "gs" -> { val l = m.optJSONArray("l") ?: JSONArray(); val s = (0 until minOf(l.length(), 800)).map { l.optString(it) }.filter { TOPIC.matches(it) }.toSet(); if (s.isNotEmpty() && relayOn) gwSubs[id] = s else gwSubs.remove(id); gwSync() }
+            "gp" -> { val b = body(); if (id in gwSubs && TOPIC.matches(topic) && b.size < 40000 && mesh?.canRelay(b.size) == true) wan?.put(topic, b, m.optInt("q") == 1, m.optInt("n", -1)) }
+            "gr" -> wan?.near?.let { if (it.gate == id) it.deliver(topic, body(), m.optInt("l", 1) != 0, m.optInt("n", -1)) }
+            "fl" -> { val i = m.optString("i").take(16); val b = body(); val h = m.optInt("h")
+                if (i.isEmpty() || i in flSeen || b.size > 4000 || !BOX.matches(topic)) return
+                if (topic == Wan.inboxOf(myAddr)) { flSeen.add(i); onRequest(b) } else if (topic == Phone.ready(myPhone)?.topic) { flSeen.add(i); onNumber(b) }
+                else if (h > 1 && mesh?.canRelay(b.size) == true) flood(topic, b, id, i, minOf(h, 10) - 1) }
+        }
+    }
     /** Wi-Fi или мобильная сеть сменились: ничего не ждём, проверяем и восстанавливаем всё сразу. */
     fun netChanged() { val n = net ?: return; n.check(); wan?.kick(); pipes.keys.toList().forEach { pipeRetry(it, 1500) }; mesh?.refreshAll(); calls.values.forEach { it.restartIce() } }
 
@@ -434,7 +541,7 @@ object Core {
         override fun send(a: String, j: JSONObject): Boolean { val p = pipes[a]?.pipe; if (p?.open == true && reach(a) != 0) { p.send(j.toString()); return true }; return sendToAddr(a, j) }
         override fun sure(a: String, j: JSONObject) { deliver(a, j) }
         override fun way(a: String): String? {
-            val r = reach(a); if (r < 0) return null; if (r == 0) return "lan"
+            val r = reach(a); if (r < 0) return null; if (r == 0) return "lan"; if (r == WAN - 1) return "wan"
             val p = pipes[a]; if (p?.pipe?.open == true) { p.used = now(); return "pipe" }; if (r != WAN) return "chain"
             // Сначала 4 секунды пробуем соединиться напрямую через интернет; не вышло — медленно через узел, а напрямую пробуем снова: через 2, 4, 8… и до 60 с.
             val t = now()
@@ -468,9 +575,10 @@ object Core {
         } catch (e: Throwable) { p.pipe = null; p.n++; p.fail = now() }
         return p
     }
+    private val NEAR = setOf("fl", "gi", "gs", "gp", "gr")
     private val FILE = setOf("fy", "fn", "fa", "fc", "fe", "fd", "fx")
     fun shutdown() {
-        endCall(true); files?.let { savedFiles = it.save(); it.stop() }; pipes.keys.toList().forEach { pipeEnd(it) }; stopWan(); mesh?.stop(); net?.stop(); net = null; mesh = null; files = null; started = false; verifyQ.clear(); tick++
+        endCall(true); files?.let { savedFiles = it.save(); it.stop() }; pipes.keys.toList().forEach { pipeEnd(it) }; stopWan(); mesh?.stop(); net?.stop(); net = null; mesh = null; files = null; started = false; verifyQ.clear(); gws.clear(); gwSubs.clear(); tick++
         prefs.edit().putBoolean("auto", false).apply()
         try { app.stopService(Intent(app, TalkService::class.java)) } catch (e: Exception) { }
     }
@@ -742,11 +850,12 @@ object Core {
     private fun handle(id: String, m: JSONObject) {
         val n = net ?: return
         val t = m.getString("t"); val a = addrOf(id)
+        if (t in NEAR) { if (!id.startsWith("m:")) nearMsg(id, m); return }
         val implicit = a != null && contacts[a]?.implicit == true   // «участник группы»: ему разрешены только групповые сообщения и звонки
         if (implicit && id.startsWith("m:") && (t in listOf("chat", "g", "wipe", "wok") || (t == "ring" && !m.has("g")))) return   // рядом с ним — обычное подключение с кодом
         val cid = cid(id)                                            // для звонков: человек, а не соединение
         val mid = m.optString("mid")
-        val tracked = mid.isNotEmpty() && t in listOf("chat", "gm", "g", "fo", "fn", "fx")
+        val tracked = mid.isNotEmpty() && t in listOf("chat", "gm", "g", "fo", "fn", "fx", "cd")
         if (tracked) {                                              // повторы одного сообщения отбрасываем, но подтверждаем снова
             val dup = !seenMids.add(mid); if (seenMids.size > 1000) seenMids.remove(seenMids.first())
             if (dup) { if (a != null) ackTo(a, mid); return }
@@ -758,7 +867,7 @@ object Core {
                 val gid = m.optString("g").takeIf { it.isNotEmpty() }
                 var title: String? = null; var text = ""
                 if (gid == null) {
-                    ringMode = mm; ringFrom = cid; peer = cid; ringGid = null; ringRelay = id.startsWith("m:") && !m.has("w"); title = titleFor(id)
+                    ringMode = mm; ringFrom = cid; peer = cid; ringGid = null; ringRelay = id.startsWith("m:") && (!m.has("w") || (a != null && isFar(a))); title = titleFor(id)
                     curRec = CallRec(keyFor(id) ?: title, title, "miss", mm, now())
                     text = Notifs.s(when (mm) { "w" -> "inw"; "v" -> "inv"; else -> "in" })
                 } else {
@@ -811,6 +920,7 @@ object Core {
                     wipeLocal(k); n.send(id, JSONObject().put("t", "wok"))
                     try { Toast.makeText(app, Notifs.s("wiped"), Toast.LENGTH_LONG).show() } catch (e: Exception) { }
                 } }
+            "cd" -> if (a != null) { val ph = Phone.norm(m.optString("ph")); contacts[a]?.let { if (!it.implicit && (it.phone.isEmpty() || it.phAuto)) { contacts[a] = it.copy(phone = ph, phAuto = true); persist() } } }
             "wok" -> a?.let { if (pendingWipes.remove(it)) persist() }
             "g" -> {
                 val mem = parseMembers(m.getJSONArray("m")); val gid = m.getString("gid").take(16)
@@ -832,6 +942,7 @@ object Core {
             "po" -> if (a != null) { val x = m.optInt("x"); pipeOpen(a, false, x).pipe?.let { p -> takeStray(a, "pi").filter { it.optInt("x") == x }.forEach { p.onSignal(it) }; p.onSignal(m) } }
             "pa", "pi" -> if (a != null) { val p = pipes[a]; if (p?.x == m.optInt("x")) p.pipe?.onSignal(m) else if (t == "pi") keepStray(a, m) }
             else -> { // offer / answer / ice
+                if (t == "offer" && a != null && a in vparts && state == "talk") { sendToAddr(a, JSONObject().put("t", "far")); return }      // у нас нет прямого выхода: только голос через цепочку
                 if (t == "offer" && cid !in calls && media != null && a !in vparts) {
                     val gid = gcall
                     if (gid == null) { if (peer == cid) newCall(cid, false) }

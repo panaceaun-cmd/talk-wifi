@@ -2,6 +2,22 @@
 /* Окно Talk Wi-Fi: список рядом, контакты, чат, звонки (WebRTC). Всё, что приходит от других устройств, выводится как текст (не как HTML). */
 const T = {
   ru: { tagline: 'Чат, звонки и файлы: рядом без интернета, далеко — через интернет',
+viaGw: "через интернет соседа",
+    dialT: "Позвонить по номеру",
+    dialH: "+34 612 345 678",
+    dialGo: "Найти и позвонить",
+    dbad: "Непонятный номер. Введите его целиком, например +34 612 345 678.",
+    dcc: "Введите номер с кодом страны (+34…) или укажите свой номер в «Ещё»: код возьмём из него.",
+    dself: "Это ваш собственный номер.",
+    doff: "Этот человек есть в контактах, но сейчас не в сети.",
+    dwait: "Ищем человека с номером",
+    dwait2: "Когда он ответит, предложим позвонить. Найдётся, только если у него есть Talk Wi-Fi и он указал в программе этот номер.",
+    myph: "Мой номер телефона",
+    myphinfo: "Чтобы вас могли найти и вызвать по номеру, введите его с кодом страны. Контакты увидят его. СМС-проверки нет: номер каждый пишет сам, поэтому при первом знакомстве сверяйте человека голосом. Это звонки между программами Talk Wi-Fi: на обычные телефоны и в службу 112 позвонить нельзя.",
+    phone: "Номер телефона",
+    foundQ: "ответил на поиск по номеру. Номер он указал сам, проверки по СМС нет: убедитесь, что это нужный человек.",
+    byQ: "ищет вас по номеру телефона. Добавить в контакты и разрешить звонки?",
+    callnow: "📞 Добавить и позвонить",
     viaInet: "через интернет",
     viaNode: "Соединиться напрямую через интернет не удалось: голос идёт через узел связи, без видео",
     inet: "Связь через интернет",
@@ -30,8 +46,24 @@ const T = {
     tab_calls: 'Звонки', nocalls: 'Звонков пока нет', clearcalls: 'Очистить журнал звонков', groups: 'Группы', nogroups: 'Групп пока нет', newg: '＋ Новая группа', gname: 'Название группы', pick: 'Участники (контакты и устройства рядом):', create: 'Создать', nopick: 'Сначала добавьте контакт или подключитесь к кому-нибудь рядом.', delg: 'Удалить группу у меня', dqg: 'Удалить группу и её переписку на этом компьютере?',
     via: 'через сеть, переходов:', queued: 'Не в сети: сообщение сохранится и будет доставлено позже (⏳ → ✓, до 7 дней).', nokey: 'Не в сети. Писать «на потом» можно только контактам, с которыми вы уже соединялись.', viaNet: 'Звонок идёт через сеть устройств (только голос)', incall: 'Участников в звонке', mute: 'Микрофон', unmute: 'Микрофон выключен', camon: 'Включить камеру', camoff: 'Выключить камеру', snd: 'Громкая связь', sndwhere: 'Куда выводить звук', sndout: 'Устройство', vol: 'Громкость', addp: 'Добавить в разговор', addb: 'Позвать', addnone: 'Больше никого нет в сети. Добавить можно контакт или устройство рядом.', voiceonly: 'только голос', calling: 'Вызываем', declined: 'не может ответить', noanswer: 'не отвечает', relink: 'Связь прервалась, восстанавливаем…', 
     filein: 'хочет отправить файл', openf: '📂 Папка с файлами', photo: '📷 Фото', rmphoto: 'Убрать фото', myqr: 'Мой QR-код: отсканируйте его телефоном (Контакты → ＋ Контакт → Сканировать)', micErr: 'Нет доступа к микрофону. Проверьте, что он подключён и разрешён: Параметры Windows → Конфиденциальность → Микрофон.', from: 'Звонит',
-    relay: 'Работать как ретранслятор', relayinfo: 'Компьютер передаёт чужие зашифрованные пакеты дальше, чтобы сообщения и звонки доходили до тех, кто далеко. Прочитать их он не может.', relayed: 'Передано через вас, КБ', auto: 'Запускать вместе с Windows (значок возле часов)', nosleep: 'Не давать компьютеру уснуть, пока он включён в розетку (спящий не примет звонок)', trayinfo: 'Крестик прячет окно в значок возле часов: звонки и сообщения продолжают приходить. Полный выход — правой кнопкой по значку → «Выйти».', quit: '⏻ Отключиться от сети' },
+    relay: 'Работать как ретранслятор', relayinfo: 'Компьютер передаёт чужие зашифрованные пакеты дальше, чтобы сообщения и звонки доходили до тех, кто далеко, и делится интернетом программы с теми рядом, у кого его нет. Прочитать их он не может.', relayed: 'Передано через вас, КБ', auto: 'Запускать вместе с Windows (значок возле часов)', nosleep: 'Не давать компьютеру уснуть, пока он включён в розетку (спящий не примет звонок)', trayinfo: 'Крестик прячет окно в значок возле часов: звонки и сообщения продолжают приходить. Полный выход — правой кнопкой по значку → «Выйти».', quit: '⏻ Отключиться от сети' },
   en: { tagline: 'Chat, calls and files: offline nearby, over the internet far away',
+viaGw: "via a neighbor's internet",
+    dialT: "Call by number",
+    dialH: "+34 612 345 678",
+    dialGo: "Find and call",
+    dbad: "Unclear number. Enter it in full, for example +34 612 345 678.",
+    dcc: "Enter the number with the country code (+34…) or set your own number under More: the code will be taken from it.",
+    dself: "This is your own number.",
+    doff: "This person is in your contacts but is offline now.",
+    dwait: "Looking for the person with number",
+    dwait2: "When they answer, we will offer to call. They are found only if they have Talk Wi-Fi and entered this number in it.",
+    myph: "My phone number",
+    myphinfo: "To let people find and call you by number, enter it with the country code. Your contacts will see it. There is no SMS check: everyone types their own number, so verify a new person by voice. These are calls between Talk Wi-Fi apps: regular phones and emergency services (112) cannot be called.",
+    phone: "Phone number",
+    foundQ: "answered your search by number. They typed the number themselves, there is no SMS check: make sure this is the right person.",
+    byQ: "is looking for you by phone number. Add to contacts and allow calls?",
+    callnow: "📞 Add and call",
     viaInet: "via the internet",
     viaNode: "A direct internet connection failed: voice goes through a relay node, no video",
     inet: "Internet connection",
@@ -60,11 +92,11 @@ const T = {
     tab_calls: 'Calls', nocalls: 'No calls yet', clearcalls: 'Clear call log', groups: 'Groups', nogroups: 'No groups yet', newg: '＋ New group', gname: 'Group name', pick: 'Members (contacts and nearby devices):', create: 'Create', nopick: 'First add a contact or connect to someone nearby.', delg: 'Delete group for me', dqg: 'Delete the group and its messages on this computer?',
     via: 'via network, hops:', queued: 'Offline: the message is saved and will be delivered later (⏳ → ✓, up to 7 days).', nokey: 'Offline. You can leave messages only for contacts you have connected to before.', viaNet: 'The call goes through a chain of devices (voice only)', incall: 'In the call', mute: 'Microphone', unmute: 'Microphone off', camon: 'Camera on', camoff: 'Camera off', snd: 'Speaker', sndwhere: 'Play sound on', sndout: 'Device', vol: 'Volume', addp: 'Add to the call', addb: 'Invite', addnone: 'Nobody else is online. You can add a contact or a nearby device.', voiceonly: 'voice only', calling: 'Calling', declined: 'cannot answer', noanswer: 'no answer', relink: 'Connection lost, reconnecting…', 
     filein: 'wants to send a file', openf: '📂 Received files', photo: '📷 Photo', rmphoto: 'Remove photo', myqr: 'My QR code: scan it with the phone (Contacts → ＋ Contact → Scan)', micErr: 'No access to the microphone. Check that it is connected and allowed: Windows Settings → Privacy → Microphone.', from: 'Calling',
-    relay: 'Work as a relay', relayinfo: 'This computer forwards other people\'s encrypted packets so messages and calls reach farther. It cannot read them.', relayed: 'Relayed through you, KB', auto: 'Start with Windows (icon near the clock)', nosleep: 'Keep the computer awake while plugged in (a sleeping one cannot take calls)', trayinfo: 'Closing the window hides it to the icon near the clock: calls and messages keep arriving. To exit, right-click the icon → Quit.', quit: '⏻ Go offline' },
+    relay: 'Work as a relay', relayinfo: 'This computer forwards other people\'s encrypted packets so messages and calls reach farther, and shares the app\'s internet connection with nearby devices that have none. It cannot read them.', relayed: 'Relayed through you, KB', auto: 'Start with Windows (icon near the clock)', nosleep: 'Keep the computer awake while plugged in (a sleeping one cannot take calls)', trayinfo: 'Closing the window hides it to the icon near the clock: calls and messages keep arriving. To exit, right-click the icon → Quit.', quit: '⏻ Go offline' },
 };
 
 let S = null, lastJson = '', photos = {}, photoVer = -1;
-const ui = { tab: 0, chat: null, draft: '', add: false, paste: '', addErr: false, edit: null, editName: '', wipe: null, menu: false, refreshing: false, remember: true, confirmClear: false, newg: false, gname: '', sel: new Set(), micErr: false };
+const ui = { tab: 0, chat: null, draft: '', add: false, paste: '', addErr: false, edit: null, editName: '', wipe: null, menu: false, refreshing: false, remember: true, confirmClear: false, newg: false, gname: '', sel: new Set(), micErr: false, dial: '', dialMsg: '', myph: null, myphErr: false, editPh: '', phErr: false };
 const t = (k) => (T[S ? S.lang : 'ru'][k]) || k;
 const kindOf = (m) => (m === 'w' ? 'purple' : m === 'v' ? 'navy' : 'green');
 
@@ -128,17 +160,28 @@ function nearTab() {
     h('div', { class: 'row', style: 'margin-top:12px' }, h('h3', { class: 'grow' }, t('groups')), btn(t('newg'), 'orange', () => { ui.newg = true; ui.gname = ''; ui.sel = new Set(); render(); })),
     S.groups.some((g) => !g.tmp) ? S.groups.filter((g) => !g.tmp).map((g) => h('div', { class: 'card click', onclick: () => openChat('g:' + g.id) }, h('div', { class: 'grow' }, h('div', { class: 'nm' }, '👥 ' + g.name), h('div', { class: 'sub' }, g.members.map((m) => m.name).join(', '))), badge('g:' + g.id))) : h('p', { class: 'note' }, t('nogroups')));
 }
-const reachText = (c) => (c.reach === 0 ? t('direct') : c.reach === WAN ? '🌐 ' + t('viaInet') : c.reach > 0 ? t('via') + ' ' + c.reach : t('offl'));
+const reachText = (c) => (c.reach === 0 ? t('direct') : c.reach === WAN ? '🌐 ' + t('viaInet') : c.reach === WAN - 1 ? '🌐 ' + t('viaGw') : c.reach > 0 ? t('via') + ' ' + c.reach : t('offl'));
 function contactsTab() {
   return h('div', { class: 'scroll', id: 'scroll' },
     h('div', { class: 'row' }, h('h3', { class: 'grow' }, t('tab_con')), btn(t('addc'), 'orange', () => { ui.add = true; ui.paste = ''; ui.addErr = false; render(); })),
     S.contacts.length ? S.contacts.slice().sort((a, b) => a.name.localeCompare(b.name)).map((c) => h('div', { class: 'card click', onclick: () => openChat(c.addr) },
-      avatar(c.addr, c.name), h('div', { class: 'grow' }, h('div', { class: 'nm' }, c.name), h('div', { class: 'sub' }, reachText(c))), badge(c.addr),
-      callButtons(c.addr, linkTo(c.addr), c.name), btn('✏', 'light', (e) => { e.stopPropagation(); ui.edit = c.addr; ui.editName = c.name; render(); }, { cls: 'small' }))) : h('p', null, t('nocon')));
+      avatar(c.addr, c.name), h('div', { class: 'grow' }, h('div', { class: 'nm' }, c.name), h('div', { class: 'sub' }, (c.phone ? c.phone + ' · ' : '') + reachText(c))), badge(c.addr),
+      callButtons(c.addr, linkTo(c.addr), c.name), btn('✏', 'light', (e) => { e.stopPropagation(); ui.edit = c.addr; ui.editName = c.name; ui.editPh = c.phone; ui.phErr = false; render(); }, { cls: 'small' }))) : h('p', null, t('nocon')));
+}
+/** Набор номера: контакту звоним сразу, незнакомого сначала находим. */
+async function dialNumber(mode) {
+  const r = await cmd('dial', { text: ui.dial, mode }); ui.dialMsg = '';
+  if (r && r.err) ui.dialMsg = t('d' + r.err); else if (r && r.addr) { const l = linkTo(r.addr); if (l) { ui.dial = ''; ring(r.addr, l.id, nameOf(r.addr), mode === 'v' && isFar(r.addr) ? 'a' : mode); } else { ui.dialMsg = t('doff'); openChat(r.addr); return; } } else if (r && r.wait) ui.dial = '';
+  render();
+}
+function dialBox() {
+  return h('div', { class: 'card', style: 'display:block' }, h('h3', null, '🔢 ' + t('dialT')), h('div', { class: 'row' }, h('input', { type: 'tel', id: 'dial', class: 'grow', maxlength: 24, placeholder: t('dialH'), value: ui.dial, oninput: (e) => { ui.dial = e.target.value; }, onkeydown: (e) => { if (e.key === 'Enter') dialNumber('a'); } }),
+    ['a', 'w', 'v'].map((m) => btn(ICONS[m], kindOf(m), () => dialNumber(m), { disabled: !!call, cls: 'small' }))), ui.dialMsg ? h('p', { class: 'note', style: 'color:#b00020;font-weight:700' }, ui.dialMsg) : null,
+    S.look.map((p) => h('div', { class: 'row' }, h('span', { class: 'grow note' }, '🔎 ' + t('dwait') + ' ' + p), btn('✖', 'light', () => cmd('lookEnd', { ph: p }), { cls: 'small' }))), S.look.length ? h('p', { class: 'note' }, t('dwait2')) : null);
 }
 function callsTab() {
   const arrow = { out: '↗', in: '↙', miss: '✖' };
-  return h('div', { class: 'scroll', id: 'scroll' }, S.calls.length ? S.calls.map((r) => h('div', { class: 'card' },
+  return h('div', { class: 'scroll', id: 'scroll' }, dialBox(), S.calls.length ? S.calls.map((r) => h('div', { class: 'card' },
     h('div', { class: 'arrow ' + r.dir }, arrow[r.dir] || ''), h('div', { class: 'grow' }, h('div', { class: 'nm' }, (contact(r.key) ? contact(r.key).name : r.name) + (r.mode === 'a' ? '' : ' ' + ICONS[r.mode])),
       h('div', { class: 'sub' }, fmtDate(r.t) + (r.dur ? ' · ' + Math.floor(r.dur / 60) + ':' + String(r.dur % 60).padStart(2, '0') : ''))), btn('✖', 'light', () => cmd('deleteCall', { t: r.t }), { cls: 'small' }))) : h('p', null, t('nocalls')),
   S.calls.length ? btn(t('clearcalls'), 'light', () => cmd('clearCalls')) : null);
@@ -150,6 +193,7 @@ function moreTab() {
   return h('div', { class: 'scroll', id: 'scroll' }, h('div', { class: 'card', style: 'display:block' },
     h('h3', null, t('upd_title')), h('p', { class: 'note' }, t('upd_ver') + ': ' + (S.version || '')), status ? h('p', { class: 'note' }, status) : null,
     btn('🔄 ' + (u.s === 'ready' ? t('upd_restart') : t('upd_btn')), 'green', () => cmd('updateApp'), { cls: 'big', disabled: ['checking', 'downloading', 'dev'].includes(u.s) }),
+    h('hr'), h('h3', null, '📱 ' + t('myph')), h('div', { class: 'row' }, h('input', { type: 'tel', id: 'myph', class: 'grow', maxlength: 24, placeholder: t('dialH'), value: ui.myph === null ? S.phone : ui.myph, oninput: (e) => { ui.myph = e.target.value; } }), btn(t('save'), 'green', async () => { ui.myphErr = !(await cmd('setPhone', { text: ui.myph === null ? S.phone : ui.myph })); if (!ui.myphErr) ui.myph = null; render(); }, { cls: 'small' })), ui.myphErr ? h('p', { class: 'note', style: 'color:#b00020' }, t('dbad')) : null, h('p', { class: 'note' }, t('myphinfo')),
     h('hr'), check(t('auto'), S.autostart, (on) => cmd('autostart', { on })), check(t('nosleep'), S.noSleep, (on) => cmd('noSleep', { on })), h('p', { class: 'note' }, t('trayinfo')),
     check(t('inet'), S.inet, (on) => cmd('inet', { on })), h('p', { class: 'note' }, t('inetinfo')), S.inet ? h('p', { class: 'note', id: 'inetState' }, S.inetUp ? t('inet_on') : t('inet_off')) : null,
     check(t('relay'), S.relay, (on) => cmd('relay', { on })), h('p', { class: 'note' }, t('relayinfo') + ' ' + t('relayed') + ': ' + S.relayKb), btn(t('openf'), 'light', () => cmd('openFolder')),
@@ -216,12 +260,13 @@ function dialogs() {
       const pick = h('input', { type: 'file', accept: 'image/*', style: 'display:none', onchange: (e) => { if (e.target.files[0]) setPhoto(c.addr, e.target.files[0]); } });
       out.push(dialog(t('edit'), h('div', null, h('div', { class: 'row' }, avatar(c.addr, c.name, 'large'), pick, btn(t('photo'), 'light', () => pick.click()), c.photo ? btn(t('rmphoto'), 'light', () => cmd('setPhoto', { addr: c.addr })) : null),
         h('p', null, t('name')), h('input', { type: 'text', id: 'ename', style: 'width:100%', maxlength: 30, value: ui.editName, oninput: (e) => { ui.editName = e.target.value; } }),
+        h('p', null, t('phone')), h('input', { type: 'tel', id: 'eph', style: 'width:100%', maxlength: 24, placeholder: t('dialH'), value: ui.editPh, oninput: (e) => { ui.editPh = e.target.value; } }), ui.phErr ? h('p', { style: 'color:#b00020' }, t('dbad')) : null,
         h('p', { class: 'note' }, 'ID: ' + c.addr.slice(0, 16)), btn(t('delc'), 'red', () => { cmd('deleteContact', { addr: c.addr }); ui.edit = null; if (ui.chat === c.addr) ui.chat = null; render(); })),
-      [btn(t('cancel'), 'light', close('edit', null)), btn(t('save'), 'green', () => { cmd('renameContact', { addr: c.addr, name: ui.editName }); ui.edit = null; render(); })]));
+      [btn(t('cancel'), 'light', close('edit', null)), btn(t('save'), 'green', async () => { ui.phErr = !(await cmd('renameContact', { addr: c.addr, name: ui.editName, phone: ui.editPh || '' })); if (!ui.phErr) ui.edit = null; render(); })]));
     }
   }
   if (S.offer) out.push(dialog('📎 ' + S.offer.from + ' ' + t('filein'), h('p', null, S.offer.name + ' · ' + sizeOf(S.offer.size)), [btn(t('no'), 'red', () => cmd('offer', { accept: false })), btn(t('yes'), 'green', () => cmd('offer', { accept: true }))]));
-  if (S.request) out.push(dialog(t('reqT'), h('div', null, h('p', null, '«' + S.request.n + '» ' + t('reqQ')), h('p', { class: 'note' }, S.request.fp)), [btn(t('no'), 'red', () => cmd('request', { accept: false })), btn(t('yes'), 'green', () => cmd('request', { accept: true }))]));
+  if (S.request) out.push(dialog(t('reqT'), h('div', null, h('p', null, '«' + S.request.n + '» ' + (S.request.ph ? '(' + S.request.ph + ') ' : '') + t(S.request.found ? 'foundQ' : S.request.by ? 'byQ' : 'reqQ')), h('p', { class: 'note' }, S.request.fp)), [btn(t('no'), 'red', () => cmd('request', { accept: false })), btn(t(S.request.found && S.request.call ? 'callnow' : 'yes'), 'green', () => cmd('request', { accept: true }))]));
   if (ui.micErr) out.push(dialog('🎤', h('p', null, t('micErr')), [btn(t('ok'), 'green', close('micErr', false))]));
   if (S.alert) out.push(dialog(t('alertT'), h('p', null, '«' + S.alert + '» ' + t('alertQ')), [btn(t('cancel'), 'light', () => cmd('dismissAlert')), btn(t('retrust'), 'green', () => cmd('retrust'))]));
   if (S.verify) out.push(dialog(t('vt'), h('div', null, h('div', null, S.verify.name), h('div', null, t('vq')), h('div', { class: 'digits' }, S.verify.digits),

@@ -53,7 +53,7 @@ class Mesh(private val net: Net, private val main: Handler, private val contacts
     private fun neighbors() = net.connected.filter { !it.startsWith("m:") }
     /** Путь к контакту: рядом → через цепочку устройств → через интернет. */
     private fun near(a: String): Route? = routes[a]?.takeIf { it.exp > now() }
-    private fun route(a: String): Route? = near(a) ?: (wr[a] ?: 0L).takeIf { it > now() && wan?.up == true }?.let { Route("W", WAN, it) }
+    private fun route(a: String): Route? = near(a) ?: (wr[a] ?: 0L).takeIf { it > now() && wan?.up == true }?.let { Route("W", if (wan?.viaNear == true) WAN - 1 else WAN, it) }
     private fun tx(r: Route, dst: String, b: ByteArray, bulk: Boolean = false) { if (r.via == "W") wan?.send(dst, b, bulk = bulk) else net.sendBin(r.via, b) }
     // ---- интернет ----
     private fun pidOf(b: ByteArray) = ByteBuffer.wrap(b, 34, 8).long
@@ -81,7 +81,7 @@ class Mesh(private val net: Net, private val main: Handler, private val contacts
         payload.copyInto(b, 43)
         return b
     }
-    private fun canRelay(sz: Int): Boolean {
+    fun canRelay(sz: Int): Boolean {
         if (!relay) return false
         val n = now(); if (n - wStart > 1000) { wStart = n; wCnt = 0 }
         if (++wCnt > 400) return false                         // защита от перегрузки
@@ -164,7 +164,7 @@ class Mesh(private val net: Net, private val main: Handler, private val contacts
     private fun openSealed(src: String, payload: ByteArray) {
         val c = contacts()[src] ?: return                      // от незнакомых адресов ничего не принимаем
         val j = Sealed.open(payload, c.pub) ?: return           // подпись не сошлась или повреждено
-        if (j.optString("t") !in listOf("chat", "gm", "g", "ack", "fo", "fn", "fx")) return
+        if (j.optString("t") !in listOf("chat", "gm", "g", "ack", "fo", "fn", "fx", "cd")) return
         onJson(src, j)
     }
     /** Отправить запечатанное сообщение: есть путь — по нему, нет — всем соседям (они понесут дальше). */
