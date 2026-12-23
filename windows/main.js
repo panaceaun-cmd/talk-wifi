@@ -84,6 +84,7 @@ else app.whenReady().then(() => {
       ringEnd: () => { if (alive()) { win.setAlwaysOnTop(false); win.flashFrame(false); } },
       copy: (text) => clipboard.writeText(text),
       pickFile: async () => { const r = await dialog.showOpenDialog(win, { properties: ['openFile'] }); return r.canceled ? null : r.filePaths[0]; },
+      openFile: (f, img) => { if (img) shell.openPath(f); else shell.showItemInFolder(f); },      // программы и документы сами не запускаем: показываем в папке
       openFolder: (d) => { require('fs').mkdirSync(d, { recursive: true }); shell.openPath(d); },
       setAutostart, power: (on) => { if (on !== undefined) inCall = on; power(); },
     },

@@ -18,6 +18,20 @@ viaGw: "через интернет соседа",
     foundQ: "ответил на поиск по номеру. Номер он указал сам, проверки по СМС нет: убедитесь, что это нужный человек.",
     byQ: "ищет вас по номеру телефона. Добавить в контакты и разрешить звонки?",
     callnow: "📞 Добавить и позвонить",
+tab_near: "Чаты",
+    you: "Вы", chats: "Чаты и группы",
+    nochats: "Переписки пока нет. Нажмите на контакт, чтобы написать.",
+    conOn: "Контакты: в сети",
+    of: "из",
+    nearNew: "Рядом, не в контактах",
+    older: "⬆ Показать раньше",
+    today: "Сегодня",
+    yday: "Вчера",
+    attShot: "📷 Сфотографировать",
+    attFile: "📄 Выбрать файл",
+    shot: "Снять",
+    again: "Переснять",
+    camNo: "Камера недоступна. Проверьте, что она подключена и не занята другой программой.",
     viaInet: "через интернет",
     viaNode: "Соединиться напрямую через интернет не удалось: голос идёт через узел связи, без видео",
     inet: "Связь через интернет",
@@ -29,7 +43,7 @@ viaGw: "через интернет соседа",
     f_wait: "ждём связь, продолжим с этого места",
     f_ask: "ждём согласия получателя",
     f_big: "больше 25 МБ: ждём прямую связь или общий Wi-Fi",
-    f_cancel: "Отменить передачу", nick: 'Ваш ник', go: 'Войти', near: 'Рядом', empty: 'Никого нет рядом…', tab_near: 'Рядом', tab_con: 'Контакты', tab_more: 'Ещё',
+    f_cancel: "Отменить передачу", nick: 'Ваш ник', go: 'Войти', near: 'Рядом', empty: 'Никого нет рядом…', tab_con: 'Контакты', tab_more: 'Ещё',
     refresh: 'Обновить связь', refreshing: 'Обновляем… ищем устройства и контакты', on: 'в сети', search: 'поиск…', offline: 'Нет связи — ждём восстановления',
     nocon: 'Контактов пока нет. Добавьте человека по ID или из списка «Рядом».', addc: '＋ Контакт', myid: 'Мой ID (отправьте его контакту любым способом)', copy: 'Копировать', paste: 'Вставить',
     pasteid: 'ID контакта', add: 'Добавить', bad: 'Неверный ID', fromnear: 'Рядом (подключены)', edit: 'Контакт', name: 'Имя', save: 'Сохранить', cancel: 'Отмена', delc: 'Удалить контакт',
@@ -64,6 +78,20 @@ viaGw: "via a neighbor's internet",
     foundQ: "answered your search by number. They typed the number themselves, there is no SMS check: make sure this is the right person.",
     byQ: "is looking for you by phone number. Add to contacts and allow calls?",
     callnow: "📞 Add and call",
+tab_near: "Chats",
+    you: "You", chats: "Chats and groups",
+    nochats: "No conversations yet. Click a contact to write.",
+    conOn: "Contacts online:",
+    of: "of",
+    nearNew: "Nearby, not in contacts",
+    older: "⬆ Show earlier",
+    today: "Today",
+    yday: "Yesterday",
+    attShot: "📷 Take a photo",
+    attFile: "📄 Choose a file",
+    shot: "Capture",
+    again: "Retake",
+    camNo: "Camera is unavailable. Check that it is connected and not used by another program.",
     viaInet: "via the internet",
     viaNode: "A direct internet connection failed: voice goes through a relay node, no video",
     inet: "Internet connection",
@@ -75,7 +103,7 @@ viaGw: "via a neighbor's internet",
     f_wait: "waiting for a link, will continue from here",
     f_ask: "waiting for the recipient to accept",
     f_big: "over 25 MB: waiting for a direct link or shared Wi-Fi",
-    f_cancel: "Cancel transfer", nick: 'Your nickname', go: 'Start', near: 'Nearby', empty: 'Nobody nearby…', tab_near: 'Nearby', tab_con: 'Contacts', tab_more: 'More',
+    f_cancel: "Cancel transfer", nick: 'Your nickname', go: 'Start', near: 'Nearby', empty: 'Nobody nearby…', tab_con: 'Contacts', tab_more: 'More',
     refresh: 'Refresh connection', refreshing: 'Refreshing… searching for devices and contacts', on: 'online', search: 'searching…', offline: 'No link — waiting to reconnect',
     nocon: 'No contacts yet. Add a person by ID or from Nearby.', addc: '＋ Contact', myid: 'My ID (send it to a contact any way you like)', copy: 'Copy', paste: 'Paste',
     pasteid: 'Contact ID', add: 'Add', bad: 'Invalid ID', fromnear: 'Nearby (connected)', edit: 'Contact', name: 'Name', save: 'Save', cancel: 'Cancel', delc: 'Delete contact',
@@ -96,7 +124,7 @@ viaGw: "via a neighbor's internet",
 };
 
 let S = null, lastJson = '', photos = {}, photoVer = -1;
-const ui = { tab: 0, chat: null, draft: '', add: false, paste: '', addErr: false, edit: null, editName: '', wipe: null, menu: false, refreshing: false, remember: true, confirmClear: false, newg: false, gname: '', sel: new Set(), micErr: false, dial: '', dialMsg: '', myph: null, myphErr: false, editPh: '', phErr: false };
+const ui = { tab: 0, chat: null, draft: '', add: false, paste: '', addErr: false, edit: null, editName: '', wipe: null, menu: false, refreshing: false, remember: true, confirmClear: false, newg: false, gname: '', att: false, sel: new Set(), micErr: false, dial: '', dialMsg: '', myph: null, myphErr: false, editPh: '', phErr: false };
 const t = (k) => (T[S ? S.lang : 'ru'][k]) || k;
 const kindOf = (m) => (m === 'w' ? 'purple' : m === 'v' ? 'navy' : 'green');
 
@@ -117,7 +145,7 @@ const cmd = (n, a) => window.api.cmd(n, a || {});
 const isG = (key) => key.startsWith('g:');
 const groupBy = (key) => S.groups.find((g) => 'g:' + g.id === key) || null;
 const contact = (addr) => S.contacts.find((x) => x.addr === addr) || null;
-const nameOf = (key) => { if (isG(key)) { const g = groupBy(key); return '👥 ' + (g ? g.name : '?'); } const c = contact(key); if (c) return c.name; const p = S.peers.find((x) => x.addr === key); return p ? p.name : '?'; };
+const nameOf = (key) => { if (isG(key)) { const g = groupBy(key); return '👥 ' + (g ? g.name : '?'); } const c = contact(key); if (c) return c.name; const p = S.peers.find((x) => x.addr === key); return p ? p.name : S.names[key] || '?'; };
 /** Связь с адресом: { id, reach } — напрямую или через сеть; null — не в сети. */
 const linkTo = (addr) => { const c = contact(addr); if (c) return c.id ? { id: c.id, reach: c.reach } : null; const p = S.peers.find((x) => x.addr === addr && x.connected); return p ? { id: p.id, reach: 0 } : null; };
 const fmtTime = (ts) => new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
@@ -125,7 +153,7 @@ const fmtDate = (ts) => new Date(ts).toLocaleString([], { day: '2-digit', month:
 const badge = (key) => (S.unread[key] ? h('span', { class: 'badge' }, S.unread[key]) : null);
 const sizeOf = (n) => (n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB');
 function avatar(addr, name, cls) { const x = photos[addr]; return x ? h('img', { class: 'avatar ' + (cls || ''), src: x, alt: '' }) : h('div', { class: 'avatar ' + (cls || '') }, (name || '?').slice(0, 1).toUpperCase()); }
-function openChat(key) { ui.chat = key; ui.draft = ''; ui.menu = false; cmd('read', { key }); render(); const d = document.getElementById('draft'); if (d) d.focus(); }
+function openChat(key) { ui.chat = key; ui.draft = ''; ui.menu = ui.att = false; cmd('read', { key }); render(); const d = document.getElementById('draft'); if (d) d.focus(); }
 
 /* ---------- вид ---------- */
 function banner() {
@@ -145,27 +173,53 @@ function callButtons(addr, link, name) {
 }
 function tabsBar() {
   const un = Object.keys(S.unread).length;
-  return h('div', { class: 'tabs' }, [['📡', 'tab_near'], ['👤', 'tab_con'], ['📞', 'tab_calls'], ['⚙️', 'tab_more']].map(([ic, k], i) =>
+  return h('div', { class: 'tabs' }, [['💬', 'tab_near'], ['👤', 'tab_con'], ['📞', 'tab_calls'], ['⚙️', 'tab_more']].map(([ic, k], i) =>
     h('div', { class: 'tab' + (ui.tab === i ? ' sel' : ''), onclick: () => { ui.tab = i; render(); } }, h('span', { class: 'ico' }, ic), t(k), i === 0 && un ? h('span', { class: 'badge' }, un) : null)));
 }
+const dayOf = (ts) => new Date(ts).toDateString();
+const dayName = (ts) => (dayOf(ts) === dayOf(Date.now()) ? t('today') : dayOf(ts) === dayOf(Date.now() - 864e5) ? t('yday') : new Date(ts).toLocaleDateString([], { day: '2-digit', month: '2-digit', year: 'numeric' }));
+const face = (addr, name, on, cls) => h('div', { class: 'face' }, avatar(addr, name, cls), h('i', { class: 'dot' + (on ? ' on' : '') }));
+const byOnline = (a, b) => b.online - a.online || a.name.localeCompare(b.name);
+/** Главный экран: все контакты (кто в сети — первыми), новые люди рядом, чаты и группы с последним сообщением. */
 function nearTab() {
-  const known = new Set(S.peers.filter((p) => p.connected).map((p) => p.addr));
-  const wait = Object.keys(S.unread).filter((k) => !isG(k) && !known.has(k));        // непрочитанное от тех, кто уже ушёл из сети
+  const news = S.peers.filter((p) => !p.isContact && (p.connected || !S.contacts.some((c) => c.name === p.name))), groups = S.groups.filter((g) => !g.tmp), last = (k) => (S.chats[k] || []).at(-1);
+  const rows = [...new Set([...Object.keys(S.chats).filter((k) => S.chats[k].length && !(isG(k) && !groups.some((g) => 'g:' + g.id === k))), ...groups.map((g) => 'g:' + g.id)])].sort((a, b) => ((last(b) || {}).t || 0) - ((last(a) || {}).t || 0));
+  const row = (k) => {
+    const m = last(k), g = isG(k) ? groupBy(k) : null, link = g ? null : linkTo(k), on = g ? g.members.some((x) => !x.me && x.reach >= 0) : !!link;
+    return h('div', { class: 'card click chatrow', onclick: () => openChat(k) }, g ? h('div', { class: 'face' }, h('div', { class: 'avatar' }, '👥'), h('i', { class: 'dot' + (on ? ' on' : '') })) : face(k, nameOf(k), on),
+      h('div', { class: 'grow', style: 'min-width:0' }, h('div', { class: 'nm' }, g ? g.name : nameOf(k)), h('div', { class: 'sub last' }, m ? (m.m ? (m.s ? MARK[m.s].trim() + ' ' : '') + t('you') + ': ' : '') + m.x : g ? g.members.map((x) => x.name).join(', ') : '')),
+      h('div', { class: 'when' }, m ? (dayOf(m.t) === dayOf(Date.now()) ? fmtTime(m.t) : dayName(m.t)) : '', badge(k)),
+      g ? btn('📞', 'green', (e) => { e.stopPropagation(); ringGroup(g.id, 'a'); }, { disabled: !on || !!call, cls: 'small' }) : btn('📞', 'green', (e) => { e.stopPropagation(); const l = linkTo(k); if (l) ring(k, l.id, nameOf(k), 'a'); }, { disabled: !link || !!call, cls: 'small' }));
+  };
   return h('div', { class: 'scroll', id: 'scroll' },
-    wait.map((k) => h('div', { class: 'card click', onclick: () => openChat(k) }, h('div', { class: 'grow nm' }, '💬 ' + nameOf(k)), badge(k))),
-    S.peers.length ? S.peers.map((p) => h('div', { class: 'card' },
-      h('div', { class: 'grow click', onclick: () => { if (p.connected && p.addr) openChat(p.addr); } }, h('div', { class: 'nm' }, '💬 ' + p.name), h('div', { class: 'sub' }, p.reach > 0 ? reachText(p) : p.connected ? t('on') : t('search'))), badge(p.addr),
-      p.connected && p.addr && !p.isContact ? btn('👤＋', 'orange', () => cmd('addContactNearby', { id: p.id }), { cls: 'small', title: t('tocon') }) : null,
-      callButtons(p.addr, p.connected ? { id: p.id, reach: p.reach || 0 } : null, p.name))) : h('p', null, t('empty')),
-    h('div', { class: 'row', style: 'margin-top:12px' }, h('h3', { class: 'grow' }, t('groups')), btn(t('newg'), 'orange', () => { ui.newg = true; ui.gname = ''; ui.sel = new Set(); render(); })),
-    S.groups.some((g) => !g.tmp) ? S.groups.filter((g) => !g.tmp).map((g) => h('div', { class: 'card click', onclick: () => openChat('g:' + g.id) }, h('div', { class: 'grow' }, h('div', { class: 'nm' }, '👥 ' + g.name), h('div', { class: 'sub' }, g.members.map((m) => m.name).join(', '))), badge('g:' + g.id))) : h('p', { class: 'note' }, t('nogroups')));
+    S.contacts.length ? [h('h3', null, `👤 ${t('conOn')} ${S.contacts.filter((c) => c.online).length} ${t('of')} ${S.contacts.length}`),
+      h('div', { class: 'strip2', id: 'strip2' }, S.contacts.slice().sort(byOnline).map((c) => h('div', { class: 'who' + (c.online ? '' : ' away'), title: c.name + ' · ' + reachText(c), onclick: () => openChat(c.addr) }, face(c.addr, c.name, c.online, 'mid'), h('span', null, c.name), badge(c.addr))))] : h('p', null, t('nocon')),
+    news.length ? [h('h3', null, '📡 ' + t('nearNew')), news.map((p) => h('div', { class: 'card' },
+      h('div', { class: 'grow click', onclick: () => { if (p.connected && p.addr) openChat(p.addr); } }, h('div', { class: 'nm' }, p.name), h('div', { class: 'sub' }, p.connected ? t('on') : t('search'))), badge(p.addr),
+      p.connected && p.addr ? btn('👤＋', 'orange', () => cmd('addContactNearby', { id: p.id }), { cls: 'small', title: t('tocon') }) : null,
+      callButtons(p.addr, p.connected ? { id: p.id, reach: p.reach || 0 } : null, p.name)))] : null,
+    h('div', { class: 'row', style: 'margin-top:8px' }, h('h3', { class: 'grow' }, '💬 ' + t('chats')), btn(t('newg'), 'orange', () => { ui.newg = true; ui.gname = ''; ui.sel = new Set(); render(); })),
+    rows.length ? rows.map(row) : h('p', { class: 'note' }, t('nochats')));
+}
+/** 📷 Снимок камерой компьютера. Отправляется то, что отдала камера, без пережатия. */
+async function takeShot(key) {
+  let st, blob = null; const v = h('video', { autoplay: true, playsinline: true }), box = h('div', { class: 'overlay', id: 'shotLayer' }), close = () => { if (st) st.getTracks().forEach((x) => x.stop()); box.remove(); };
+  try { st = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 4096 }, height: { ideal: 2160 } } }); } catch (e) { box.append(dialog('📷', h('p', null, t('camNo')), [btn(t('ok'), 'green', close)]).firstChild); document.body.append(box); return; }
+  v.muted = true; v.srcObject = st; const live = () => { blob = null; box.replaceChildren(h('div', { class: 'dlg shot' }, v, h('div', { class: 'btns' }, btn(t('cancel'), 'light', close), btn('📷 ' + t('shot'), 'green', snap)))); v.play().catch(() => {}); };
+  const snap = async () => {
+    try { blob = await new ImageCapture(st.getVideoTracks()[0]).takePhoto(); if (!/^image\/(jpeg|png)$/.test(blob.type)) blob = null; } catch (e) { blob = null; }
+    if (!blob) { const c = h('canvas', { width: v.videoWidth, height: v.videoHeight }); c.getContext('2d').drawImage(v, 0, 0); blob = await new Promise((r) => c.toBlob(r, 'image/png')); }      // без потерь
+    const img = h('canvas'), b = await createImageBitmap(blob); img.width = b.width; img.height = b.height; img.getContext('2d').drawImage(b, 0, 0);
+    box.replaceChildren(h('div', { class: 'dlg shot' }, img, h('div', { class: 'btns' }, btn(t('cancel'), 'light', close), btn('↩ ' + t('again'), 'orange', live), btn(t('send'), 'green', async () => { const d = new Uint8Array(await blob.arrayBuffer()); close(); cmd('sendShot', { key, data: d, ext: blob.type === 'image/png' ? 'png' : 'jpg' }); }))));
+  };
+  document.body.append(box); live();
 }
 const reachText = (c) => (c.reach === 0 ? t('direct') : c.reach === WAN ? '🌐 ' + t('viaInet') : c.reach === WAN - 1 ? '🌐 ' + t('viaGw') : c.reach > 0 ? t('via') + ' ' + c.reach : t('offl'));
 function contactsTab() {
   return h('div', { class: 'scroll', id: 'scroll' },
-    h('div', { class: 'row' }, h('h3', { class: 'grow' }, t('tab_con')), btn(t('addc'), 'orange', () => { ui.add = true; ui.paste = ''; ui.addErr = false; render(); })),
-    S.contacts.length ? S.contacts.slice().sort((a, b) => a.name.localeCompare(b.name)).map((c) => h('div', { class: 'card click', onclick: () => openChat(c.addr) },
-      avatar(c.addr, c.name), h('div', { class: 'grow' }, h('div', { class: 'nm' }, c.name), h('div', { class: 'sub' }, (c.phone ? c.phone + ' · ' : '') + reachText(c))), badge(c.addr),
+    h('div', { class: 'row' }, h('h3', { class: 'grow' }, `${t('conOn')} ${S.contacts.filter((c) => c.online).length} ${t('of')} ${S.contacts.length}`), btn(t('addc'), 'orange', () => { ui.add = true; ui.paste = ''; ui.addErr = false; render(); })),
+    S.contacts.length ? S.contacts.slice().sort(byOnline).map((c) => h('div', { class: 'card click', onclick: () => openChat(c.addr) },
+      face(c.addr, c.name, c.online), h('div', { class: 'grow' }, h('div', { class: 'nm' }, c.name), h('div', { class: 'sub' }, (c.phone ? c.phone + ' · ' : '') + reachText(c))), badge(c.addr),
       callButtons(c.addr, linkTo(c.addr), c.name), btn('✏', 'light', (e) => { e.stopPropagation(); ui.edit = c.addr; ui.editName = c.name; ui.editPh = c.phone; ui.phErr = false; render(); }, { cls: 'small' }))) : h('p', null, t('nocon')));
 }
 /** Набор номера: контакту звоним сразу, незнакомого сначала находим. */
@@ -219,9 +273,11 @@ function chatView() {
           grp ? null : item(t('delboth'), 'light', () => { ui.wipe = { addr: key, both: true }; })) : null)),
     link && link.reach > 0 ? h('div', { class: 'note' }, reachText(link)) : null,
     online ? null : h('div', { class: 'note', style: 'color:#b00020;font-weight:700' }, can ? t('queued') : c ? t('nokey') : t('offline')),
-    h('div', { class: 'msgs', id: 'msgs' }, msgs.map((m) => h('div', { class: 'm' + (m.m ? ' me' : '') }, m.x, h('small', null, fmtTime(m.t) + (m.s ? MARK[m.s] : ''))))),
+    h('div', { class: 'msgs', id: 'msgs' }, (S.counts[key] || 0) > msgs.length ? btn(t('older'), 'light', () => cmd('older', { key }), { cls: 'small older' }) : null,
+      msgs.map((m, i) => [!i || dayOf(m.t) !== dayOf(msgs[i - 1].t) ? h('div', { class: 'day' }, dayName(m.t)) : null,
+        h('div', { class: 'm' + (m.m ? ' me' : '') + (m.f ? ' click' : ''), onclick: m.f ? () => cmd('openMsg', { key, t: m.t }) : null }, m.u ? h('img', { class: 'pic', src: m.u, alt: '', onerror: (e) => e.target.remove() }) : null, m.x, h('small', null, fmtTime(m.t) + (m.s ? MARK[m.s] : '')))])),
     S.progress.filter((p) => p.addr === key || (grp && grp.members.some((m) => m.addr === p.addr))).map((p) => h('div', { class: 'note file' }, h('div', { class: 'row' }, h('span', { class: 'grow' }, (p.mine ? '📤 ' : '📥 ') + p.name + ' · ' + p.pct + '%' + (p.st === 'go' ? '' : ' · ' + t('f_' + p.st))), btn('✖', 'light', () => cmd('fileCancel', { key: p.key }), { cls: 'small', title: t('f_cancel') })), h('progress', { max: 100, value: p.pct, style: 'width:100%' }))),
-    h('div', { class: 'row' }, btn('📎', 'light', () => cmd('pickFile', { key }), { disabled: !can }),
+    h('div', { class: 'row' }, h('div', { style: 'position:relative' }, btn('📎', 'light', () => { ui.att = !ui.att; render(); }, { disabled: !can }), ui.att ? h('div', { class: 'menu up' }, btn(t('attShot'), 'light', () => { ui.att = false; render(); takeShot(key); }), btn(t('attFile'), 'light', () => { ui.att = false; render(); cmd('pickFile', { key }); })) : null),
       h('input', { type: 'text', id: 'draft', class: 'grow', maxlength: 2000, placeholder: t('msg'), value: ui.draft, disabled: !can,
         oninput: (e) => { ui.draft = e.target.value; }, onkeydown: (e) => { if (e.key === 'Enter' && !e.isComposing) send(); } }), btn(t('send'), 'green', send, { disabled: !can })));
 }
@@ -280,7 +336,7 @@ function render() {
   const root = document.getElementById('app');
   const act = document.activeElement; const keep = act && act.id; const pos = act && act.selectionStart;
   const old = document.getElementById('scroll'), top = old && old.dataset && old.dataset.tab === String(ui.tab) ? old.scrollTop : 0;
-  const om = document.getElementById('msgs'), stick = !om || om.dataset.key !== ui.chat || om.scrollHeight - om.scrollTop - om.clientHeight < 60, mtop = om ? om.scrollTop : 0;
+  const om = document.getElementById('msgs'), stick = !om || om.dataset.key !== ui.chat || om.scrollHeight - om.scrollTop - om.clientHeight < 60, mtop = om ? om.scrollTop : 0, mh = om ? om.scrollHeight : 0, mfirst = om ? om.dataset.first : ''; const st2 = document.getElementById('strip2'), sleft = st2 && st2.scrollLeft;
   const kids = [banner()];
   if (!S.started) kids.push(loginView());
   else if (ui.chat) kids.push(chatView());
@@ -291,7 +347,8 @@ function render() {
     kids.push(body);
   }
   root.replaceChildren(...kids, ...dialogs());
-  const m = document.getElementById('msgs'); if (m) { m.dataset.key = ui.chat; m.scrollTop = stick ? m.scrollHeight : mtop; }
+  const m = document.getElementById('msgs'); if (m) { const f = String(((S.chats[ui.chat] || [])[0] || {}).t || ''); m.dataset.key = ui.chat; m.dataset.first = f; m.scrollTop = stick ? m.scrollHeight : f !== mfirst ? mtop + m.scrollHeight - mh : mtop; }      // подгрузили раньше — остаёмся на том же месте
+  const s2 = document.getElementById('strip2'); if (s2 && s2.dataset && sleft) s2.scrollLeft = sleft;
   const sc = document.getElementById('scroll'); if (sc && sc.dataset) { sc.dataset.tab = String(ui.tab); sc.scrollTop = top; }
   if (keep) { const el = document.getElementById(keep); if (el) { el.focus(); try { el.setSelectionRange(pos, pos); } catch (e) { /* не текстовое поле */ } } }
 }

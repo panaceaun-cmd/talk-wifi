@@ -46,7 +46,7 @@ jobs:
         with: { distribution: temurin, java-version: '17' }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: '8.11.1' }
-      - run: mkdir -p out && cd android && gradle assembleRelease -PappVersionName=0.15.0 -PappVersionCode=1 && cp app/build/outputs/apk/release/app-release.apk ../out/call.apk
+      - run: mkdir -p out && cd android && gradle assembleRelease -PallowShots=1 -PappVersionName=0.15.0 -PappVersionCode=1 && cp app/build/outputs/apk/release/app-release.apk ../out/call.apk
       - run: cd windows && npm install
       - run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -58,7 +58,7 @@ jobs:
           (cd server && npm install >/dev/null 2>&1; node test.mjs wss://talk-wifi.panacea-universal.workers.dev/mqtt 2>&1 | tee ../out/windows-inet.txt) || true
           cd windows && (REAL=1 xvfb-run -a node test/e2e_wan.js 2>&1 | tee -a ../out/windows-inet.txt) || true
           (echo '== только свой сервер'; WAN=wss:talk-wifi.panacea-universal.workers.dev:443 xvfb-run -a node test/e2e_wan.js 2>&1 | tee -a ../out/windows-inet.txt) || true
-          cd .. && bash android/jvmtest/build.sh > out/jvm-build.txt 2>&1; (WAN=wss:talk-wifi.panacea-universal.workers.dev:443 timeout 400 node android/jvmtest/inet.js 2>&1 | tee out/jvm-inet.txt) || true; (timeout 300 node android/jvmtest/number.js 2>&1 | tee -a out/jvm-inet.txt) || true
+          cd .. && bash android/jvmtest/build.sh > out/jvm-build.txt 2>&1; (WAN=wss:talk-wifi.panacea-universal.workers.dev:443 timeout 400 node android/jvmtest/inet.js 2>&1 | tee out/jvm-inet.txt) || true; (timeout 300 node android/jvmtest/number.js 2>&1 | tee -a out/jvm-inet.txt) || true; (timeout 300 node android/jvmtest/history.js 2>&1 | tee -a out/jvm-inet.txt) || true
           pkill java || true; pkill electron || true; sleep 3; free -m
       - uses: reactivecircus/android-emulator-runner@v2
         with:

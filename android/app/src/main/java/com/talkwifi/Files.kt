@@ -37,7 +37,7 @@ class Files(private val ctx: Context, private val main: Handler, private val hos
         fun sure(a: String, j: JSONObject)                       // с доставкой «на потом»
         fun way(a: String): String?                              // lan | pipe | chain | wan | null; только в главном потоке
         fun chunk(a: String, way: String, j: JSONObject): Boolean   // кусок файла: вызывается из потока отправки
-        fun note(a: String, text: String, mine: Boolean)
+        fun note(a: String, text: String, mine: Boolean, uri: String = "")
         fun changed(save: Boolean)
     }
     companion object {
@@ -84,7 +84,8 @@ class Files(private val ctx: Context, private val main: Handler, private val hos
         return Triple("file", -1L, 0L)
     }
     private fun safe(n: String) = n.substringAfterLast('/').substringAfterLast('\\')
-        .filter { it.isLetterOrDigit() || it in " ._-()" }.trim('.').take(80).ifBlank { "file" }
+        .filter { it !in "<>:\"|?*" && !it.isISOControl() && Character.getType(it) != Character.FORMAT.toInt() }.trim('.', ' ')          // имя как есть, кроме запрещённых знаков
+        .let { if (it.length <= 150) it else { val e = if ('.' in it) "." + it.substringAfterLast('.').take(11) else ""; it.take(150 - e.length) + e } }.ifBlank { "file" }
     private fun offerMsg(x: Xfer) = JSONObject().put("t", "fo").put("v", 2).put("f", x.f).put("n", x.name).put("s", x.size)
 
     /** Предложить файл (получатель должен согласиться). */
@@ -94,7 +95,7 @@ class Files(private val ctx: Context, private val main: Handler, private val hos
         val (n, size, mt) = try { meta(uri) } catch (e: Exception) { Triple("file", -1L, 0L) }; val name = safe(n)
         if (size <= 0 || size > MAX) { host.note(addrs.first(), "⚠ $name: max 4 GB", true); return }
         val f = ByteArray(6).also { SecureRandom().nextBytes(it) }.joinToString("") { "%02x".format(it) }
-        addrs.forEach { a -> val x = Xfer(f, a, name, size, true, uri.toString(), now(), mt); outs[x.key] = x; host.sure(a, offerMsg(x)); host.note(a, "📎 → $name", true) }
+        addrs.forEach { a -> val x = Xfer(f, a, name, size, true, uri.toString(), now(), mt); outs[x.key] = x; host.sure(a, offerMsg(x)); host.note(a, "📎 → $name", true, uri.toString()) }
         host.changed(true)
     }
     /** Получатель снова на связи: вдруг предложение до него не дошло. Повтор он узнает по номеру. */
@@ -154,21 +155,24 @@ class Files(private val ctx: Context, private val main: Handler, private val hos
     private fun complete(a: String, x: Xfer) {
         x.ackT?.let { main.removeCallbacks(it) }; close(x); ins.remove(x.key); finish(x.key); host.send(a, JSONObject().put("t", "fd").put("f", x.f)); host.changed(true)
         Thread {
-            val p = part(x); val r = try { publish(p, x.name); p.delete(); "✅ ${x.name} → Downloads/TalkWifi" } catch (e: Exception) { "⚠ ✗ ${x.name}: ${e.message?.take(60)}" }
-            main.post { host.note(a, r, false) }
+            val p = part(x); var u = ""; val r = try { u = publish(p, x.name); p.delete(); "✅ ${x.name} → Downloads/TalkWifi" } catch (e: Exception) { "⚠ ✗ ${x.name}: ${e.message?.take(60)}" }
+            main.post { host.note(a, r, false, u) }
         }.start()
     }
-    private fun publish(p: File, name: String) {
+    /** Возвращает адрес сохранённого файла, чтобы его можно было открыть из переписки. */
+    private fun publish(p: File, name: String): String {
         if (Build.VERSION.SDK_INT >= 29) {
             val cr = ctx.contentResolver
             val uri = cr.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, ContentValues().apply {
                 put(MediaStore.Downloads.DISPLAY_NAME, name); put(MediaStore.Downloads.RELATIVE_PATH, "Download/TalkWifi"); put(MediaStore.Downloads.IS_PENDING, 1) })!!
             try { cr.openOutputStream(uri)!!.use { o -> p.inputStream().use { it.copyTo(o, 1 shl 18) } }; cr.update(uri, ContentValues().apply { put(MediaStore.Downloads.IS_PENDING, 0) }, null, null) }
             catch (e: Exception) { cr.delete(uri, null, null); throw e }
+            return uri.toString()
         } else {
             val d = File(ctx.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "TalkWifi").apply { mkdirs() }; var f = File(d, name); var n = 1
             while (f.exists()) f = File(d, name.substringBeforeLast('.', name) + " (${n++})" + (if ('.' in name) "." + name.substringAfterLast('.') else ""))
             if (!p.renameTo(f)) p.copyTo(f)
+            return androidx.core.content.FileProvider.getUriForFile(ctx, ctx.packageName + ".fileprovider", f).toString()
         }
     }
     private fun start(o: Xfer, off: Long) {
@@ -180,7 +184,9 @@ class Files(private val ctx: Context, private val main: Handler, private val hos
             main.post { if (outs[o.key] === o) { o.st = "wait"; if (gone) { outs.remove(o.key); host.sure(o.addr, JSONObject().put("t", "fx").put("f", o.f)); host.note(o.addr, "⚠ ✗ ${o.name}: " + Notifs.s("nofile"), true) }; host.changed(gone) } }
         }, "file-out").start()
     }
-    private fun open(o: Xfer, at: Long): InputStream { val s = ctx.contentResolver.openInputStream(Uri.parse(o.uri)) ?: throw java.io.FileNotFoundException(); var left = at
+    /** Исходный файл без изменений: Android 12+ просим не перекодировать видео. */
+    private fun raw(u: Uri): InputStream? = if (Build.VERSION.SDK_INT >= 31) try { ctx.contentResolver.openTypedAssetFileDescriptor(u, "*/*", android.os.Bundle().apply { putBoolean(MediaStore.EXTRA_ACCEPT_ORIGINAL_MEDIA_FORMAT, true) })?.createInputStream() } catch (e: java.io.FileNotFoundException) { ctx.contentResolver.openInputStream(u) } else ctx.contentResolver.openInputStream(u)
+    private fun open(o: Xfer, at: Long): InputStream { val s = raw(Uri.parse(o.uri)) ?: throw java.io.FileNotFoundException(); var left = at
         if (s is java.io.FileInputStream) try { s.channel.position(s.channel.position() + at); return s } catch (e: Exception) { }                 // сразу к нужному месту; если источник так не умеет — пролистываем
         while (left > 0) { val n = s.skip(left); if (n > 0) left -= n else if (s.read() >= 0) left-- else { s.close(); throw java.io.FileNotFoundException() } }; return s }
     /** false — файла больше нет или он стал короче. */

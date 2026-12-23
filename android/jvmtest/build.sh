@@ -65,6 +65,11 @@ fun main() {
       "dial" -> c.dial(j.getString("x"), j.optString("m", "a"))
       "relay" -> { c.setRelay(j.getBoolean("on")); "ok" }
       "inet" -> { c.setInet(j.getBoolean("on")); "ok" }
+      "rows" -> JSONArray(c.chatRows().map { JSONObject().put("k", it.key).put("t", it.title).put("on", it.online).put("un", c.unread[it.key] ?: 0).put("x", it.last?.text ?: "").put("uri", it.last?.uri ?: "").put("at", it.last?.t ?: 0) }).toString()
+      "fill" -> { repeat(j.getInt("n")) { i -> c.addMsg(j.getString("k"), true, "строка $i") }; "ok" }
+      "read" -> { c.read(j.getString("k")); "ok" }
+      "count" -> c.chat(j.getString("k")).size.toString()
+      "delc" -> { c.deleteContact(j.getString("a")); "ok" }
       "net" -> { c.netChanged(); "ok" }
       "cancel" -> { c.files!!.cancel(c.xfers.first()); "ok" }
       "refresh" -> { c.refreshLinks(); "ok" }

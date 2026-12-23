@@ -11,7 +11,8 @@ const WAY = { lan: [16384, 2 << 20, 4, 10], pipe: [16384, 1 << 20, 4, 10], chain
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function safe(n) {
-  let s = String(n || '').split(/[/\\]/).pop().replace(/[^\p{L}\p{N} ._\-()]/gu, '').replace(/^[. ]+|[. ]+$/g, '').slice(0, 80);
+  let s = String(n || '').split(/[/\\]/).pop().replace(/[<>:"|?*\p{Cc}\p{Cf}]/gu, '').replace(/^[. ]+|[. ]+$/g, '');
+  if (s.length > 150) { const e = path.extname(s).slice(0, 12); s = s.slice(0, 150 - e.length) + e; }          // имя как есть; длинное укорачиваем, не теряя расширения
   if (/^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(s)) s = '_' + s;           // запрещённые имена Windows
   return s || 'file';
 }
@@ -39,7 +40,7 @@ class Files {
     const name = safe(path.basename(file)); if (!addrs.length) return false;
     if (!s || !s.isFile() || s.size <= 0 || s.size > MAX) { this.note(addrs[0], `⚠ ${name}: max 4 GB`, true); return false; }
     const f = crypto.randomBytes(6).toString('hex');
-    for (const a of addrs) { this.outs[`${a}|${f}`] = { f, addr: a, file, name, size: s.size, mt: Math.floor(s.mtimeMs), t: Date.now(), ack: 0, ok: false, st: 'wait' }; this.host.sure(a, { t: 'fo', v: 2, f, n: name, s: s.size }); this.note(a, `📎 → ${name}`, true); }
+    for (const a of addrs) { this.outs[`${a}|${f}`] = { f, addr: a, file, name, size: s.size, mt: Math.floor(s.mtimeMs), t: Date.now(), ack: 0, ok: false, st: 'wait' }; this.host.sure(a, { t: 'fo', v: 2, f, n: name, s: s.size }); this.note(a, `📎 → ${name}`, true, file); }
     this.store.save(); this.change(); return true;
   }
   /** Получатель снова на связи: вдруг предложение до него не дошло. Повтор он узнает по номеру. */
@@ -102,7 +103,7 @@ class Files {
   _pct(x, n) { const p = Math.floor(n * 100 / x.size); if (p !== x.p) { x.p = p; this.change(); } }
   _finish(a, key, i) {
     clearTimeout(i.ackT); try { fs.fsyncSync(this.fds.get(key)); } catch (e) { /* ignore */ } this._close(key); delete this.ins[key]; this._done(key);
-    try { let out = i.out; const { dir, name, ext } = path.parse(out); for (let n = 1; fs.existsSync(out); n++) out = path.join(dir, `${name} (${n})${ext}`); fs.renameSync(i.out + '.part', out); this.note(a, `✅ ${path.basename(out)} → Downloads/TalkWifi`, false); this.host.send(a, { t: 'fd', f: i.f }); }
+    try { let out = i.out; const { dir, name, ext } = path.parse(out); for (let n = 1; fs.existsSync(out); n++) out = path.join(dir, `${name} (${n})${ext}`); fs.renameSync(i.out + '.part', out); this.note(a, `✅ ${path.basename(out)} → Downloads/TalkWifi`, false, out); this.host.send(a, { t: 'fd', f: i.f }); }
     catch (e) { this.note(a, `⚠ ✗ ${i.name}`, false); }
     this.store.save(); this.change();
   }

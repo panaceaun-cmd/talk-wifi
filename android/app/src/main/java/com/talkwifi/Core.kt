@@ -23,7 +23,7 @@ import java.security.SecureRandom
 import java.util.UUID
 import java.util.concurrent.Executors
 
-data class Msg(val mine: Boolean, val text: String, val mid: String = "")
+data class Msg(val mine: Boolean, val text: String, val mid: String = "", val t: Long = 0, val uri: String = "")          // uri — файл, который можно открыть
 data class GMember(val addr: String, val pub: String, val ek: String, val name: String, val ph: String = "", val how: String = "", val call: String = "")     // ph, how (found | by), call — только для запросов в контакты
 data class Group(val id: String, val name: String, val members: List<GMember>, val tmp: Boolean = false)       // tmp — «комната» разговора, к которому добавили людей; в списке групп не видна
 data class FileOffer(val addr: String, val fid: String, val name: String, val size: Long)
@@ -48,8 +48,8 @@ object Core {
     var nick by mutableStateOf("")
     var started by mutableStateOf(false)
     var tick by mutableIntStateOf(0)
-    var tab by mutableIntStateOf(0)                           // 0 рядом | 1 контакты | 2 звонки | 3 ещё
-    var open by mutableStateOf<String?>(null)                 // id устройства, "c:<адрес>" или "g:<id>"
+    var tab by mutableIntStateOf(0)                           // 0 чаты | 1 контакты | 2 звонки | 3 ещё
+    var open by mutableStateOf<String?>(null)                 // id устройства, "c:<адрес>", "g:<id>" или "n:<ник>" (переписка с тем, кого уже нет рядом)
     var appVisible = false
     var ringFrom by mutableStateOf<String?>(null)
     var ringMode by mutableStateOf("a")
@@ -104,6 +104,12 @@ object Core {
     val acked = mutableStateListOf<String>()                  // доставленные (подтверждены получателем)
     private val seenMids = LinkedHashSet<String>()            // уже принятые сообщения (защита от повторов)
     private val chats = mutableMapOf<String, SnapshotStateList<Msg>>()   // ключ: ник, "c:<адрес>" или "g:<id>"
+    val unread = mutableStateMapOf<String, Int>()             // непрочитанные по чатам
+    private val names = mutableMapOf<String, String>()        // как звали удалённых контактов
+    private val savedChats = HashMap<String, String>()        // чат -> что уже записано на диск
+    private val dirtyChats = java.util.concurrent.ConcurrentHashMap<String, List<Msg>>()
+    private val dirtyState = java.util.concurrent.atomic.AtomicReference<JSONObject?>()
+    private const val HISTORY = 10000                         // сообщений в каждом чате
     private val pendingWipes = mutableSetOf<String>()
     private val photoCache = mutableMapOf<String, ImageBitmap?>()
 
@@ -161,7 +167,7 @@ object Core {
     fun targetFor(a: String): String? = directId(a) ?: "m:$a".takeIf { net?.connected?.contains(it) == true }
     /** -1 не в сети, 0 рядом, N — через N прыжков, 98 — через интернет соседа, 99 — через интернет. */
     fun reach(a: String): Int = if (directId(a) != null) 0 else if (net?.connected?.contains("m:$a") == true) (mesh?.hops(a) ?: 1) else -1
-    fun chatKey(o: String) = if (o.startsWith("c:") || o.startsWith("g:")) o else net?.names?.get(o) ?: "?"
+    fun chatKey(o: String) = if (o.startsWith("c:") || o.startsWith("g:")) o else if (o.startsWith("n:")) o.removePrefix("n:") else net?.names?.get(o) ?: "?"
     fun memberAddrs(g: Group) = g.members.map { it.addr }.filter { it != myAddr }
     /** Только через цепочку устройств: там возможен лишь голос. Рядом и через интернет — полноценный звонок. */
     fun isFar(a: String) = reach(a) in 1 until WAN
@@ -194,9 +200,12 @@ object Core {
         awakeOn = prefs.getBoolean("awake", true)
         inetOn = prefs.getBoolean("inet", true)
         myPhone = prefs.getString("phone", "") ?: ""
+        store.loadChats().forEach { j -> val k = j.getString("k"); chat(k).addAll(parseChat(j.getJSONArray("m"))); savedChats[k] = sig(chat(k)) }
         store.load()?.let { o ->
             o.optJSONObject("c")?.let { c -> c.keys().forEach { k ->
-                val arr = c.getJSONArray(k); for (i in 0 until arr.length()) { val p = arr.getJSONArray(i); chat(k).add(Msg(p.getBoolean(0), p.getString(1), p.optString(2, ""))) } } }
+                if (k !in chats) chat(k).addAll(parseChat(c.getJSONArray(k))) } }                   // запись старых версий: переедет в отдельные файлы
+            o.optJSONObject("un")?.let { u -> u.keys().forEach { k -> unread[k] = u.optInt(k) } }
+            o.optJSONObject("nm")?.let { u -> u.keys().forEach { k -> names[k] = u.optString(k) } }
             o.optJSONArray("g")?.let { ga -> for (i in 0 until ga.length()) { val j = ga.getJSONObject(i)
                 groups[j.getString("id")] = Group(j.getString("id"), j.getString("n"), parseMembers(j.getJSONArray("m"))) } }
             o.optJSONArray("k")?.let { ka -> for (i in 0 until ka.length()) { val j = ka.getJSONObject(i)
@@ -255,10 +264,11 @@ object Core {
     }
     private fun membersJson(l: List<GMember>) = JSONArray(l.map { JSONObject().put("a", it.addr).put("p", it.pub).put("e", it.ek).put("n", it.name) })
 
+    private fun parseChat(a: JSONArray) = (0 until a.length()).map { val p = a.getJSONArray(it); Msg(p.getBoolean(0), p.getString(1), p.optString(2, ""), p.optLong(3), p.optString(4, "")) }
+    private fun sig(v: List<Msg>) = "${v.size}:${v.firstOrNull()?.hashCode()}:${v.lastOrNull()?.hashCode()}"
     private fun persist() {
-        val c = JSONObject()
-        chats.forEach { (k, v) -> c.put(k, JSONArray(v.takeLast(300).map { JSONArray().put(it.mine).put(it.text).put(it.mid) })) }
-        val o = JSONObject().put("c", c)
+        chats.forEach { (k, v) -> val s = sig(v); if (savedChats[k] != s && !(v.isEmpty() && k !in savedChats)) { savedChats[k] = s; dirtyChats[k] = v.toList() } }
+        val o = JSONObject().put("un", JSONObject(unread.toMap())).put("nm", JSONObject(names.toMap()))
             .put("g", JSONArray(groups.values.filter { !it.tmp }.map { JSONObject().put("id", it.id).put("n", it.name).put("m", membersJson(it.members)) }))
             .put("k", JSONArray(contacts.values.map { JSONObject().put("a", it.addr).put("p", it.pub).put("e", it.ek).put("n", it.name).put("ph", it.photo).put("im", it.implicit).put("w", it.seen).put("tl", it.phone).put("ta", it.phAuto) }))
             .put("r", JSONArray(callLog.take(200).map { JSONObject().put("k", it.key).put("n", it.name).put("d", it.dir).put("m", it.mode).put("t", it.t).put("u", it.dur) }))
@@ -270,14 +280,45 @@ object Core {
             .put("lk", JSONArray(look.map { JSONObject().put("p", it.ph).put("t", it.t).put("c", it.call) })).put("nq", JSONArray(noReq.toList().takeLast(200)))
             .put("a", JSONArray(acked.takeLast(500)))
             .put("s", JSONArray(seenMids.toList().takeLast(1000)))
-        io.execute { store.save(o) }
+        dirtyState.set(o)
+        io.execute {                                              // если записей накопилось много, пишем только самую свежую
+            val st = dirtyState.getAndSet(null) ?: return@execute; val bad = ArrayList<String>()
+            dirtyChats.keys.toList().forEach { k -> val v = dirtyChats.remove(k); if (v != null && !store.saveChat(k, JSONArray(v.map { JSONArray().put(it.mine).put(it.text).put(it.mid).put(it.t).put(it.uri) }))) bad.add(k) }
+            if (bad.isEmpty()) store.save(st) else ui { bad.forEach { savedChats.remove(it) } }       // место кончилось: старая запись цела, повторим при следующем сохранении
+        }
     }
-    fun addMsg(k: String, mine: Boolean, text: String, mid: String = "") {
-        chat(k).add(Msg(mine, text, mid)); persist()
+    fun addMsg(k: String, mine: Boolean, text: String, mid: String = "", uri: String = "") {
+        val l = chat(k); l.add(Msg(mine, text, mid, now(), uri)); while (l.size > HISTORY) l.removeAt(0)
+        if (!mine && !(appVisible && open?.let { chatKey(it) } == k)) unread[k] = (unread[k] ?: 0) + 1
+        persist()
         if (!mine && !appVisible) {
             val title = when { k.startsWith("g:") -> "👥 " + (groups[k.removePrefix("g:")]?.name ?: ""); k.startsWith("c:") -> contacts[k.removePrefix("c:")]?.name ?: "?"; else -> k }
             Notifs.post(app, 1000 + (k.hashCode() and 0xfff), Notifs.message(app, 1000 + (k.hashCode() and 0xfff), title, text))
         }
+    }
+
+    fun read(k: String) { if (unread.remove(k) != null) persist() }
+    /** Строка списка чатов. id — чем открывать, addr — чья это переписка (null — группа или незнакомый). */
+    data class ChatRow(val key: String, val id: String, val title: String, val addr: String?, val last: Msg?, val online: Boolean)
+    /** Название переписки, даже если контакт удалён. */
+    fun titleOf(k: String): String = when { k.startsWith("g:") -> groups[k.removePrefix("g:")]?.name ?: "?"; k.startsWith("c:") -> contacts[k.removePrefix("c:")]?.name ?: names[k] ?: "?"; else -> k }
+    /** Чаты и группы, свежие — первыми. */
+    fun chatRows(): List<ChatRow> {
+        val keys = chats.filter { it.value.isNotEmpty() && !(it.key.startsWith("g:") && it.key.removePrefix("g:") !in groups) }.keys + groups.values.filter { !it.tmp }.map { "g:" + it.id }
+        return keys.toSet().map { k ->
+            val a = if (k.startsWith("c:")) k.removePrefix("c:") else null; val g = if (k.startsWith("g:")) groups[k.removePrefix("g:")] else null
+            val peer = if (a == null && g == null) net?.names?.entries?.firstOrNull { it.value == k && it.key in net!!.connected }?.key else null
+            ChatRow(k, if (a != null || g != null) k else peer ?: "n:$k", titleOf(k), a, chats[k]?.lastOrNull(), if (g != null) memberAddrs(g).any { reach(it) >= 0 } else if (a != null) reach(a) >= 0 else peer != null)
+        }.sortedByDescending { it.last?.t ?: 0L }
+    }
+    // ---- снимок камерой: полный снимок, как его сделала камера; лежит во внутренней памяти программы ----
+    private fun shots() = java.io.File(app.filesDir, "shots").apply { mkdirs() }
+    fun newShot() = java.io.File(shots(), Notifs.s("photo") + " " + java.text.SimpleDateFormat("yyyy-MM-dd HH-mm-ss", java.util.Locale.US).format(java.util.Date()) + ".jpg")
+    fun sendShot(f: java.io.File, k: String) { if (f.length() > 0) files?.offer(androidx.core.content.FileProvider.getUriForFile(app, app.packageName + ".fileprovider", f), fileTo(k)) else f.delete() }
+    /** Снимки, на которые больше не ссылается ни переписка, ни передача, удаляем. */
+    private fun shotsGc() {
+        val used = (chats.values.flatMap { l -> l.map { it.uri } } + (files?.outs?.values?.map { it.uri } ?: return)).filter { it.isNotEmpty() }.map { Uri.decode(it).substringAfterLast('/') }.toSet()
+        shots().listFiles()?.forEach { if (it.name !in used && now() - it.lastModified() > 600000) it.delete() }
     }
 
     // ---- доставка позже: исходящие, которые ждут получателя ----
@@ -331,7 +372,10 @@ object Core {
         val j = JSONObject(String(Base64.decode(txt.trim().removePrefix("tw1:"), Base64.URL_SAFE)))
         addContact(j.getString("k"), j.optString("e"), j.optString("n", "?"))
     } catch (e: Exception) { false }
-    fun addContactNearby(id: String): Boolean { val p = net?.pubs?.get(id) ?: return false; return addContact(b64(p), net!!.encPubs[id] ?: "", net!!.names[id] ?: "?") }
+    fun addContactNearby(id: String): Boolean {
+        val p = net?.pubs?.get(id) ?: return false; val nk = net!!.names[id]; val a = Ident.addr(p)
+        chats[nk]?.takeIf { it.isNotEmpty() && canAdd(a) }?.let { old -> chat("c:$a").addAll(0, old.toList()); old.clear(); unread.remove(nk)?.let { u -> unread["c:$a"] = u }; if (open == id) open = "c:$a" }       // переписка до знакомства остаётся с человеком
+        return addContact(b64(p), net!!.encPubs[id] ?: "", net!!.names[id] ?: "?") }
     fun renameContact(a: String, name: String) { contacts[a]?.let { contacts[a] = it.copy(name = name.trim().take(30).ifBlank { it.name }) }; persist(); mesh?.refresh() }
     /** Номер в карточке контакта. false — номер непонятный. */
     fun setContactPhone(a: String, raw: String): Boolean {
@@ -339,7 +383,7 @@ object Core {
         contacts[a]?.let { if (it.phone != ph) { contacts[a] = it.copy(phone = ph, phAuto = false); persist() } }; return true
     }
     fun deleteContact(a: String) {
-        contacts.remove(a); store.deleteBlob("ph_$a.bin"); photoCache.remove(a); pendingWipes.remove(a); outbox.removeAll { it.dst == a }
+        contacts[a]?.let { if (chats["c:$a"]?.isNotEmpty() == true) names["c:$a"] = it.name }; contacts.remove(a); store.deleteBlob("ph_$a.bin"); photoCache.remove(a); pendingWipes.remove(a); outbox.removeAll { it.dst == a }
         noReq.add(a); mesh?.forget(a); wan?.sync(); photoVer++; persist()
     }
     fun photo(a: String): ImageBitmap? = photoCache.getOrPut(a) {
@@ -363,7 +407,7 @@ object Core {
     fun clearPhoto(a: String) { store.deleteBlob("ph_$a.bin"); photoCache.remove(a); contacts[a]?.let { contacts[a] = it.copy(photo = false) }; photoVer++; persist() }
 
     // ---- удаление данных ----
-    private fun wipeLocal(key: String) { chats[key]?.clear(); callLog.removeAll { it.key == key }; persist() }
+    private fun wipeLocal(key: String) { chats[key]?.clear(); unread.remove(key); shotsGc(); callLog.removeAll { it.key == key }; persist() }
     /** Удалить переписку и журнал звонков с этим собеседником у себя (и, если both, попросить удалить у собеседника). */
     fun wipe(o: String, both: Boolean) {
         val key = chatKey(o)
@@ -377,7 +421,7 @@ object Core {
     private fun retryWipes() { pendingWipes.toList().forEach { if (reach(it) >= 0) sendWipe(it) } }
     fun clearCallLog() { callLog.clear(); persist() }
     fun deleteCallRec(r: CallRec) { callLog.remove(r); persist() }
-    fun clearAll() { chats.values.forEach { it.clear() }; groups.clear(); callLog.clear(); outbox.clear(); acked.clear(); persist(); open = null }
+    fun clearAll() { chats.values.forEach { it.clear() }; unread.clear(); names.clear(); shotsGc(); groups.clear(); callLog.clear(); outbox.clear(); acked.clear(); persist(); open = null }
 
     // ---- запуск / остановка ----
     fun begin(n: String) {
@@ -412,7 +456,7 @@ object Core {
             val a = Ident.addr(pub); val old = contacts[a]
             addContact(b64(pub), ek, if (old != null && !old.implicit) old.name else nm); mesh?.pump(a) } }
         n.routeJson = { addr, j -> ui { m.sendJson(addr, j) } }
-        files = Files(app, main, fhost).apply { load(savedFiles) }; refreshXfers()
+        files = Files(app, main, fhost).apply { load(savedFiles) }; refreshXfers(); shotsGc()
         n.start(); m.start(); started = true
     }
     // ---- интернет: те же контакты, когда рядом их нет ----
@@ -558,7 +602,7 @@ object Core {
             }
             return true
         }
-        override fun note(a: String, text: String, mine: Boolean) { addMsg(keyFor("m:$a") ?: "c:$a", mine, text) }
+        override fun note(a: String, text: String, mine: Boolean, uri: String) { addMsg(keyFor("m:$a") ?: "c:$a", mine, text, "", uri) }
         override fun changed(save: Boolean) { refreshXfers(); if (save) persist() }
     }
     /** Собеседник или мы только что вернулись в сеть: прежняя попытка соединиться напрямую бесполезна, начинаем новую сразу. */

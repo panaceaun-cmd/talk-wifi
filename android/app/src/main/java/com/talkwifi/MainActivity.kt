@@ -37,7 +37,11 @@ import java.util.Date
 import java.util.Locale
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -57,6 +61,7 @@ import org.webrtc.VideoTrack
 
 internal val S = mapOf(
     "ru" to mapOf(
+        "t_near" to "Чаты", "chats" to "Чаты и группы", "nochats" to "Переписки пока нет. Нажмите на контакт, чтобы написать.", "conOn" to "Контакты: в сети", "of" to "из", "nearNew" to "Рядом, не в контактах", "today" to "Сегодня", "yday" to "Вчера", "you" to "Вы", "attShot" to "📷 Сфотографировать", "attMedia" to "🖼 Фото и видео", "attFile" to "📄 Выбрать файл", "camNo" to "Камера недоступна", "noopen" to "Файл не открывается: он удалён или для него нет программы",
         "viaGw" to "🌐 через интернет соседа", "dialT" to "Позвонить по номеру", "dialH" to "+34 612 345 678", "dialGo" to "Найти и позвонить", "dbad" to "Непонятный номер. Введите его целиком, например +34 612 345 678.", "dcc" to "Введите номер с кодом страны (+34…) или укажите свой номер в «Ещё»: код возьмём из него.", "dself" to "Это ваш собственный номер.", "doff" to "Этот человек есть в контактах, но сейчас не в сети.", "dwait" to "Ищем человека с номером", "dwait2" to "Когда он ответит, предложим позвонить. Найдётся, только если у него есть Talk Wi-Fi и он указал в программе этот номер.", "myph" to "Мой номер телефона", "myphinfo" to "Чтобы вас могли найти и вызвать по номеру, введите его с кодом страны. Контакты увидят его. СМС-проверки нет: номер каждый пишет сам, поэтому при первом знакомстве сверяйте человека голосом. Это звонки между программами Talk Wi-Fi: на обычные телефоны и в службу 112 позвонить нельзя.", "phone" to "Номер телефона", "foundQ" to "ответил на поиск по номеру. Номер он указал сам, проверки по СМС нет: убедитесь, что это нужный человек.", "byQ" to "ищет вас по номеру телефона. Добавить в контакты и разрешить звонки?", "callnow" to "📞 Добавить и позвонить", "book" to "Из телефонной книги",
         "viaInet" to "🌐 через интернет",
         "inet" to "Связь через интернет",
@@ -83,7 +88,7 @@ internal val S = mapOf(
         "pick" to "Участники (контакты и устройства рядом):", "create" to "Создать", "cancel" to "Отмена",
         "filein" to "хочет отправить файл", "cam" to "Камера", "ingc" to "Групповой звонок от", "gin" to "Участников в звонке:",
         "clear" to "🗑 Очистить историю и группы", "clq" to "Удалить всю историю и группы с этого телефона?",
-                "t_near" to "Рядом", "t_con" to "Контакты", "t_calls" to "Звонки", "t_more" to "Ещё",
+                "t_con" to "Контакты", "t_calls" to "Звонки", "t_more" to "Ещё",
         "addc" to "＋ Контакт", "myid" to "Мой ID (отправьте его контакту любым способом)", "copy" to "Копировать", "paste" to "Вставить",
         "pasteid" to "ID контакта", "add" to "Добавить", "bad" to "Неверный ID", "nocon" to "Контактов пока нет. Добавьте человека по ID или из списка «Рядом».",
         "direct" to "рядом", "viaMesh" to "через сеть, прыжков:", "offl" to "не в сети", "edit" to "Контакт", "name" to "Имя", "chphoto" to "📷 Фото", "rmphoto" to "Убрать фото",
@@ -106,6 +111,7 @@ internal val S = mapOf(
         "rem" to "Запомнить устройство (потом без кода)", "trusted" to "Доверенные устройства", "myfp" to "Ваш отпечаток", "none" to "—",
         "alertT" to "⚠ Проверка подлинности не пройдена", "alertQ" to "не смог подтвердить личность. Возможна подмена, соединение разорвано. Если на том устройстве переустановили программу, нажмите зелёную кнопку и сверьте код ещё раз.", "retrust" to "Он переустановил — сверить код", "ok" to "OK"),
     "en" to mapOf(
+        "t_near" to "Chats", "chats" to "Chats and groups", "nochats" to "No conversations yet. Tap a contact to write.", "conOn" to "Contacts online:", "of" to "of", "nearNew" to "Nearby, not in contacts", "today" to "Today", "yday" to "Yesterday", "you" to "You", "attShot" to "📷 Take a photo", "attMedia" to "🖼 Photos and videos", "attFile" to "📄 Choose a file", "camNo" to "Camera is unavailable", "noopen" to "Cannot open the file: it was deleted or no app can open it",
         "viaGw" to "🌐 via a neighbor's internet", "dialT" to "Call by number", "dialH" to "+34 612 345 678", "dialGo" to "Find and call", "dbad" to "Unclear number. Enter it in full, for example +34 612 345 678.", "dcc" to "Enter the number with the country code (+34…) or set your own number under More: the code will be taken from it.", "dself" to "This is your own number.", "doff" to "This person is in your contacts but is offline now.", "dwait" to "Looking for the person with number", "dwait2" to "When they answer, we will offer to call. They are found only if they have Talk Wi-Fi and entered this number in it.", "myph" to "My phone number", "myphinfo" to "To let people find and call you by number, enter it with the country code. Your contacts will see it. There is no SMS check: everyone types their own number, so verify a new person by voice. These are calls between Talk Wi-Fi apps: regular phones and emergency services (112) cannot be called.", "phone" to "Phone number", "foundQ" to "answered your search by number. They typed the number themselves, there is no SMS check: make sure this is the right person.", "byQ" to "is looking for you by phone number. Add to contacts and allow calls?", "callnow" to "📞 Add and call", "book" to "From phone book",
         "viaInet" to "🌐 via the internet",
         "inet" to "Internet connection",
@@ -132,7 +138,7 @@ internal val S = mapOf(
         "pick" to "Members (contacts and nearby devices):", "create" to "Create", "cancel" to "Cancel",
         "filein" to "wants to send a file", "cam" to "Camera", "ingc" to "Group call from", "gin" to "In the call:",
         "clear" to "🗑 Clear history and groups", "clq" to "Delete all history and groups from this phone?",
-                "t_near" to "Nearby", "t_con" to "Contacts", "t_calls" to "Calls", "t_more" to "More",
+                "t_con" to "Contacts", "t_calls" to "Calls", "t_more" to "More",
         "addc" to "＋ Contact", "myid" to "My ID (send it to a contact any way you like)", "copy" to "Copy", "paste" to "Paste",
         "pasteid" to "Contact ID", "add" to "Add", "bad" to "Invalid ID", "nocon" to "No contacts yet. Add a person by ID or from Nearby.",
         "direct" to "nearby", "viaMesh" to "via network, hops:", "offl" to "offline", "edit" to "Contact", "name" to "Name", "chphoto" to "📷 Photo", "rmphoto" to "Remove photo",
@@ -187,14 +193,51 @@ fun Avatar(addr: String?, name: String, size: Dp) {
     else Box(Modifier.size(size).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) { Text(name.take(1).uppercase()) }
 }
 
+/** Аватар с точкой «в сети» и числом непрочитанных. */
+@Composable
+fun Face(addr: String?, name: String, on: Boolean, size: Dp, unread: Int) {
+    Box { Avatar(addr, name, size)
+        Box(Modifier.align(Alignment.BottomEnd).size(14.dp).clip(CircleShape).background(Color.White).padding(2.dp).clip(CircleShape).background(if (on) Color(0xFF16A34A) else Color(0xFF9AA5AD)))
+        Box(Modifier.align(Alignment.TopEnd)) { Unread(unread) } }
+}
+@Composable
+fun Unread(n: Int) { if (n > 0) Text("$n", Modifier.clip(CircleShape).background(Color(0xFFD0021B)).padding(horizontal = 6.dp, vertical = 1.dp), color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold) }
+fun hhmm(ts: Long): String = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(ts))
+/** «Сегодня», «Вчера» или дата. */
+fun dayName(ts: Long, t: Map<String, String>): String {
+    val f = SimpleDateFormat("dd.MM.yyyy", Locale.getDefault()); val d = f.format(Date(ts)); val now = System.currentTimeMillis()
+    return if (d == f.format(Date(now))) t["today"]!! else if (d == f.format(Date(now - 86400000L))) t["yday"]!! else d
+}
+val PIC = Regex("\\.(jpe?g|png|gif|webp|bmp|heic|heif)( |$)", RegexOption.IGNORE_CASE)
+/** Уменьшенная картинка только для показа в переписке; сам файл не меняется. */
+@Composable
+fun Pic(uri: String) {
+    val ctx = LocalContext.current; var bmp by remember(uri) { mutableStateOf<android.graphics.Bitmap?>(null) }; var bad by remember(uri) { mutableStateOf(false) }
+    LaunchedEffect(uri) { bmp = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { thumb(ctx, Uri.parse(uri)) }; bad = bmp == null }
+    if (!bad) Box(Modifier.height(190.dp).widthIn(min = 80.dp).padding(8.dp)) { bmp?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxHeight().clip(MaterialTheme.shapes.medium), contentScale = ContentScale.Fit) } }
+}
+fun thumb(ctx: android.content.Context, u: Uri): android.graphics.Bitmap? = try {
+    if (Build.VERSION.SDK_INT >= 28) android.graphics.ImageDecoder.decodeBitmap(android.graphics.ImageDecoder.createSource(ctx.contentResolver, u)) { d, i, _ ->
+        d.allocator = android.graphics.ImageDecoder.ALLOCATOR_SOFTWARE; d.setTargetSampleSize(maxOf(1, maxOf(i.size.width, i.size.height) / 800)) }
+    else {
+        val o = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }; ctx.contentResolver.openInputStream(u).use { android.graphics.BitmapFactory.decodeStream(it, null, o) }
+        val b = ctx.contentResolver.openInputStream(u).use { android.graphics.BitmapFactory.decodeStream(it, null, android.graphics.BitmapFactory.Options().apply { inSampleSize = Integer.highestOneBit(maxOf(1, maxOf(o.outWidth, o.outHeight) / 800)) }) }
+        val deg = ctx.contentResolver.openInputStream(u)!!.use { when (android.media.ExifInterface(it).getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION, 1)) { 6 -> 90f; 3 -> 180f; 8 -> 270f; else -> 0f } }
+        if (b == null || deg == 0f) b else android.graphics.Bitmap.createBitmap(b, 0, 0, b.width, b.height, android.graphics.Matrix().apply { postRotate(deg) }, true)
+    }
+} catch (e: Throwable) { null }
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
         enableEdgeToEdge()
-        window.setFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE, android.view.WindowManager.LayoutParams.FLAG_SECURE)   // запрет скриншотов
+        if (!BuildConfig.SHOTS) window.setFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE, android.view.WindowManager.LayoutParams.FLAG_SECURE)   // запрет скриншотов
         if (!Core.started && Core.shouldAutostart()) Core.begin(Core.nick)             // ник уже введён раньше: сразу в сеть, без экрана входа
         setContent { TalkTheme { App() } }
     }
+    /** Открыть файл из переписки программой, которая есть на телефоне. */
+    private fun openFile(uri: String, t: Map<String, String>) = try { val u = Uri.parse(uri); startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(u, contentResolver.getType(u) ?: "*/*").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)) }
+        catch (e: Exception) { android.widget.Toast.makeText(this, t["noopen"], android.widget.Toast.LENGTH_LONG).show() }
     override fun onStart() { super.onStart(); Core.appVisible = true; Notifs.clearMessages(this) }
     override fun onResume() { super.onResume(); Core.resumeTick++; Core.resumeUpdate(); TalkService.instance?.refresh() }
     override fun onStop() { Core.appVisible = false; super.onStop() }
@@ -242,6 +285,14 @@ class MainActivity : ComponentActivity() {
         val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             val k = c.open; if (uri != null && k != null) c.files?.offer(uri, c.fileTo(k))
         }
+        var att by remember { mutableStateOf(false) }
+        var shot by rememberSaveable { mutableStateOf("") }        // «куда|файл»: камера может вытеснить программу из памяти
+        val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { val s = shot; shot = ""; if ('|' in s) c.sendShot(java.io.File(s.substringAfter('|')), s.substringBefore('|')) }
+        fun shoot() {
+            val k = c.open ?: return; val f = c.newShot(); shot = "$k|${f.path}"
+            try { camera.launch(androidx.core.content.FileProvider.getUriForFile(ctx, "$packageName.fileprovider", f)) } catch (e: Exception) { shot = ""; android.widget.Toast.makeText(ctx, t["camNo"], android.widget.Toast.LENGTH_LONG).show() }
+        }
+        val askCamera = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { if (it) shoot() else android.widget.Toast.makeText(ctx, t["camNo"], android.widget.Toast.LENGTH_LONG).show() }
         val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
             val a = editAddr; if (uri != null && a != null) c.setPhoto(a, uri)
         }
@@ -280,7 +331,7 @@ class MainActivity : ComponentActivity() {
                     // ---- вкладки ----
                     Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         listOf("t_near", "t_con", "t_calls", "t_more").forEachIndexed { i, k ->
-                            GTab(listOf("📡", "👤", "📞", "⚙️")[i], t[k]!!, c.tab == i, { c.tab = i }, Modifier.weight(1f))
+                            GTab(listOf("💬", "👤", "📞", "⚙️")[i], t[k]!!, c.tab == i, { c.tab = i }, Modifier.weight(1f))
                         }
                     }
                     if (c.tab == 0 || c.tab == 1) GButton({ c.refreshLinks() }, Modifier.fillMaxWidth().padding(bottom = 6.dp), enabled = !c.refreshing, contentPadding = PaddingValues(12.dp)) {
@@ -288,9 +339,10 @@ class MainActivity : ComponentActivity() {
                     }
                     when (c.tab) {
                         0 -> { // ===== Рядом + группы =====
-                            Text("${t["near"]}: ${c.nick}", style = MaterialTheme.typography.titleMedium)
-                            val list = c.net?.names?.entries?.filter { !it.key.startsWith("m:") || it.key.removePrefix("m:") in c.net!!.viaAddrs } ?: emptyList()
-                            if (list.isEmpty()) Text(t["empty"]!!)
+                            val conn = c.net?.connected ?: emptySet()
+                            val news = (c.net?.names?.entries?.toList() ?: emptyList()).filter { (pid, nm) -> !pid.startsWith("m:") && (c.addrOf(pid)?.let { c.canAdd(it) } ?: c.contacts.values.none { it.name == nm }) }
+                            val people = c.contacts.values.filter { !it.implicit }.map { it to (c.reach(it.addr) >= 0) }.sortedWith(compareBy({ !it.second }, { it.first.name.lowercase() }))
+                            val rows = c.chatRows()
                             val probs = remember(c.resumeTick, c.refreshing) { Diag.check(ctx) }
                             val nerr = c.net?.nearbyErr ?: ""
                             if (probs.isNotEmpty() || nerr.isNotEmpty()) Column(Modifier.fillMaxWidth().card().padding(8.dp)) {
@@ -302,42 +354,63 @@ class MainActivity : ComponentActivity() {
                                 if (nerr.isNotEmpty()) Text("${t["d_near"]} ${nerr.take(120)}", style = MaterialTheme.typography.bodySmall)
                             }
                             LazyColumn(Modifier.weight(1f)) {
-                                items(list) { (pid, name) ->
-                                    val ok = pid in (c.net?.connected ?: emptySet())
-                                    val a = c.addrOf(pid)
-                                    Row(Modifier.fillMaxWidth().card().padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                                        TextButton({ draft = ""; c.open = if (a != null && c.contacts.containsKey(a)) "c:$a" else pid }, Modifier.weight(1f)) { Text("💬 $name · ${if (pid.startsWith("m:")) (if (a != null && c.reach(a) == WAN) t["viaInet"]!! else if (a != null && c.reach(a) == WAN - 1) t["viaGw"]!! else t["relayed_near"]!!) else if (ok) t["on"]!! else t["search"]!!}", fontWeight = FontWeight.Bold, color = Color(0xFF111111)) }
-                                        if (ok && a != null && c.canAdd(a)) { GButton({ c.addContactNearby(pid) }, kind = GKind.Orange, contentPadding = PaddingValues(8.dp, 6.dp)) { Text("👤＋") } }
-                                        for ((icon, m) in listOf("📞" to "a", "🎙" to "w", "🎥" to "v")) {
-                                            if (m == "v" && a != null && c.isFar(a)) continue
-                                            GButton({ c.ring(pid, m) }, enabled = ok && c.state == "idle", kind = kindOf(m), contentPadding = PaddingValues(8.dp)) { Text(icon) }
-                                            Spacer(Modifier.width(3.dp))
+                                item {
+                                    if (people.isEmpty()) Text(t["nocon"]!!) else {
+                                        Text("👤 ${t["conOn"]} ${people.count { it.second }} ${t["of"]} ${people.size}", style = MaterialTheme.typography.titleMedium)
+                                        LazyRow(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                            items(people) { (ct, on) ->
+                                                Column(Modifier.width(66.dp).clickable { draft = ""; c.open = "c:${ct.addr}" }, horizontalAlignment = Alignment.CenterHorizontally) {
+                                                    Face(ct.addr, ct.name, on, 52.dp, c.unread["c:${ct.addr}"] ?: 0)
+                                                    Text(ct.name, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal, style = MaterialTheme.typography.bodySmall)
+                                                }
+                                            }
                                         }
                                     }
                                 }
-                                item {
-                                    Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                                        Text(t["groups"]!!, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                                        GButton({ sel.clear(); gName = ""; newGroup = true }, kind = GKind.Orange) { Text("＋ ${t["newg"]}") }
+                                if (news.isNotEmpty()) item { Text("📡 " + t["nearNew"]!!, style = MaterialTheme.typography.titleMedium) }
+                                items(news) { (pid, name) ->
+                                    val ok = pid in conn; val a = c.addrOf(pid)
+                                    Row(Modifier.fillMaxWidth().card().padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        TextButton({ draft = ""; c.open = pid }, Modifier.weight(1f)) { Text("$name · ${if (ok) t["on"]!! else t["search"]!!}", fontWeight = FontWeight.Bold, color = Color(0xFF111111)) }
+                                        if (ok && a != null) GButton({ c.addContactNearby(pid) }, kind = GKind.Orange, contentPadding = PaddingValues(8.dp, 6.dp)) { Text("👤＋") }
+                                        for ((icon, m) in listOf("📞" to "a", "🎙" to "w", "🎥" to "v")) { GButton({ c.ring(pid, m) }, enabled = ok && c.state == "idle", kind = kindOf(m), contentPadding = PaddingValues(8.dp)) { Text(icon) }; Spacer(Modifier.width(3.dp)) }
                                     }
-                                    if (c.groups.values.none { !it.tmp }) Text(t["nogroups"]!!)
                                 }
-                                items(c.groups.values.filter { !it.tmp }) { g ->
-                                    GButton({ draft = ""; c.open = "g:" + g.id }, Modifier.fillMaxWidth().padding(vertical = 3.dp), kind = GKind.Light) { Text("👥 ${g.name} (${g.members.size})") }
+                                item {
+                                    Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Text("💬 " + t["chats"]!!, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                                        GButton({ sel.clear(); gName = ""; newGroup = true }, kind = GKind.Orange, contentPadding = PaddingValues(10.dp, 6.dp)) { Text("＋ ${t["newg"]}") }
+                                    }
+                                    if (rows.isEmpty()) Text(t["nochats"]!!)
+                                }
+                                items(rows, key = { it.key }) { w ->
+                                    val g = if (w.key.startsWith("g:")) c.groups[w.key.removePrefix("g:")] else null; val m = w.last
+                                    Row(Modifier.fillMaxWidth().card().clickable { draft = ""; c.open = w.id }.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Face(w.addr, if (g != null) "👥" else w.title, w.online, 44.dp, 0)
+                                        Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
+                                            Text(w.title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
+                                            Text(if (m != null) (if (m.mine) (if (m.mid.isNotEmpty()) c.status(m.mid) + " " else "") + t["you"] + ": " else "") + m.text else g?.members?.joinToString(", ") { it.name } ?: "", maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
+                                        }
+                                        Column(Modifier.padding(end = 6.dp), horizontalAlignment = Alignment.End) {
+                                            if (m != null && m.t > 0) Text(if (dayName(m.t, t) == t["today"]) hhmm(m.t) else dayName(m.t, t), fontSize = 11.sp, color = Color(0xFF555555))
+                                            Unread(c.unread[w.key] ?: 0)
+                                        }
+                                        GButton({ if (g != null) c.ringGroup(g, "a") else if (w.addr != null) c.targetFor(w.addr)?.let { c.ring(it, "a") } else c.ring(w.id, "a") }, enabled = w.online && c.state == "idle", contentPadding = PaddingValues(8.dp)) { Text("📞") }
+                                    }
                                 }
                             }
                         }
                         1 -> { // ===== Контакты =====
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(t["t_con"]!!, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                                Text("${t["conOn"]} ${c.contacts.values.count { !it.implicit && c.reach(it.addr) >= 0 }} ${t["of"]} ${c.contacts.values.count { !it.implicit }}", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
                                 GButton({ pasteTxt = ""; addErr = false; addDlg = true }, kind = GKind.Orange) { Text(t["addc"]!!) }
                             }
                             if (c.contacts.values.none { !it.implicit }) Text(t["nocon"]!!)
                             LazyColumn(Modifier.weight(1f)) {
-                                items(c.contacts.values.filter { !it.implicit }.sortedBy { it.name.lowercase() }) { ct ->
+                                items(c.contacts.values.filter { !it.implicit }.sortedWith(compareBy({ c.reach(it.addr) < 0 }, { it.name.lowercase() }))) { ct ->
                                     val r = c.reach(ct.addr)
                                     Row(Modifier.fillMaxWidth().card().clickable { draft = ""; c.open = "c:${ct.addr}" }.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                        Avatar(ct.addr, ct.name, 44.dp)
+                                        Face(ct.addr, ct.name, r >= 0, 44.dp, c.unread["c:${ct.addr}"] ?: 0)
                                         Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
                                             Text(ct.name, style = MaterialTheme.typography.titleSmall)
                                             if (ct.phone.isNotEmpty()) Text(ct.phone, style = MaterialTheme.typography.bodySmall)
@@ -452,13 +525,14 @@ class MainActivity : ComponentActivity() {
                     val isG = id.startsWith("g:"); val isC = id.startsWith("c:")
                     val addr = if (isC) id.removePrefix("c:") else c.addrOf(id)
                     val g = if (isG) c.groups[id.removePrefix("g:")] else null
-                    val title = when { isG -> g?.name ?: "?"; isC -> c.contacts[addr]?.name ?: "?"; else -> c.net?.names?.get(id) ?: "?" }
+                    val title = when { isG -> g?.name ?: "?"; else -> c.titleOf(c.chatKey(id)) }
                     val reach = when { isG -> if (g != null && c.memberAddrs(g).any { c.reach(it) >= 0 }) 0 else -1; isC -> c.reach(addr ?: ""); else -> if (id in (c.net?.connected ?: emptySet())) 0 else -1 }
                     val online = reach >= 0
                     val ok = online || isG || (isC && c.contacts[addr]?.ek?.isNotEmpty() == true)   // писать можно и тем, кого нет в сети: доставится позже
                     val msgs = c.chat(c.chatKey(id))
                     val ls = rememberLazyListState()
-                    LaunchedEffect(msgs.size) { if (msgs.isNotEmpty()) ls.animateScrollToItem(msgs.size - 1) }
+                    var first by remember(id) { mutableStateOf(true) }
+                    LaunchedEffect(id, msgs.size, c.resumeTick) { c.read(c.chatKey(id)); if (msgs.isNotEmpty()) { if (first) ls.scrollToItem(msgs.size - 1) else ls.animateScrollToItem(msgs.size - 1) }; first = false }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         GButton({ c.open = null }, kind = GKind.Light, contentPadding = PaddingValues(12.dp, 6.dp)) { Text("←", fontSize = 18.sp) }
                         if (isC) { Avatar(addr, title, 36.dp); Spacer(Modifier.width(6.dp)) }
@@ -484,12 +558,17 @@ class MainActivity : ComponentActivity() {
                     if (isC && reach > 0) Text(if (reach == WAN) t["viaInet"]!! else if (reach == WAN - 1) t["viaGw"]!! else "${t["viaMesh"]} $reach", style = MaterialTheme.typography.bodySmall)
                     if (!online) Text(if (ok) t["queued"]!! else t["offline"]!!, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                     LazyColumn(Modifier.weight(1f), state = ls) {
-                        items(msgs.toList()) { msg ->
+                        val all = msgs.toList()
+                        items(all.size) { i -> val msg = all[i]
+                            if (msg.t > 0 && (i == 0 || dayName(all[i - 1].t, t) != dayName(msg.t, t))) Box(Modifier.fillMaxWidth().padding(vertical = 4.dp), contentAlignment = Alignment.Center) { Text(dayName(msg.t, t), Modifier.clip(CircleShape).background(Color(0xFFDCEBF5)).padding(horizontal = 10.dp, vertical = 2.dp), fontSize = 11.sp) }
                             val mine = msg.mine
-                            val x = msg.text + (if (msg.mine && msg.mid.isNotEmpty()) "  " + c.status(msg.mid) else "")
                             Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start) {
-                                Surface(shape = MaterialTheme.shapes.medium, color = if (mine) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant) {
-                                    Text(x, Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
+                                Surface(Modifier.widthIn(max = 300.dp), shape = MaterialTheme.shapes.medium, color = if (mine) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant) {
+                                    Column(if (msg.uri.isEmpty()) Modifier else Modifier.clickable { openFile(msg.uri, t) }, horizontalAlignment = Alignment.End) {
+                                        if (msg.uri.isNotEmpty() && PIC.containsMatchIn(msg.text)) Pic(msg.uri)
+                                        Text(msg.text, Modifier.padding(start = 12.dp, end = 12.dp, top = 6.dp))
+                                        Text((if (msg.t > 0) hhmm(msg.t) else "") + (if (mine && msg.mid.isNotEmpty()) " " + c.status(msg.mid) else ""), Modifier.padding(start = 12.dp, end = 10.dp, bottom = 4.dp), fontSize = 10.sp, color = Color(0xFF555555))
+                                    }
                                 }
                             }
                         }
@@ -506,7 +585,14 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        GButton({ picker.launch(arrayOf("*/*")) }, enabled = ok, kind = GKind.Light, contentPadding = PaddingValues(10.dp, 8.dp)) { Text("📎") }
+                        Box {
+                            GButton({ att = true }, enabled = ok, kind = GKind.Light, contentPadding = PaddingValues(10.dp, 8.dp)) { Text("📎") }
+                            DropdownMenu(att, { att = false }) {
+                                DropdownMenuItem({ Text(t["attShot"]!!) }, { att = false; if (androidx.core.content.ContextCompat.checkSelfPermission(ctx, Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED) shoot() else askCamera.launch(Manifest.permission.CAMERA) })
+                                DropdownMenuItem({ Text(t["attMedia"]!!) }, { att = false; picker.launch(arrayOf("image/*", "video/*")) })
+                                DropdownMenuItem({ Text(t["attFile"]!!) }, { att = false; picker.launch(arrayOf("*/*")) })
+                            }
+                        }
                         OutlinedTextField(draft, { draft = it }, Modifier.weight(1f), placeholder = { Text(t["msg"]!!) }, maxLines = 3)
                         Spacer(Modifier.width(6.dp))
                         GButton({ val x = draft.trim(); if (x.isNotEmpty() && ok) { c.sendText(id, x); draft = "" } }, enabled = ok) { Text(t["send"]!!) }

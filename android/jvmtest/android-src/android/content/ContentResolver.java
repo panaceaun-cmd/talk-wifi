@@ -3,6 +3,7 @@ import java.io.*; import java.lang.reflect.Proxy;
 public class ContentResolver {
   public void takePersistableUriPermission(android.net.Uri u, int f) {}
   public InputStream openInputStream(android.net.Uri u) throws FileNotFoundException { return new FileInputStream(u.p); }
+  public android.content.res.AssetFileDescriptor openTypedAssetFileDescriptor(android.net.Uri u, String t, android.os.Bundle o) throws FileNotFoundException { return null; }
   public OutputStream openOutputStream(android.net.Uri u) { return null; } public android.net.Uri insert(android.net.Uri u, ContentValues v) { return null; } public int update(android.net.Uri u, ContentValues v, String a, String[] b) { return 0; } public int delete(android.net.Uri u, String a, String[] b) { return 0; }
   public android.database.Cursor query(android.net.Uri u, String[] a, String b, String[] c, String d) {
     File f = new File(u.p);

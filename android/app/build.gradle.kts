@@ -12,6 +12,7 @@ android {
     namespace = "com.talkwifi"
     compileSdk = 36
     defaultConfig { applicationId = "com.talkwifi"; minSdk = 24; targetSdk = 36; versionCode = appVersionCode; versionName = appVersionName
+        buildConfigField("boolean", "SHOTS", (project.findProperty("allowShots") == "1").toString())      // снимки экрана: только в проверочной сборке, в выпусках всегда запрещены
         buildConfigField("String", "UPDATE_REPO", "\"$repoSlug\"") }
     signingConfigs {
         create("release") {
