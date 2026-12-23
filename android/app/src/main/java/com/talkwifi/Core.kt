@@ -181,7 +181,10 @@ object Core {
             } catch (e: Exception) { ui { upd = "error"; updInfo = (e.message ?: e.javaClass.simpleName).take(80) } }
         }
     }
+    /** Вернулись из настроек, где разрешили установку: продолжаем сами, второй раз нажимать не нужно. */
+    fun resumeUpdate() { val f = updFile; if (upd == "need_perm" && f != null && Updater.canInstall(app)) installUpdate(f) }
     private fun installUpdate(f: java.io.File) {
+        if (!Updater.sameKey(app, f)) { upd = "badkey"; f.delete(); updFile = null; return }
         if (!Updater.canInstall(app)) { upd = "need_perm"; Updater.openInstallSettings(app); return }
         upd = "ready"; Updater.install(app, f)
     }

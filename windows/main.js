@@ -62,7 +62,8 @@ else app.whenReady().then(() => {
   session.defaultSession.setPermissionCheckHandler((wc, permission) => permission === 'media');
   let au = null;
   try { if (app.isPackaged) au = require('electron-updater').autoUpdater; } catch (e) { au = null; }
-  const updater = new Updater({ au, packaged: app.isPackaged, portable: !!process.env.PORTABLE_EXECUTABLE_DIR, version: app.getVersion() });
+  const updater = new Updater({ au, packaged: app.isPackaged, portable: !!process.env.PORTABLE_EXECUTABLE_DIR, version: app.getVersion(),
+    busy: () => inCall, openPage: () => shell.openExternal('https://github.com/panaceaun-cmd/talk-wifi/releases/latest') });
   let menu = () => {};
   ctl = new Controller({
     dir: app.getPath('userData'), safeStorage, updater, version: app.getVersion(), downloads: path.join(app.getPath('downloads'), 'TalkWifi'),

@@ -19,7 +19,7 @@
 5. В приложениях кнопка **«Обновить приложение»** (вкладка «Ещё») скачивает последний релиз с GitHub и ставит его. Не ломай её: `android/.../Updater.kt`, `windows/src/updater.js`, настройки `publish` в `build.yml`.
 
 ## Правила
-- Не коммить ключи, пароли и файлы `*.jks`. Секреты подписи Android хранятся в GitHub Secrets (`ANDROID_KEYSTORE_B64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`). Не меняй подпись: от неё зависят обновления.
+- Не коммить ключи, пароли и файлы `*.jks`. Ключ Android: `.github/signing.sh`, зашифрован в `android/signing/release.jks.enc`, пароль — секрет `ANDROID_SIGN_PASSWORD` (не удаляй и не пересоздавай файл). Старый способ: секреты подписи в GitHub Secrets (`ANDROID_KEYSTORE_B64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`). Не меняй подпись: от неё зависят обновления.
 - Репозиторий должен оставаться публичным, иначе кнопка обновления не получит релизы.
 - Приложение выходит в интернет только по нажатию «Обновить приложение» и только к GitHub. Если меняешь сетевое поведение — обнови `docs/PRIVACY_POLICY.md`.
 - Версия задаётся в CI (`0.15.<номер запуска>`), вручную её не правь.

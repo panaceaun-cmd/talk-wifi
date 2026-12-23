@@ -25,21 +25,16 @@ Android ↔ Windows работают друг с другом по общей Wi
 2. GitHub сам собирает Android и Windows, прогоняет проверки и **создаёт релиз** `v0.15.<номер>` с файлами.
 3. В приложении: **Ещё → Обновить приложение**. Оно проверяет последний релиз на GitHub, скачивает и ставит его.
    * Android: скачивает APK и открывает установку (подтверждаете вы). Первый раз Android попросит разрешить установку из этого приложения.
-   * Windows: скачивает обновление и по второй кнопке перезапускает программу с новой версией. Работает в версии с установщиком (`TalkWifi-Setup-….exe`), в portable-версии не работает.
+   * Windows: одним нажатием скачивает, ставит и перезапускает программу. Работает в версии с установщиком (`TalkWifi-Setup-….exe`), в portable-версии не работает.
 4. Сеть для этого используется **только после нажатия кнопки**. Приложение обращается только к GitHub.
 
 **Условия, без которых кнопка не сработает:**
 * Репозиторий должен быть **публичным** (для частного приложение не получит релизы без ключа доступа).
-* Android: все сборки должны быть подписаны **одним и тем же ключом**, иначе Android откажется ставить обновление поверх. Сделайте ключ один раз.
-  **Проще всего:** скачайте [create-signing-key.ps1](https://github.com/panaceaun-cmd/talk-wifi/raw/main/create-signing-key.ps1) и запустите в PowerShell: `powershell -ExecutionPolicy Bypass -File .\create-signing-key.ps1` — скрипт создаст ключ и по шагам поможет завести 4 секрета. Вручную:
-  1. Создайте ключ (`keytool` входит в Java и Android Studio; сохраните файл и пароли в надёжном месте — потеряете ключ, обновить можно будет только переустановкой):
-     ```
-     keytool -genkeypair -v -keystore talkwifi.jks -alias talkwifi -keyalg RSA -keysize 4096 -validity 36500
-     ```
-  2. Переведите файл в текст: Windows PowerShell `[Convert]::ToBase64String([IO.File]::ReadAllBytes("talkwifi.jks"))`; Mac/Linux `base64 -w0 talkwifi.jks`.
-  3. На GitHub откройте репозиторий → **Settings → Secrets and variables → Actions → New repository secret** и создайте четыре секрета:
-     `ANDROID_KEYSTORE_B64` (текст из пункта 2), `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` (`talkwifi`), `ANDROID_KEY_PASSWORD`.
-  4. Установите на телефон APK из **первого релиза после этого** (не из более ранних запусков), дальше обновляйте кнопкой.
+* Android: все сборки должны быть подписаны **одним и тем же ключом**. Один раз запустите в PowerShell:
+  ```
+  irm https://raw.githubusercontent.com/panaceaun-cmd/talk-wifi/main/create-signing-key.ps1 -OutFile "$env:TEMP\key.ps1"; powershell -ExecutionPolicy Bypass -File "$env:TEMP\key.ps1"
+  ```
+  Скрипт создаст пароль и откроет страницу, куда его вставить (один секрет `ANDROID_SIGN_PASSWORD`). Ключ создаст первая же сборка и сохранит в репозиторий зашифрованным этим паролем (`android/signing/release.jks.enc`). Храните копию `Документы\TalkWifi-key\password.txt`. На телефоны ставьте APK из первого релиза **после** этого, дальше работает кнопка.
 * Windows: файл не подписан сертификатом, поэтому SmartScreen предупреждает при установке. Обновления из релизов применяются без этого предупреждения только после покупки сертификата подписи кода.
 * Для Google Play кнопка обновления не нужна и не разрешена правилами магазина: там обновляет сам магазин (перед выпуском в Play удалите разрешение `REQUEST_INSTALL_PACKAGES` и `Updater.kt`).
 

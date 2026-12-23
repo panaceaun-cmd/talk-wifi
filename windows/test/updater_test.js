@@ -6,7 +6,7 @@ const { Updater } = require('../src/updater');
 
 const fakeAu = () => { const a = new EventEmitter(); a.calls = []; a.checkForUpdates = async () => { a.calls.push('check'); }; a.downloadUpdate = async () => { a.calls.push('download'); }; a.quitAndInstall = (...x) => a.calls.push('install:' + x.join()); return a; };
 (async () => {
-  const au = fakeAu(); const u = new Updater({ au, packaged: true, portable: false, version: '0.14.1' });
+  let busy = true; const au = fakeAu(); const u = new Updater({ au, packaged: true, portable: false, version: '0.14.1', busy: () => busy, delay: 10 });
   assert.strictEqual(u.state.s, 'idle');
   u.start(); assert.strictEqual(u.state.s, 'checking'); await new Promise((r) => setImmediate(r)); assert.deepStrictEqual(au.calls, ['check']);
   au.emit('update-not-available'); assert.strictEqual(u.state.s, 'none');
@@ -15,7 +15,8 @@ const fakeAu = () => { const a = new EventEmitter(); a.calls = []; a.checkForUpd
   au.emit('download-progress', { percent: 41.6 }); assert.strictEqual(u.state.pct, 42);
   u.start(); assert.strictEqual(au.calls.filter((c) => c === 'check').length, 2, 'во время скачивания кнопка ничего не делает');
   au.emit('update-downloaded'); assert.strictEqual(u.state.s, 'ready');
-  u.start(); assert(au.calls.includes('install:false,true'), 'в состоянии «готово» кнопка запускает установку');
+  await new Promise((r) => setTimeout(r, 40)); assert(!au.calls.some((c) => c.startsWith('install')), 'во время разговора не перезапускаемся');
+  busy = false; await new Promise((r) => setTimeout(r, 40)); assert.deepStrictEqual(au.calls.filter((c) => c.startsWith('install')), ['install:true,true'], 'установка идёт сама, один раз и без окон');
   console.log('OK обновление: проверка → скачивание → установка');
 
   const au2 = fakeAu(); au2.checkForUpdates = async () => { throw new Error('нет сети'); };

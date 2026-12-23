@@ -81,8 +81,8 @@ internal val S = mapOf(
         "refresh" to "Обновить связь", "refreshing" to "Обновляем… ищем устройства и контакты",
         "tagline" to "Чат, звонки и рация без интернета",
         "upd_title" to "Обновление", "upd_ver" to "Версия", "upd_btn" to "Обновить приложение", "upd_checking" to "Проверяем наличие новой версии…", "upd_none" to "Установлена последняя версия",
-        "upd_down" to "Скачиваем версию", "upd_ready" to "Готово: подтвердите установку в окне Android.", "upd_perm" to "Разрешите этому приложению устанавливать обновления и нажмите кнопку ещё раз.",
-        "upd_err" to "Не удалось обновиться:", "upd_norepo" to "Эта сборка сделана не на GitHub, поэтому обновить её кнопкой нельзя.",
+        "upd_down" to "Скачиваем версию", "upd_ready" to "Готово: подтвердите установку в окне Android.", "upd_perm" to "Разрешите этому приложению устанавливать обновления и вернитесь назад: установка продолжится.",
+        "upd_err" to "Не удалось обновиться:", "upd_badkey" to "Эта установка подписана старым временным ключом, поэтому обновить её поверх нельзя. Один раз удалите приложение и установите его заново: github.com/panaceaun-cmd/talk-wifi/releases/latest. Дальше кнопка будет работать.", "upd_norepo" to "Эта сборка сделана не на GitHub, поэтому обновить её кнопкой нельзя.",
         "bg" to "🔋 Разрешить работу в фоне", "quit" to "⏻ Выйти и остановить фон",
         "rem" to "Запомнить устройство (потом без кода)", "trusted" to "Доверенные устройства", "myfp" to "Ваш отпечаток", "none" to "—",
         "alertT" to "⚠ Проверка подлинности не пройдена", "alertQ" to "не смог подтвердить личность. Возможна подмена, соединение разорвано. Если на том телефоне переустановили приложение — удалите его из доверенных (✖) и подключитесь заново.", "ok" to "OK"),
@@ -113,8 +113,8 @@ internal val S = mapOf(
         "refresh" to "Refresh connection", "refreshing" to "Refreshing… searching for devices and contacts",
         "tagline" to "Chat, calls and walkie-talkie without internet",
         "upd_title" to "Update", "upd_ver" to "Version", "upd_btn" to "Update the app", "upd_checking" to "Checking for a new version…", "upd_none" to "You have the latest version",
-        "upd_down" to "Downloading version", "upd_ready" to "Done: confirm the installation in the Android window.", "upd_perm" to "Allow this app to install updates, then press the button again.",
-        "upd_err" to "Update failed:", "upd_norepo" to "This build was not made on GitHub, so it cannot be updated with the button.",
+        "upd_down" to "Downloading version", "upd_ready" to "Done: confirm the installation in the Android window.", "upd_perm" to "Allow this app to install updates, then go back: the installation will continue.",
+        "upd_err" to "Update failed:", "upd_badkey" to "This copy was signed with an old temporary key and cannot be updated in place. Uninstall it once and install again: github.com/panaceaun-cmd/talk-wifi/releases/latest. After that the button will work.", "upd_norepo" to "This build was not made on GitHub, so it cannot be updated with the button.",
         "bg" to "🔋 Allow background work", "quit" to "⏻ Quit and stop background",
         "rem" to "Remember device (no code next time)", "trusted" to "Trusted devices", "myfp" to "Your fingerprint", "none" to "—",
         "alertT" to "⚠ Authentication failed", "alertQ" to "could not prove its identity. It may be an impostor; the connection was dropped. If that phone reinstalled the app, remove it from trusted (✖) and connect again.", "ok" to "OK"))
@@ -160,7 +160,7 @@ class MainActivity : ComponentActivity() {
         setContent { TalkTheme { App() } }
     }
     override fun onStart() { super.onStart(); Core.appVisible = true; Notifs.clearMessages(this) }
-    override fun onResume() { super.onResume(); Core.resumeTick++; TalkService.instance?.refresh() }
+    override fun onResume() { super.onResume(); Core.resumeTick++; Core.resumeUpdate(); TalkService.instance?.refresh() }
     override fun onStop() { Core.appVisible = false; super.onStop() }
     // Приложение больше не останавливает связь при закрытии экрана: её держит TalkService.
 
@@ -328,7 +328,7 @@ class MainActivity : ComponentActivity() {
                                     Text(t["upd_title"]!!, style = MaterialTheme.typography.titleSmall)
                                     Text("${t["upd_ver"]}: ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.bodySmall)
                                     val us = when (c.upd) { "checking" -> t["upd_checking"]!!; "none" -> t["upd_none"]!!; "downloading" -> "${t["upd_down"]} ${c.updInfo}: ${c.updPct}%"
-                                        "ready" -> t["upd_ready"]!!; "need_perm" -> t["upd_perm"]!!; "error" -> "${t["upd_err"]} ${c.updInfo}"; "norepo" -> t["upd_norepo"]!!; else -> "" }
+                                        "ready" -> t["upd_ready"]!!; "need_perm" -> t["upd_perm"]!!; "error" -> "${t["upd_err"]} ${c.updInfo}"; "norepo" -> t["upd_norepo"]!!; "badkey" -> t["upd_badkey"]!!; else -> "" }
                                     if (us.isNotEmpty()) Text(us, style = MaterialTheme.typography.bodySmall)
                                     GButton({ c.updateApp() }, Modifier.fillMaxWidth().padding(vertical = 6.dp), enabled = c.upd != "checking" && c.upd != "downloading", contentPadding = PaddingValues(12.dp)) {
                                         Text("🔄 " + t["upd_btn"]!!, fontSize = 16.sp) }

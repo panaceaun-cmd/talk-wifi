@@ -1,0 +1,61 @@
+name: Проверка на устройствах
+# Настоящая Windows и Android-эмулятор: установка, запуск, фон, кнопка «Обновить приложение». Запуск: push в ветку device-test или вручную.
+# Отчёты складываются в ветку device-results.
+on:
+  push: { branches: [device-test] }
+  workflow_dispatch:
+permissions: { contents: write }
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - name: Собрать «старую» версию 0.15.0
+        working-directory: windows
+        run: |
+          npm install
+          npm run dist -- "-c.extraMetadata.version=0.15.0" "-c.publish.provider=github" "-c.publish.owner=${{ github.repository_owner }}" "-c.publish.repo=${{ github.event.repository.name }}"
+      - name: Установить и нажать «Обновить приложение»
+        shell: bash
+        run: mkdir -p out; node .github/device/windows.js 2>&1 | tee out/windows.txt; exit ${PIPESTATUS[0]}
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: res-windows, path: out }
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.11.1' }
+      - run: cd android && gradle assembleRelease -PappVersionName=0.15.0 -PappVersionCode=1 && mkdir -p ../out
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          force-avd-creation: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          script: python3 -u .github/device/android.py > out/android.txt 2>&1 || (adb logcat -d > out/logcat.txt; tail -40 out/android.txt; exit 1)
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: res-android, path: out }
+  report:
+    if: always()
+    needs: [windows, android]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: res }
+      - run: |
+          git config user.name 'github-actions[bot]'; git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git checkout --orphan device-results; git rm -rfq --cached .; git add -f res; git commit -qm "Отчёт ${{ github.run_id }}"; git push -f origin device-results

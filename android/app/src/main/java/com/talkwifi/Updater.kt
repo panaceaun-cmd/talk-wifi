@@ -70,6 +70,15 @@ object Updater {
         } finally { c.disconnect() }
     }
 
+    /** Подписан ли скачанный файл тем же ключом, что установленное приложение. Иначе Android покажет лишь непонятное «Приложение не установлено». */
+    @Suppress("DEPRECATION")
+    fun sameKey(ctx: Context, f: File): Boolean = try {
+        val pm = ctx.packageManager
+        fun sig(p: android.content.pm.PackageInfo?): Set<String> = (if (Build.VERSION.SDK_INT >= 28) p?.signingInfo?.apkContentsSigners else p?.signatures)?.map { it.toCharsString() }?.toSet() ?: emptySet()
+        val fl = if (Build.VERSION.SDK_INT >= 28) android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES else android.content.pm.PackageManager.GET_SIGNATURES
+        val a = sig(pm.getPackageInfo(ctx.packageName, fl)); val b = sig(pm.getPackageArchiveInfo(f.path, fl))
+        a.isEmpty() || b.isEmpty() || a == b
+    } catch (e: Exception) { true }
     fun canInstall(ctx: Context) = Build.VERSION.SDK_INT < 26 || ctx.packageManager.canRequestPackageInstalls()
     fun openInstallSettings(ctx: Context) {
         if (Build.VERSION.SDK_INT >= 26) ctx.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${ctx.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
