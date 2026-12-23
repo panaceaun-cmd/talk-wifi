@@ -400,6 +400,7 @@ object Core {
         val id = prefs.getString("wan", null) ?: ("tw" + ByteArray(10).also { SecureRandom().nextBytes(it) }.joinToString("") { "%02x".format(it) }).also { prefs.edit().putString("wan", it).apply() }
         val w = Wan(main, myAddr, id) { contacts }; wan = w; m.wan = w
         w.onPacket = { a, b, live -> try { contacts[a]?.let { if (!it.seen) { contacts[a] = it.copy(seen = true); persist() } }; m.handleWan(a, b, live) } catch (e: Exception) { } }
+        w.onIce = { Ice.onTurn(it) }
         w.onRequest = { b -> try { onRequest(b) } catch (e: Exception) { } }
         m.onHello = { a -> pipeRetry(a, 6000) }
         w.onState = { inetUp = w.up; pipes.keys.toList().forEach { pipeRetry(it, 2000) }; m.onWan(); requests(); if (w.up) pumpOutbox(); tick++ }

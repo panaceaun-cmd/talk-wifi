@@ -1,7 +1,7 @@
 'use strict';
 // Два настоящих окна «в разных городах»: локальной сети между ними нет, только интернет-узлы. REAL=1 — настоящие узлы (HiveMQ, EMQX), иначе свой.
 const { spawn } = require('child_process'); const fs = require('fs'); const os = require('os'); const path = require('path'); const crypto = require('crypto'); const electron = require('electron'); const { Broker } = require('./broker'); const { SERVERS } = require('../src/wan');
-const wait = (ms) => new Promise((r) => setTimeout(r, ms)); const REAL = !!process.env.REAL;
+const wait = (ms) => new Promise((r) => setTimeout(r, ms)); const REAL = !!(process.env.REAL || process.env.WAN);
 const until = async (what, f, ms = 30000) => { const t = Date.now(); for (;;) { const v = await f(); if (v) return Date.now() - t; if (Date.now() - t > ms) throw new Error('не дождались: ' + what); await wait(100); } };
 const procs = []; let servers;
 async function open(nick, port) {
@@ -16,7 +16,7 @@ async function open(nick, port) {
 }
 const bytes = (kind) => `(async () => { let n = 0; for (const p of call ? call.peers.values() : []) (await p.pc.getStats()).forEach((r) => { if (r.type === 'inbound-rtp' && r.kind === '${kind}') n += ${kind === 'video' ? 'r.framesDecoded || 0' : 'r.packetsReceived || 0'}; }); return n; })()`;
 (async () => {
-  let b = null; if (REAL) servers = SERVERS.join(','); else { b = await new Broker().listen(); servers = 'tcp:127.0.0.1:' + b.port; }
+  let b = null; if (process.env.WAN) servers = process.env.WAN; else if (REAL) servers = SERVERS.join(','); else { b = await new Broker().listen(); servers = 'tcp:127.0.0.1:' + b.port; }
   const A = await open('Аня', 9341), B = await open('Борис', 9342); await until('узел', async () => (await A.js('S.inetUp')) && (await B.js('S.inetUp'))); const a = await A.js('S.myId'), bi = await B.js('S.myId');
   await A.js(`cmd('addContactById', { text: ${JSON.stringify(bi)} })`); await until('запрос', () => B.js('!!S.request')); await B.shot('20-request'); await B.js("cmd('request', { accept: true })"); const t = await until('в сети', async () => (await A.js('!!S.contacts[0] && S.contacts[0].reach === 99')) && (await B.js('!!S.contacts[0] && S.contacts[0].reach === 99'))); const ab = await A.js('S.contacts[0].addr'), ba = await B.js('S.contacts[0].addr'); console.log('OK знакомство по ID через интернет, на связи через', t, 'мс');
   await A.js(`cmd('chat', { addr: '${ab}', text: 'Привет через интернет' })`); console.log('OK сообщение за', await until('сообщение', () => B.js(`(S.chats['${ba}'] || []).length === 1`)), 'мс'); await until('✓', () => A.js(`S.chats['${ab}'][0].s === 'ok'`));

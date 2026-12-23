@@ -56,13 +56,15 @@ export class Hub extends DurableObject {
     if (k === 12) { this._send(w, Uint8Array.of(0xd0, 0)); return true; }
     if (k === 4) { this.sql.exec('DELETE FROM q WHERE id = (SELECT id FROM q WHERE cid = ? AND (id % 65535) + 1 = ? ORDER BY id LIMIT 1)', s.cid, u16(0)); return true; }
     if (k === 8 || k === 10) {
-      const res = []; for (let o = 2; o < p.length;) { const l = u16(o), t = dec.decode(p.subarray(o + 2, o + 2 + l)); o += 2 + l + (k === 8 ? 1 : 0); if (!/^tw1\/[\w/]{8,60}$/.test(t)) { res.push(0x80); continue; }      // ни «#», ни «+»: подслушать чужие ящики нельзя
+      const res = []; for (let o = 2; o < p.length;) { const l = u16(o), t = dec.decode(p.subarray(o + 2, o + 2 + l)); o += 2 + l + (k === 8 ? 1 : 0); if (/^tw1\/m\/\w{8,40}$/.test(t)) { res.push(1); continue; }      // метка самому себе: в базу не пишем
+        if (!/^tw1\/[\w/]{8,60}$/.test(t)) { res.push(0x80); continue; }      // ни «#», ни «+»: подслушать чужие ящики нельзя
         if (k === 10) this.sql.exec('DELETE FROM sub WHERE topic = ? AND cid = ?', t, s.cid); else if (this.sql.exec('SELECT count(*) n FROM sub WHERE cid = ?', s.cid).one().n < MAXSUB) { this.sql.exec('INSERT OR IGNORE INTO sub VALUES(?, ?)', t, s.cid); res.push(1); } else res.push(0x80); }
       this._send(w, k === 8 ? pk(0x90, p.slice(0, 2), Uint8Array.from(res)) : pk(0xb0, p.slice(0, 2))); return true;
     }
     if (k === 3) {
       const l = u16(0), topic = dec.decode(p.subarray(2, 2 + l)), q = h & 6; let o = 2 + l; const pid = q ? p.slice(o, o + 2) : null; if (q) o += 2; const body = p.slice(o);
       if (topic === 'tw1/ice') { this.ctx.waitUntil(this._ice(w, s)); return true; }
+      if (topic.startsWith('tw1/m/')) { this._send(w, pk(0x30, str(topic), body)); return true; }
       for (const { cid } of this.sql.exec('SELECT cid FROM sub WHERE topic = ?', topic).toArray()) {
         const to = this._live(cid); let id = 0;
         if (q && body.length < 20000 && this.sql.exec('SELECT count(*) n FROM q WHERE cid = ?', cid).one().n < MAXQ) id = this.sql.exec('INSERT INTO q(cid, topic, body, t) VALUES(?, ?, ?, ?) RETURNING id', cid, topic, body, Date.now()).one().id;
@@ -73,10 +75,10 @@ export class Hub extends DurableObject {
     if (k === 14) { w.close(1000); return true; } return false;
   }
   _pid(id) { const n = (id % 65535) + 1; return Uint8Array.of(n >> 8, n & 255); }
-  /** Пропуск к ретранслятору на 6 часов. Ограничения, чтобы посторонние не истратили бесплатный объём: 12 на адрес и 600 всего в сутки. */
+  /** Пропуск к ретранслятору на 6 часов. Ограничения, чтобы посторонние не истратили бесплатный объём: 40 на адрес и 600 всего в сутки. */
   async _ice(w, s) {
     const day = Math.floor(Date.now() / DAY), n = (who) => this.sql.exec('INSERT INTO ice VALUES(?, ?, 1) ON CONFLICT(who, day) DO UPDATE SET n = n + 1 RETURNING n', who, day).one().n; let out = {};
-    if (this.env.TURN_ID && this.env.TURN_KEY && n(s.ip) <= 12 && n('*') <= 600) try {
+    if (this.env.TURN_ID && this.env.TURN_KEY && n(s.ip) <= 40 && n('*') <= 600) try {
       const r = await fetch(`https://rtc.live.cloudflare.com/v1/turn/keys/${this.env.TURN_ID}/credentials/generate-ice-servers`, { method: 'POST', headers: { authorization: 'Bearer ' + this.env.TURN_KEY, 'content-type': 'application/json' }, body: '{"ttl":21600}' }); if (r.ok) out = await r.json();
     } catch { /* без ретранслятора: прямой путь и голос через узел */ }
     this._send(w, pk(0x30, str('tw1/ice'), enc.encode(JSON.stringify(out))));

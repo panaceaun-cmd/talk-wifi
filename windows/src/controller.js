@@ -86,7 +86,7 @@ class Controller extends EventEmitter {
       fp: Ident.short(Ident.fpFull(this.ident.pub())), myId: this.d.nick ? this.myId() : '', qr: this.d.nick ? this._qr() : '',
       peers, contacts, groups, chats, calls: this.d.calls.slice(0, 200), unread: { ...this.unread }, photoVer: this.photoVer,
       verify: this.verifyQ[0] || null, alert: this.alertNick, offer: this.offers[0] ? { ...this.offers[0], from: this.title(this.offers[0].addr) } : null, request: this.d.reqs[0] || null,
-      progress: this.files ? this.files.list() : [], inet: !!this.d.inet, inetUp: !!(this.wan && this.wan.up),
+      progress: this.files ? this.files.list() : [], inet: !!this.d.inet, inetUp: !!(this.wan && this.wan.up), ice: this.wan && Date.now() - this.wan.iceT < 5.8 * 3600 * 1000 ? this.wan.ice : [],
       relay: this.d.relay, relayKb: this.mesh ? Math.floor(this.mesh.relayedBytes / 1024) : 0, autostart: !!this.d.autostart, noSleep: !!this.d.noSleep,
       version: this.version, update: this.updater ? { ...this.updater.state } : null,
       trusted: Object.entries(this.trust.all()).map(([nick, fp]) => ({ nick, fp: Ident.short(fp) })),

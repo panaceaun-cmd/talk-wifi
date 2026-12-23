@@ -8,8 +8,18 @@ import java.nio.ByteBuffer
 
 /** Узлы, которые подсказывают телефону его внешний адрес (сам разговор и файлы через них не идут). Без интернета не нужны. */
 object Ice {
+    @Volatile private var turn: List<PeerConnection.IceServer> = emptyList()
+    @Volatile private var turnAt = 0L
+    /** Временный пропуск к ретранслятору своего сервера (на 6 часов): видео и файлы, когда напрямую не пускают. Содержимое он не видит. */
+    fun onTurn(j: JSONObject) {
+        val a = j.optJSONArray("iceServers") ?: return; val l = ArrayList<PeerConnection.IceServer>()
+        for (i in 0 until a.length()) { val o = a.getJSONObject(i); if (!o.has("username")) continue
+            val u = o.get("urls").let { x -> if (x is org.json.JSONArray) (0 until x.length()).map { x.getString(it) } else listOf(x.toString()) }.filter { it.startsWith("turn") && ":53?" !in it }
+            if (u.isNotEmpty()) l += PeerConnection.IceServer.builder(u).setUsername(o.getString("username")).setPassword(o.getString("credential")).createIceServer() }
+        if (l.isNotEmpty()) { turn = l; turnAt = System.currentTimeMillis() }
+    }
     fun servers(): List<PeerConnection.IceServer> = if (!Core.inetOn) emptyList() else
-        listOf("stun:stun.cloudflare.com:3478", "stun:stun.l.google.com:19302").map { PeerConnection.IceServer.builder(it).createIceServer() }
+        listOf("stun:stun.cloudflare.com:3478", "stun:stun.l.google.com:19302").map { PeerConnection.IceServer.builder(it).createIceServer() } + (if (System.currentTimeMillis() - turnAt < 5.8 * 3600 * 1000) turn else emptyList())
 }
 
 /**
