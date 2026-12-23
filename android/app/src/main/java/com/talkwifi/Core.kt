@@ -68,6 +68,7 @@ object Core {
     var alertNick by mutableStateOf<String?>(null)
     var localVideo by mutableStateOf<VideoTrack?>(null)
     var relayOn by mutableStateOf(true)
+    var awakeOn by mutableStateOf(true)                       // «Всегда на связи»: не засыпать при погашенном экране
     var relayKb by mutableLongStateOf(0L)
     var photoVer by mutableIntStateOf(0)
     var resumeTick by mutableIntStateOf(0)
@@ -146,6 +147,7 @@ object Core {
         lang = prefs.getString("l", null) ?: "ru"
         nick = prefs.getString("n", "") ?: ""
         relayOn = prefs.getBoolean("relay", true)
+        awakeOn = prefs.getBoolean("awake", true)
         store.load()?.let { o ->
             o.optJSONObject("c")?.let { c -> c.keys().forEach { k ->
                 val arr = c.getJSONArray(k); for (i in 0 until arr.length()) { val p = arr.getJSONArray(i); chat(k).add(Msg(p.getBoolean(0), p.getString(1), p.optString(2, ""))) } } }
@@ -184,6 +186,7 @@ object Core {
         upd = "ready"; Updater.install(app, f)
     }
     fun changeLang(l: String) { lang = l; prefs.edit().putString("l", l).apply() }
+    fun setAwake(on: Boolean) { awakeOn = on; prefs.edit().putBoolean("awake", on).apply(); TalkService.instance?.locks() }
     fun setRelay(on: Boolean) { relayOn = on; mesh?.relay = on; prefs.edit().putBoolean("relay", on).apply() }
 
     private fun parseMembers(arr: JSONArray): List<GMember> {

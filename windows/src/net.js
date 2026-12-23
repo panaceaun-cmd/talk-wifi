@@ -83,7 +83,7 @@ class Net extends EventEmitter {
     this.via.set(u, id); this.tnames.set('T:' + u, clean(j.n)); this._onBytes('T:' + u, Buffer.from(d, 'base64'));
   }
   start() { this.lan.start(); this.hb = setInterval(() => this._beat(), this.hbMs); }
-  /** Проверка, что связь жива: обрыв Wi-Fi не закрывает TCP сам. Молчит дольше 4 интервалов — рвём и подключаемся заново. */
+  /** Проверка, что связь жива: обрыв Wi-Fi не закрывает TCP сам. Молчит дольше 8 интервалов — рвём и подключаемся заново. */
   _beat() {
     const now = Date.now(); if (this.beats++ % 2 === 0) this._gossip();
     for (const k of this.lan.known()) this._try('L:' + k.i, k.i);
@@ -91,7 +91,7 @@ class Net extends EventEmitter {
     for (const id of [...this.connected]) {
       if (id.startsWith('m:')) continue;
       this.send(id, { t: 'hb' });
-      const last = this.lastRx.get(id); if (last && now - last > this.hbMs * 4) this.lan.disconnect(id);      // только если собеседник умеет «hb»
+      const last = this.lastRx.get(id); if (last && now - last > this.hbMs * 8) this.lan.disconnect(id);      // только если собеседник умеет «hb»
     }
   }
   stop() { clearInterval(this.hb); this.timers.forEach(clearTimeout); this.lan.stop(); this.sess.clear(); this.connected.clear(); }

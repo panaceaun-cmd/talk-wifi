@@ -144,9 +144,16 @@ class LanLink(ctx: Context, private val myId: String, private val nick: String, 
             for (i in 1..254) { if (!running) return; if (base or i != me) { sendTo(ip(base or i), msg); if (i % 4 == 0) try { Thread.sleep(10) } catch (e: InterruptedException) { } } }
         }
     }
+    /** Телефон ушёл из Wi-Fi: соединения со старого адреса мертвы, закрываем сразу, чтобы быстрее подключиться заново. */
+    private fun dropStale() {
+        if (conns.isEmpty()) return
+        val now = mine().map { it.first }; if (now.isEmpty() && cm == null) return
+        conns.values.toList().forEach { c -> val a = c.sock.localAddress; if (a != null && !a.isLoopbackAddress && a is Inet4Address && a !in now) close(c) }
+    }
     private fun beaconLoop() {
         var n = 0
         while (running) {
+            try { dropStale() } catch (e: Exception) { }
             sendBeacon()
             if (n in setOf(0, 4, 9) || n % 20 == 19) sweep(); n++          // в начале чаще, потом раз в минуту
             val now = System.currentTimeMillis()

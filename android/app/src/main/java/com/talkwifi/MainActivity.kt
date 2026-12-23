@@ -74,7 +74,7 @@ internal val S = mapOf(
         "dq1" to "Удалить переписку и журнал звонков с этим собеседником на этом телефоне?", "dq2" to "Удалить переписку и журнал звонков у вас и попросить собеседника удалить у себя? Если он не в сети, запрос дойдёт позже. Файлы в «Загрузках» не удаляются.",
         "privnote" to "Контакты, фото, переписка и журнал звонков хранятся только на этом телефоне в зашифрованном виде. Серверов нет.", "novideo" to "Видео работает только с контактами рядом",
         "ready" to "Готовность к звонкам", "r_notif" to "Уведомления разрешены", "r_batt" to "Без ограничений батареи (работа в фоне)", "r_fsi" to "Звонок на заблокированном экране", "fix" to "Исправить", "spk_on" to "🔊 Громко", "spk_off" to "🔈 Тихо", "mic_on" to "🎤 Микрофон", "mic_off" to "🔇 Выключен",
-        "d_title" to "Проверка связи", "d_perm" to "Нет разрешений «Устройства поблизости» / геолокации: поиск телефонов по Bluetooth не работает", "d_bt" to "Bluetooth выключен", "d_wifi" to "Wi-Fi выключен", "d_loc" to "Геолокация выключена: на этой версии Android без неё поиск по Bluetooth не работает", "d_vpn" to "Включён VPN: он может мешать поиску по Wi-Fi", "d_near" to "Ошибка поиска Bluetooth:", "relayed_near" to "через соседнее устройство (сообщения и голос)",
+        "d_title" to "Проверка связи", "d_batt" to "Телефон может усыпить программу: звонки не дойдут при погашенном экране", "d_notif" to "Уведомления запрещены: о звонке вы не узнаете", "d_fsi" to "Звонок не покажется на заблокированном экране", "d_mic" to "Нет доступа к микрофону", "awake" to "Всегда на связи", "awakeinfo" to "Телефон принимает звонки и сообщения с погашенным экраном. Расходует больше батареи; если выключить, звонок может не дойти, пока телефон спит.", "oem" to "Открыть «Автозапуск»", "d_perm" to "Нет разрешений «Устройства поблизости» / геолокации: поиск телефонов по Bluetooth не работает", "d_bt" to "Bluetooth выключен", "d_wifi" to "Wi-Fi выключен", "d_loc" to "Геолокация выключена: на этой версии Android без неё поиск по Bluetooth не работает", "d_vpn" to "Включён VPN: он может мешать поиску по Wi-Fi", "d_near" to "Ошибка поиска Bluetooth:", "relayed_near" to "через соседнее устройство (сообщения и голос)",
         "r_oem" to "Если телефон всё равно «засыпает» (Xiaomi, Huawei, Samsung…) — включите автозапуск и снимите ограничения: dontkillmyapp.com",
         "scan" to "📷 Сканировать QR-код", "myqr" to "Мой QR-код: покажите его собеседнику, чтобы он вас добавил",
         "queued" to "Контакт не в сети: сообщение сохранится и будет доставлено позже (⏳ → ✓, до 7 дней).",
@@ -106,7 +106,7 @@ internal val S = mapOf(
         "dq1" to "Delete the conversation and call log with this person on this phone?", "dq2" to "Delete the conversation and call log here and ask the other person to delete theirs? If they are offline the request arrives later. Files in Downloads are not deleted.",
         "privnote" to "Contacts, photos, chats and call log are stored only on this phone, encrypted. There are no servers.", "novideo" to "Video works only with contacts nearby",
         "ready" to "Call readiness", "r_notif" to "Notifications allowed", "r_batt" to "No battery restrictions (background work)", "r_fsi" to "Call on the lock screen", "fix" to "Fix", "spk_on" to "🔊 Speaker", "spk_off" to "🔈 Earpiece", "mic_on" to "🎤 Mic on", "mic_off" to "🔇 Mic off",
-        "d_title" to "Connection check", "d_perm" to "No Nearby devices / location permission: finding phones over Bluetooth does not work", "d_bt" to "Bluetooth is off", "d_wifi" to "Wi-Fi is off", "d_loc" to "Location is off: this Android version needs it to search over Bluetooth", "d_vpn" to "VPN is on: it may block the Wi-Fi search", "d_near" to "Bluetooth search error:", "relayed_near" to "through a nearby device (messages and voice)",
+        "d_title" to "Connection check", "d_batt" to "The phone may put the app to sleep: calls will not arrive with the screen off", "d_notif" to "Notifications are blocked: you will not know about a call", "d_fsi" to "Calls will not show on the lock screen", "d_mic" to "No microphone access", "awake" to "Always reachable", "awakeinfo" to "The phone receives calls and messages with the screen off. Uses more battery; if you turn it off, a call may not arrive while the phone sleeps.", "oem" to "Open Autostart settings", "d_perm" to "No Nearby devices / location permission: finding phones over Bluetooth does not work", "d_bt" to "Bluetooth is off", "d_wifi" to "Wi-Fi is off", "d_loc" to "Location is off: this Android version needs it to search over Bluetooth", "d_vpn" to "VPN is on: it may block the Wi-Fi search", "d_near" to "Bluetooth search error:", "relayed_near" to "through a nearby device (messages and voice)",
         "r_oem" to "If your phone still puts the app to sleep (Xiaomi, Huawei, Samsung…) enable autostart and remove limits: dontkillmyapp.com",
         "scan" to "📷 Scan QR code", "myqr" to "My QR code: show it to the other person so they can add you",
         "queued" to "Contact is offline: the message is saved and will be delivered later (⏳ → ✓, up to 7 days).",
@@ -156,10 +156,11 @@ class MainActivity : ComponentActivity() {
         super.onCreate(b)
         enableEdgeToEdge()
         window.setFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE, android.view.WindowManager.LayoutParams.FLAG_SECURE)   // запрет скриншотов
+        if (!Core.started && Core.shouldAutostart()) Core.begin(Core.nick)             // ник уже введён раньше: сразу в сеть, без экрана входа
         setContent { TalkTheme { App() } }
     }
     override fun onStart() { super.onStart(); Core.appVisible = true; Notifs.clearMessages(this) }
-    override fun onResume() { super.onResume(); Core.resumeTick++ }
+    override fun onResume() { super.onResume(); Core.resumeTick++; TalkService.instance?.refresh() }
     override fun onStop() { Core.appVisible = false; super.onStop() }
     // Приложение больше не останавливает связь при закрытии экрана: её держит TalkService.
 
@@ -191,7 +192,10 @@ class MainActivity : ComponentActivity() {
                 if (Build.VERSION.SDK_INT >= 33) { add(Manifest.permission.NEARBY_WIFI_DEVICES); add(Manifest.permission.POST_NOTIFICATIONS) }
             }.toTypedArray()
         }
-        val askPerms = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { c.begin(c.nick) }
+        val askPerms = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+            c.begin(c.nick)
+            try { if (!Diag.batteryOk(ctx)) startActivity(Diag.batteryIntent(ctx)) } catch (e: Exception) { }      // один вопрос Android: разрешить работу в фоне
+        }
         val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
             val k = c.open; if (uri != null && k != null) c.files?.offer(uri, c.targets(k))
         }
@@ -338,6 +342,12 @@ class MainActivity : ComponentActivity() {
                                     Check(okB, t["r_batt"]!!, t["fix"]!!) { startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName"))) }
                                     Check(okF, t["r_fsi"]!!, t["fix"]!!) { if (Build.VERSION.SDK_INT >= 34) startActivity(Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.parse("package:$packageName"))) }
                                     Text(t["r_oem"]!!, style = MaterialTheme.typography.bodySmall)
+                                    if (Diag.oemAutostart()) GButton({ Diag.openOem(ctx) }, kind = GKind.Orange, contentPadding = PaddingValues(10.dp, 6.dp)) { Text(t["oem"]!!) }
+                                    Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Text(t["awake"]!!, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                                        Switch(c.awakeOn, { c.setAwake(it) })
+                                    }
+                                    Text(t["awakeinfo"]!!, style = MaterialTheme.typography.bodySmall)
                                     HorizontalDivider(Modifier.padding(vertical = 8.dp))
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Text(t["relay"]!!, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)

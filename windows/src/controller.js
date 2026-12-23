@@ -30,7 +30,7 @@ class Controller extends EventEmitter {
     const d = this.store.data;
     d.lang = d.lang || 'ru'; d.nick = d.nick || ''; d.contacts = d.contacts || {}; d.chats = d.chats || {};
     d.groups = d.groups || {}; d.photos = d.photos || {}; d.calls = d.calls || []; d.outbox = d.outbox || [];
-    d.acked = d.acked || []; d.seen = d.seen || []; d.wipes = d.wipes || []; if (d.relay === undefined) d.relay = true;
+    d.acked = d.acked || []; d.seen = d.seen || []; d.wipes = d.wipes || []; if (d.relay === undefined) d.relay = true; if (d.autostart === undefined) d.autostart = true; if (d.noSleep === undefined) d.noSleep = true;
     this.ident = new Ident(this.store); this.trust = new Trust(this.store); this.me = Ident.addr(this.ident.pub());
     this.net = null; this.mesh = null; this.files = null;
     this.verifyQ = []; this.offers = []; this.alertNick = null; this.unread = {}; this.photoVer = 0; this.timer = null;
@@ -80,7 +80,7 @@ class Controller extends EventEmitter {
       peers, contacts, groups, chats, calls: this.d.calls.slice(0, 200), unread: { ...this.unread }, photoVer: this.photoVer,
       verify: this.verifyQ[0] || null, alert: this.alertNick, offer: this.offers[0] || null,
       progress: this.files ? [...this.files.progress.values()].map((x) => ({ ...x })) : [],
-      relay: this.d.relay, relayKb: this.mesh ? Math.floor(this.mesh.relayedBytes / 1024) : 0, autostart: !!this.d.autostart,
+      relay: this.d.relay, relayKb: this.mesh ? Math.floor(this.mesh.relayedBytes / 1024) : 0, autostart: !!this.d.autostart, noSleep: !!this.d.noSleep,
       version: this.version, update: this.updater ? { ...this.updater.state } : null,
       trusted: Object.entries(this.trust.all()).map(([nick, fp]) => ({ nick, fp: Ident.short(fp) })),
     };
@@ -90,7 +90,7 @@ class Controller extends EventEmitter {
   // ---- запуск ----
   start(nick) {
     nick = cleanNick(nick); if (!nick || this.net) return;
-    this.d.nick = nick; this.d.auto = true; this.store.save();
+    this.d.nick = nick; this.d.auto = true; this.store.save(); if (this.host.setAutostart) this.host.setAutostart(this.d.autostart);
     const n = this.net = new Net(this.ident, this.trust, nick, this.netOpts);
     const m = this.mesh = new Mesh(n, this.ident, () => this.d.contacts, this.netOpts);
     m.relay = this.d.relay; n.relay = this.d.relay;
@@ -116,7 +116,7 @@ class Controller extends EventEmitter {
       if (b[0] === 0x41) { const a = this.addrOf(id); if (a) this.host.signal({ voice: true, addr: a, data: b.subarray(1) }); } else m.handle(id, b);
     }));
     n.on('msg', (id, o) => this._safe(() => this._onMsg(id, o)));
-    n.start(); m.start(); this.push();
+    n.start(); m.start(); if (this.host.power) this.host.power(); this.push();
   }
   _safe(f) { try { f(); } catch (e) { /* некорректное сообщение от другого устройства не должно останавливать приложение */ } }
   stopNet() { if (this.net) { this.mesh.stop(); this.net.stop(); this.net = null; this.mesh = null; this.files = null; this.verifyQ = []; this.offers = []; } }
@@ -246,7 +246,7 @@ class Controller extends EventEmitter {
     switch (name) {
       case 'state': return this.snapshot();
       case 'start': this.start(a.nick); return true;
-      case 'stop': this.d.auto = false; this.stopNet(); this.store.save(); this.push(); return true;
+      case 'stop': this.d.auto = false; this.stopNet(); if (this.host.power) this.host.power(); this.store.save(); this.push(); return true;
       case 'lang': this.d.lang = a.lang === 'en' ? 'en' : 'ru'; this.store.save(); this.push(); return true;
       case 'refresh': if (n) { n.refresh(); this.mesh.refreshAll(); this.d.outbox.forEach((o) => this._attempt(o)); this._retryWipes(); } return true;
       case 'verify': { const v = this.verifyQ.shift(); if (v && n) { if (a.accept) n.accept(v.id, !!a.remember); else n.reject(v.id); } this.push(); return true; }
@@ -267,6 +267,9 @@ class Controller extends EventEmitter {
         return Promise.resolve(this.host.pickFile()).then((f) => (f && this.files ? this.files.offer(f, ids) : false));
       }
       case 'offer': { const o = this.offers.shift(); if (o && this.files) { if (a.accept) this.files.accept(o.id, o.f, o.name, o.size); else this.files.reject(o.id, o.f); } this.push(); return true; }
+      case 'inCall': if (this.host.power) this.host.power(!!a.on); return true;
+      case 'noSleep': this.d.noSleep = !!a.on; if (this.host.power) this.host.power(); this.store.save(); this.push(); return true;
+      case 'ringEnd': if (this.host.ringEnd) this.host.ringEnd(); return true;
       case 'openFolder': if (this.host.openFolder) this.host.openFolder(this.downloads); return true;
       case 'addContactById': {
         try { const j = JSON.parse(Buffer.from(String(a.text).trim().replace(/^tw1:/, ''), 'base64url').toString('utf8')); const ok = this.addContact(j.k, j.n, j.e); this.push(); return ok; }

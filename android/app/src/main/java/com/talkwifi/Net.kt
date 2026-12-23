@@ -129,7 +129,7 @@ class Net(
             val t = System.currentTimeMillis()
             connected.filter { isLan(it) }.forEach { id ->
                 send(id, JSONObject().put("t", "hb"))
-                val l = lastRx[id]; if (l != null && t - l > 20000) txDisconnect(id)
+                val l = lastRx[id]; if (l != null && t - l > 40000) txDisconnect(id)
             }
             if (beats++ % 2 == 0) gossip()
             lan.known().forEach { k -> val u = k[0] as String; val lid = "L:$u"; if (canTry(lid, u)) { pending += lid; lan.connect(lid) } }

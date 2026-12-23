@@ -35,7 +35,7 @@ package com.talkwifi
 import org.json.JSONObject
 import org.json.JSONArray
 object Notifs { val log = java.util.concurrent.CopyOnWriteArrayList<String>(); fun init(c: Any) {}; fun s(k: String) = k; fun message(a: Any, i: Int, t: String, x: String) = "$t: $x"; fun simple(a: Any, t: String, x: String) = "$t: $x"; fun ring(a: Any, t: String, x: String) = "RING $t"; fun post(c: Any, i: Int, n: String) { log.add(n) }; fun cancel(c: Any, i: Int) {} }
-class TalkService { fun refresh() {}; companion object { var instance: TalkService? = null } }
+class TalkService { fun refresh() {}; fun locks() {}; companion object { var instance: TalkService? = null } }
 fun <T> onUi(f: () -> T): T { val r = java.util.concurrent.CompletableFuture<T>(); Core.ui { try { r.complete(f()) } catch (e: Throwable) { r.completeExceptionally(e) } }; return r.get() }
 fun main() {
   Core.init(android.app.Application()); val c = Core

@@ -1,5 +1,5 @@
 'use strict';
-const { app, BrowserWindow, ipcMain, safeStorage, clipboard, Notification, session, Tray, Menu, nativeImage, dialog, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, safeStorage, clipboard, Notification, session, Tray, Menu, nativeImage, dialog, shell, powerMonitor, powerSaveBlocker } = require('electron');
 const path = require('path');
 const { Controller } = require('./src/controller');
 const { Updater } = require('./src/updater');
@@ -9,7 +9,7 @@ app.commandLine.appendSwitch('disable-features', 'WebRtcHideLocalIpsWithMdns');
 app.setAppUserModelId('com.panaceauniversal.talkwifi');                       // без этого Windows не показывает уведомления
 if (process.env.TALKWIFI_DATA && !app.isPackaged) app.setPath('userData', process.env.TALKWIFI_DATA);   // только для тестов
 
-let win = null, ctl = null, tray = null, quitting = false;
+let win = null, ctl = null, tray = null, quitting = false, lastState = null, menuKey = '', hinted = false, blocker = null, inCall = false;
 const alive = () => win && !win.isDestroyed();
 const ICON = path.join(__dirname, 'build', 'icon.ico');
 function show() { if (!alive()) createWindow(); if (win.isMinimized()) win.restore(); win.show(); win.focus(); }
@@ -23,7 +23,26 @@ function createWindow(hidden) {
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.webContents.on('will-navigate', (e) => e.preventDefault());
   // Крестик прячет окно в область уведомлений (возле часов): связь и звонки продолжают работать.
-  win.on('close', (e) => { if (!quitting && tray && ctl && ctl.net) { e.preventDefault(); win.hide(); } });
+  win.on('close', (e) => { if (!quitting && tray && ctl && ctl.net) {
+      e.preventDefault(); win.hide();
+      if (!hinted && !ctl.d.trayHint && Notification.isSupported()) { hinted = true; ctl.d.trayHint = true; ctl.store.save(); new Notification({ title: 'Talk Wi-Fi', body: ctl.ru('Программа работает в фоне: значок возле часов. Звонки и сообщения приходят.', 'Still running: see the icon near the clock. Calls and messages will arrive.') }).show(); }
+    } });
+}
+/** Спящий компьютер не примет звонок: не даём ему уснуть во время разговора и, если включена галочка, пока он питается от сети. Экран гаснет как обычно. */
+function power() {
+  const need = inCall || (ctl.d.noSleep && !!ctl.net && !powerMonitor.isOnBatteryPower());
+  if (need && blocker === null) blocker = powerSaveBlocker.start('prevent-app-suspension'); else if (!need && blocker !== null) { powerSaveBlocker.stop(blocker); blocker = null; }
+}
+/** Автозагрузка вместе с Windows (окно спрятано, остаётся значок возле часов). Для версии без установки запускается её исходный файл. */
+function setAutostart(on) {
+  if (!app.isPackaged) return;
+  const exe = process.env.PORTABLE_EXECUTABLE_FILE; app.setLoginItemSettings({ openAtLogin: on, args: ['--hidden'], ...(exe ? { path: exe } : {}) });
+}
+/** Кому можно позвонить прямо сейчас — в меню значка возле часов. */
+function callMenu() {
+  const on = lastState ? lastState.contacts.filter((c) => c.online).map((c) => [c.addr, c.name]).concat(lastState.peers.filter((p) => p.connected && p.addr && !p.isContact).map((p) => [p.addr, p.name])) : [];
+  if (!on.length) return [{ label: ctl.ru('Никого нет в сети', 'Nobody online'), enabled: false }];
+  return on.slice(0, 15).map(([a, n]) => ({ label: '📞 ' + n, click: () => { show(); if (alive()) win.webContents.send('signal', { dial: a }); } }));
 }
 function createTray() {
   try {
@@ -31,8 +50,8 @@ function createTray() {
     const menu = () => tray.setContextMenu(Menu.buildFromTemplate([
       { label: ctl.ru('Открыть Talk Wi-Fi', 'Open Talk Wi-Fi'), click: show },
       { label: ctl.ru('Обновить связь', 'Refresh connection'), click: () => ctl.cmd('refresh', {}) },
-      { type: 'separator' }, { label: ctl.ru('Выйти', 'Quit'), click: () => app.quit() }]));
-    tray.setToolTip('Talk Wi-Fi'); menu(); tray.on('click', show); return menu;
+      { type: 'separator' }, ...callMenu(), { type: 'separator' }, { label: ctl.ru('Выйти', 'Quit'), click: () => app.quit() }]));
+    menu(); tray.on('click', show); return menu;
   } catch (e) { tray = null; return () => {}; }
 }
 
@@ -44,26 +63,33 @@ else app.whenReady().then(() => {
   let au = null;
   try { if (app.isPackaged) au = require('electron-updater').autoUpdater; } catch (e) { au = null; }
   const updater = new Updater({ au, packaged: app.isPackaged, portable: !!process.env.PORTABLE_EXECUTABLE_DIR, version: app.getVersion() });
-  let menu = () => {}, menuLang = '';
+  let menu = () => {};
   ctl = new Controller({
     dir: app.getPath('userData'), safeStorage, updater, version: app.getVersion(), downloads: path.join(app.getPath('downloads'), 'TalkWifi'),
     host: {
-      push: (s) => { if (alive()) win.webContents.send('state', s); if (s.lang !== menuLang) { menuLang = s.lang; menu(); } },
+      push: (s) => { if (alive()) win.webContents.send('state', s); lastState = s;
+        const key = JSON.stringify([s.lang, s.started, s.contacts.map((c) => [c.name, c.online]), s.peers.map((p) => [p.name, p.connected])]); if (key !== menuKey) { menuKey = key; menu(); }
+        const un = Object.values(s.unread).reduce((a, b) => a + b, 0); if (tray) tray.setToolTip('Talk Wi-Fi · ' + (s.started ? ctl.ru('на связи', 'online') : ctl.ru('отключено', 'offline')) + (un ? ' · ✉ ' + un : ''));
+      },
       signal: (m) => { if (alive()) win.webContents.send('signal', m); },
       notify: (title, body, call) => {
-        if (call) { show(); win.flashFrame(true); return; }                      // звонок: показать окно, даже если оно было спрятано
+        if (call) { show(); win.setAlwaysOnTop(true, 'screen-saver'); win.flashFrame(true); return; }                      // звонок: показать окно, даже если оно было спрятано
         if (alive() && win.isFocused()) return;
         if (Notification.isSupported()) { const n = new Notification({ title, body }); n.on('click', show); n.show(); }
         if (alive()) win.flashFrame(true);
       },
+      ringEnd: () => { if (alive()) { win.setAlwaysOnTop(false); win.flashFrame(false); } },
       copy: (text) => clipboard.writeText(text),
       pickFile: async () => { const r = await dialog.showOpenDialog(win, { properties: ['openFile'] }); return r.canceled ? null : r.filePaths[0]; },
       openFolder: (d) => { require('fs').mkdirSync(d, { recursive: true }); shell.openPath(d); },
-      setAutostart: (on) => { if (app.isPackaged && !process.env.PORTABLE_EXECUTABLE_DIR) app.setLoginItemSettings({ openAtLogin: on, args: ['--hidden'] }); },
+      setAutostart, power: (on) => { if (on !== undefined) inCall = on; power(); },
     },
   });
   ipcMain.handle('cmd', (e, name, args) => ctl.cmd(String(name), args && typeof args === 'object' ? args : {}));
-  menu = createTray(); menuLang = ctl.d.lang;
+  menu = createTray();
+  powerMonitor.on('resume', () => ctl.cmd('refresh', {}));                       // компьютер проснулся — сразу ищем всех заново
+  powerMonitor.on('unlock-screen', () => ctl.cmd('refresh', {}));
+  powerMonitor.on('on-ac', power); powerMonitor.on('on-battery', power); power();
   if (ctl.d.auto && ctl.d.nick) ctl.start(ctl.d.nick);                            // ник уже введён раньше — сразу в сеть
   createWindow(process.argv.includes('--hidden') && !!tray);
   app.on('activate', show);

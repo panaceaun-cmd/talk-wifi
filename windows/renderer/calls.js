@@ -22,7 +22,7 @@ function applyMic(c) {
 }
 function newCall(p) { return { peers: new Map(), vparts: new Set(), gid: null, relay: false, muted: false, talking: false, started: 0, at: Date.now(), lost: 0, ...p }; }
 function beginTalk(c) {
-  c.state = 'talk'; c.started = Date.now(); Ringer.stop();
+  c.state = 'talk'; c.started = Date.now(); Ringer.stop(); cmd('inCall', { on: true });
   c.ready = getMedia(c).then(async () => {
     if (!c.relay) return;
     c.voice = new NetVoice(c.stream, (f) => { if (c.vparts.size) cmd('voice', { addrs: [...c.vparts], data: f }); }); applyMic(c); await c.voice.start();
@@ -75,7 +75,7 @@ function linkGroup(c) {
   for (const [id, j] of joins.get(c.gid) || []) if (!c.peers.has(id) && c.ts > j.ts && S.peers.some((p) => p.id === id && p.connected)) addPeer(c, id, j.addr, j.name, true);
 }
 function acceptCall() {
-  const inc = incoming; incoming = null; clearTimeout(inc.timer);
+  const inc = incoming; if (!inc) return; incoming = null; Ringer.stop(); cmd('ringEnd'); clearTimeout(inc.timer);
   if (inc.gid) { const g = groupOf(inc.gid); if (g) joinGroup(g, inc.mode, inc.relay, 'in'); render(); return; }
   const relay = inc.id.startsWith('m:');
   call = newCall({ id: inc.id, addr: inc.addr, name: inc.name, key: inc.addr, mode: relay && inc.mode === 'v' ? 'a' : inc.mode, role: 'callee', relay, dir: 'in' });
@@ -83,10 +83,10 @@ function acceptCall() {
   beginTalk(call); sig(inc.id, { t: 'yes' }); render();
 }
 function logCall(c) { cmd('logCall', { key: c.key, name: c.name.replace(/^👥 /, ''), dir: c.dir, mode: c.mode, t: c.at, dur: c.started ? Math.round((Date.now() - c.started) / 1000) : 0 }); }
-function missIncoming(answer) { const i = incoming; if (!i) return; incoming = null; clearTimeout(i.timer); Ringer.stop(); if (answer && !i.gid) sig(i.id, { t: 'no' }); logCall({ ...i, dir: 'miss', started: 0 }); render(); }
+function missIncoming(answer) { const i = incoming; if (!i) return; incoming = null; clearTimeout(i.timer); Ringer.stop(); cmd('ringEnd'); if (answer && !i.gid) sig(i.id, { t: 'no' }); logCall({ ...i, dir: 'miss', started: 0 }); render(); }
 const declineCall = () => missIncoming(true);
 function endCall(notify) {
-  const c = call; if (!c) return; call = null; Ringer.stop();
+  const c = call; if (!c) return; call = null; Ringer.stop(); cmd('inCall', { on: false });
   if (notify) { if (c.gid) othersOf(c.gid).forEach((m) => { if (m.reach >= 0) cmd('sendAddr', { addr: m.addr, obj: { t: 'gl', gid: c.gid } }); }); else sig(c.id, { t: 'bye' }); }
   for (const id of [...c.peers.keys()]) dropPeer(c, id);
   if (c.voice) c.voice.stop(); if (c.stream) c.stream.getTracks().forEach((x) => x.stop());
@@ -96,6 +96,7 @@ function setTalking(on) { if (!call || call.mode !== 'w' || call.talking === on)
 function toggleMute() { if (!call) return; call.muted = !call.muted; applyMic(call); renderCall(); }
 
 async function onSignal(m) {
+  if (m.dial) { const l = linkTo(m.dial); if (l) ring(m.dial, l.id, nameOf(m.dial), 'a'); return; }                 // «Позвонить» из меню значка возле часов
   if (m.voice) { if (call && call.voice && call.vparts.has(m.addr)) call.voice.play(m.addr, m.data); return; }
   const o = m.obj || {}; const c = call;
   if (o.t === 'ring') {

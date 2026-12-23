@@ -7,7 +7,7 @@ const until = async (what, f, ms = 25000) => { const t = Date.now(); for (;;) { 
 const procs = [];
 async function open(nick, port) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'twe-'));
-  const p = spawn(electron, [path.join(__dirname, '..'), '--no-sandbox', '--remote-debugging-port=' + port, '--use-fake-device-for-media-stream'], { env: { ...process.env, TALKWIFI_DATA: dir }, stdio: ['ignore', 'pipe', 'pipe'] });
+  const p = spawn(electron, [path.join(__dirname, '..'), '--no-sandbox', '--inspect=' + (port + 100), '--remote-debugging-port=' + port, '--use-fake-device-for-media-stream'], { env: { ...process.env, TALKWIFI_DATA: dir }, stdio: ['ignore', 'pipe', 'pipe'] });
   let log = ''; p.stderr.on('data', (d) => { log += d; }); procs.push(p);
   const page = await until('окно ' + nick, async () => { try { return (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find((x) => x.type === 'page'); } catch (e) { return null; } });
   const ws = new WebSocket(page.webSocketDebuggerUrl); await new Promise((r) => { ws.onopen = r; }); let n = 0; const w = new Map(); const errors = [];
@@ -45,6 +45,16 @@ const bytes = (kind) => `(async () => { let n = 0; for (const p of call ? call.p
   await A.js(`(() => { const g = groupOf('${gid}'); othersOf(g.id).forEach((m) => cmd('sendAddr', { addr: m.addr, obj: { t: 'ring', m: 'a', g: g.id, r: true } })); joinGroup(g, 'a', true, 'out'); })()`); await until('вызов', () => B.js('!!incoming')); await B.js('window.__n = 0; const _p = NetVoice.prototype.play; NetVoice.prototype.play = function (f, d) { window.__n += Math.max(...Adpcm.decode(new Uint8Array(d)).map(Math.abs)) > 500 ? 1 : 0; return _p.call(this, f, d); }; acceptCall()');
   await until('голос через сеть', async () => (await B.js('window.__n')) > 3 && (await B.js('call.voice && call.voice.ctx.state')) === 'running'); await B.js('endCall(true)'); await A.js('endCall(true)'); await C.js('incoming && declineCall()'); console.log('OK голос через сеть устройств: микрофон → кодек → динамик');
   await A.js('ui.chat = null; ui.tab = 2; render()'); await A.shot('9-calls'); await A.js('ui.tab = 1; ui.add = true; render()'); await A.shot('10-qr'); await A.js('ui.add = false; ui.tab = 3; render()'); await A.shot('11-more');
+  // работа в фоне: окно закрыто крестиком -> программа жива, звонок показывает окно, разговор идёт
+  const mainJs = async (port, x) => {                       // команда главному процессу Бориса
+    const u = (await (await fetch(`http://127.0.0.1:${port}/json`)).json())[0].webSocketDebuggerUrl, ws = new WebSocket(u); await new Promise((r) => { ws.onopen = r; });
+    const v = await new Promise((r) => { ws.onmessage = (e) => { const m = JSON.parse(e.data); if (m.id === 1) r(m.result); }; ws.send(JSON.stringify({ id: 1, method: 'Runtime.evaluate', params: { expression: `(() => { const { BrowserWindow } = require('electron'); const w = BrowserWindow.getAllWindows()[0]; return ${x}; })()`, returnByValue: true, includeCommandLineAPI: true } })); }); ws.close();
+    if (v.exceptionDetails) throw new Error(v.exceptionDetails.exception.description); return v.result.value;
+  };
+  const vis = () => mainJs(9432, 'w.isVisible()'); await mainJs(9432, 'w.close()'); await until('окно спрятано', async () => !(await vis())); await wait(1500);
+  await A.js(`cmd('chat', { addr: '${ab}', text: 'в фоне' })`); await until('сообщение в фоне', () => B.js(`S.chats['${aa}'].some((m) => m.x === 'в фоне')`));
+  await A.js(`ring('${ab}', '${ib}', 'Борис', 'a')`); await until('окно появилось при звонке', async () => (await B.js('!!incoming')) && (await vis())); await B.js('acceptCall()');
+  await until('разговор из фона', async () => (await A.js(bytes('audio'))) > 20 && (await B.js(bytes('audio'))) > 20); await A.js('endCall(true)'); await until('конец', async () => !(await B.js('!!call'))); console.log('OK фон: закрытое окно продолжает принимать сообщения и звонки');
   // Борис пропадает посреди разговора
   B.p.kill('SIGKILL'); await until('уход замечен', () => A.js("!S.peers.some((p) => p.name === 'Борис' && p.connected)")); console.log('OK уход собеседника замечен');
   const er = all.flatMap((x) => x.errors); if (er.length) throw new Error('ошибки в окне: ' + er.join('\n')); console.log('НАСТОЯЩИЕ ОКНА: ВСЁ ПРОВЕРЕНО');

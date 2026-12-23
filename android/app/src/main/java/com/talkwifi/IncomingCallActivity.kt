@@ -33,6 +33,7 @@ class IncomingCallActivity : ComponentActivity() {
         handle(intent)
         setContent { TalkTheme { CallScreen { finish() } } }
     }
+    override fun onResume() { super.onResume(); TalkService.instance?.refresh() }          // экран открыт: службе можно включить микрофон
     override fun onNewIntent(i: Intent) { super.onNewIntent(i); setIntent(i); handle(i) }
     private fun handle(i: Intent?) { if (i?.getBooleanExtra("accept", false) == true && Core.ringFrom != null) Core.acceptRing() }
 }
