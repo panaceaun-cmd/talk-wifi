@@ -137,7 +137,8 @@ class Controller extends EventEmitter {
     const w = this.wan = m.wan = new Wan({ encPriv: this.ident.encPriv, me: this.me, contacts: () => this.d.contacts, id: this.d.wanId, servers: this.netOpts.wan });
     w.on('packet', (a, b, live) => this._safe(() => { const c = this.d.contacts[a]; if (c && !c.w) { c.w = true; this.store.save(); } m.handleWan(a, b, live); }));
     w.on('request', (b) => this._safe(() => this._onRequest(b)));
-    w.on('state', () => { m.onWan(); this._requests(); if (w.up) this._pumpOutbox(); this.push(); });
+    m.onHello = (a) => this._pipeRetry(a, 6000);
+    w.on('state', () => { for (const a of [...this.pipes.keys()]) this._pipeRetry(a, 2000); m.onWan(); this._requests(); if (w.up) this._pumpOutbox(); this.push(); });
     w.start();
   }
   _wanStop() { const w = this.wan; if (!w) return; this.mesh.bye(); this.wan = null; this.mesh.wan = null; this.mesh.wr.clear(); w.stop(); this.mesh.refresh(); }
@@ -159,11 +160,13 @@ class Controller extends EventEmitter {
   // ---- путь для файлов ----
   _way(a) {
     const r = this.reach(a); if (r < 0) return null; if (r === 0) return 'lan'; const p = this.pipes.get(a); if (p && p.on) { p.t = Date.now(); return 'pipe'; } if (r !== WAN) return 'chain';
-    // Сначала 12 секунд пробуем соединиться напрямую через интернет; не вышло — медленно через узел, а раз в минуту пробуем снова.
-    if (!p || (p.at && Date.now() - p.at > 60000)) { this.pipes.set(a, { at: Date.now(), on: false }); if (this.me < a) this.host.signal({ pipe: a, open: true }); else this._sendTo(a, { t: 'pq' }); return null; }
-    return Date.now() - p.at > (this.netOpts.pipeMs || 12000) ? 'wan' : null;
+    // Сначала 4 секунды пробуем соединиться напрямую через интернет; не вышло — медленно через узел, а напрямую пробуем снова: через 5, 10, 20, 40, затем 60 с.
+    const t = Date.now(); if (!p || (p.fail && t - p.fail > Math.min(60000, 2500 * 2 ** p.n)) || t - p.at > 30000 && !p.fail) { this.pipes.set(a, { at: t, on: false, n: p ? p.n || 0 : 0 }); if (this.me < a) this.host.signal({ pipe: a, open: true }); else this._sendTo(a, { t: 'pq' }); return null; }
+    return p.n || t - p.at > (this.netOpts.pipeMs || 4000) ? 'wan' : null;
   }
   _fsend(a, j) { const p = this.pipes.get(a); if (p && p.on && this.reach(a) !== 0) { this.host.signal({ pipe: a, data: JSON.stringify(j) }); return true; } return this._sendTo(a, j); }
+  /** Собеседник или мы только что вернулись в сеть: прежняя попытка соединиться напрямую бесполезна, начинаем новую сразу. */
+  _pipeRetry(a, ms) { const p = this.pipes.get(a); if (p && !p.on && Date.now() - p.at > ms) { p.fail = 1; p.n = 1; } }
   _pipeEnd(a) { this.pipes.delete(a); this.host.signal({ pipe: a, close: true }); }
   /** Сеть компьютера изменилась или он проснулся: ничего не ждём, проверяем и восстанавливаем всё сразу. */
   netChanged() { if (!this.net) return; this.net.check(); if (this.wan) this.wan.kick(); this.mesh.refreshAll(); this.host.signal({ net: true }); }
@@ -351,7 +354,7 @@ class Controller extends EventEmitter {
       case 'netChanged': this.netChanged(); return true;
       case 'pipe': { const x = String(a.addr), p = this.pipes.get(x); if (!n || !p) return false;                      // окно сообщает о прямом канале
         if (a.obj && PIPE.has(a.obj.t)) return this._sendTo(x, a.obj); if (typeof a.data === 'string') { this._safe(() => { const o = JSON.parse(a.data); if (FILE.has(o.t)) this._onMsg('m:' + x, o); }); return true; }
-        if (!a.on && p.on) this.pipes.delete(x); else { p.on = !!a.on; p.t = Date.now(); if (!a.on) p.at = Date.now() - 30000; } return true; }      // работал и оборвался — прокладываем заново сразу
+        if (!a.on && p.on) this.pipes.delete(x); else { p.on = !!a.on; p.t = Date.now(); if (p.on) { p.n = 0; p.fail = 0; } else { p.n = (p.n || 0) + 1; p.fail = p.t; } } return true; }      // работал и оборвался — прокладываем заново сразу
       case 'inCall': if (this.host.power) this.host.power(!!a.on); return true;
       case 'noSleep': this.d.noSleep = !!a.on; if (this.host.power) this.host.power(); this.store.save(); this.push(); return true;
       case 'ringEnd': if (this.host.ringEnd) this.host.ringEnd(); return true;

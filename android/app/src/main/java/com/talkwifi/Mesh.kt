@@ -27,6 +27,7 @@ class Mesh(private val net: Net, private val main: Handler, private val contacts
     var onAudio: (String, ByteArray) -> Unit = { _, _ -> }
     var onChange: () -> Unit = {}
     var onTick: () -> Unit = {}
+    var onHello: (String) -> Unit = {}                          // контакт только что появился в интернете или напомнил о себе
 
     private class Route(val via: String, val hops: Int, val exp: Long)
     private class Sess(val s: Secure) { var authed = false; var idSent = false; var hkSent = false }
@@ -67,7 +68,7 @@ class Mesh(private val net: Net, private val main: Handler, private val contacts
         val t = now(); if (kind == 5) { wr.remove(a); left[a] = t; refresh(); return }
         if (t - (left[a] ?: 0L) < 1500) { if (kind == 1) main.postDelayed({ wrq(a) }, 1600); return }      // запоздалое по второму узлу не должно «оживить» ушедшего
         val fresh = !wr.containsKey(a); wr[a] = t + 75000
-        when (kind) { 1 -> { wan?.send(a, pkt(2, 1, me, a, 0, ByteArray(0))); if (fresh) pump(a) }; 2 -> pump(a); 3 -> data(a, b.copyOfRange(43, b.size)) }
+        when (kind) { 1 -> { onHello(a); wan?.send(a, pkt(2, 1, me, a, 0, ByteArray(0))); if (fresh) pump(a) }; 2 -> pump(a); 3 -> data(a, b.copyOfRange(43, b.size)) }
         refresh()
     }
     fun hops(a: String): Int? = route(a)?.hops

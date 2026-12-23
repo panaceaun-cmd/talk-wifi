@@ -27,7 +27,7 @@ class Mqtt extends EventEmitter {
     s.on('data', (d) => { if (this.sock === s) { this.rx = Date.now(); this.buf = Buffer.concat([this.buf, d]); this._parse(); } });
     s.on('error', () => {}); s.once('close', () => { clearTimeout(dead); if (this.sock === s) { this._drop(); this._again(); } }); this.dead = dead;
   }
-  _again() { if (!this.on_) return; clearTimeout(this.timer); this.timer = setTimeout(() => this._open(), this.wait + Math.random() * 300); this.wait = Math.min(this.wait * 2, 15000); }
+  _again() { if (!this.on_) return; clearTimeout(this.timer); this.timer = setTimeout(() => this._open(), this.wait + Math.random() * 300); this.wait = Math.min(this.wait * 2, 8000); }
   _drop() { const s = this.sock, was = this.up; this.sock = null; this.up = this.live = false; clearInterval(this.ka); clearTimeout(this.pong); clearTimeout(this.liveT); if (s) { s.destroy(); } if (was) this.emit('state'); }
   _ping(ms) { if (!this.up) return; const t = Date.now(), s = this.sock; this._w(Buffer.from([0xc0, 0])); clearTimeout(this.pong); this.pong = setTimeout(() => { if (this.sock === s && this.rx < t) { this._drop(); this.wait = 500; this._again(); } }, ms); }
   _w(b) { if (this.sock) this.sock.write(b); }
@@ -102,7 +102,7 @@ class Wan extends EventEmitter {
     let ok = false; for (const c of l) ok = c.publish(p.out, b, keep ? 1 : 0) || ok; return ok;
   }
   /** Узел для голоса и файлов: первый (они перечислены по надёжности), где собеседник слышен прямо сейчас, иначе — где слышали его последним. */
-  _best(a, on) { const l = this.last.get(a) || new Map(), at = (c) => l.get(c) || 0, t = Date.now(); return on.find((c) => t - at(c) < 6000) || on.reduce((x, c) => (at(c) > at(x) ? c : x)); }
+  _best(a, on) { const l = this.last.get(a) || new Map(), at = (c) => l.get(c) || 0, since = Math.min(Date.now() - 6000, Math.max(...on.map(at)) - 3000); return on.find((c) => at(c) >= since); }
   request(addr, b) { let ok = false; for (const c of this.list) if (c.up) ok = c.publish(Wan.inboxOf(addr), b, 1) || ok; return ok; }
 }
 module.exports = { Wan, Mqtt, SERVERS };

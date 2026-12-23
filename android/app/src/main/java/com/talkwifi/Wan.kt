@@ -81,7 +81,7 @@ class Wan(private val main: Handler, private val me: String, clientId: String, p
         val t = System.currentTimeMillis()
         fun at(c: Mqtt) = last[a]?.get(c) ?: 0L
         // голос и файлы: первый узел (они перечислены по надёжности), где собеседник слышен прямо сейчас, иначе — где слышали его последним
-        val l = if (bulk) listOf(on.firstOrNull { t - at(it) < 6000 } ?: on.maxByOrNull { at(it) } ?: on.first()) else on
+        val l = if (bulk) listOf(minOf(t - 6000, on.maxOf { at(it) } - 3000).let { since -> on.first { at(it) >= since } }) else on
         var ok = false; l.forEach { if (it.publish(p.out, b, keep)) ok = true }; return ok
     }
     fun request(a: String, b: ByteArray): Boolean { var ok = false; list.forEach { if (it.up && it.publish(inboxOf(a), b, true)) ok = true }; return ok }
@@ -132,7 +132,7 @@ class Wan(private val main: Handler, private val me: String, clientId: String, p
                 hurry = false; if (run()) pause = 1000
                 if (!on) break
                 synchronized(wake) { if (!hurry) try { wake.wait(pause + rnd.nextInt(300)) } catch (e: InterruptedException) { } }
-                pause = if (hurry) 1000 else minOf(pause * 2, 15000)
+                pause = if (hurry) 1000 else minOf(pause * 2, 8000)
             }
         }
         private fun event(s: Ses, f: () -> Unit) { main.post { if (on && ses === s) f() } }

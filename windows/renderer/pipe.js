@@ -10,7 +10,7 @@ function pipeNew(a, x) {
   pc.onicecandidate = (e) => { if (e.candidate && mine()) sig({ t: 'pi', m: e.candidate.sdpMid, i: e.candidate.sdpMLineIndex, s: e.candidate.candidate }); };
   pc.oniceconnectionstatechange = () => { const st = pc.iceConnectionState; if (!mine()) return; if (st === 'failed' || st === 'closed') pipeEnd(a, true); else if (st === 'disconnected') setTimeout(() => { if (mine() && pc.iceConnectionState === 'disconnected') pipeEnd(a, true); }, 2500); };
   p.use = (dc) => { p.dc = dc; dc.onopen = () => { clearTimeout(p.timer); if (mine()) cmd('pipe', { addr: a, on: true }); }; dc.onclose = () => { if (mine()) pipeEnd(a, true); }; dc.onmessage = (e) => { if (typeof e.data === 'string') cmd('pipe', { addr: a, data: e.data }); }; };
-  pc.ondatachannel = (e) => p.use(e.channel); p.sig = sig; p.timer = setTimeout(() => { if (mine()) pipeEnd(a, true); }, 25000); return p;
+  pc.ondatachannel = (e) => p.use(e.channel); p.sig = sig; p.timer = setTimeout(() => { if (mine()) pipeEnd(a, true); }, 15000); return p;
 }
 async function onPipe(m) {
   const a = m.pipe; let p = pipes.get(a);

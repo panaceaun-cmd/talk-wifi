@@ -113,7 +113,7 @@ object Core {
     var files: Files? = null
     var wan: Wan? = null
     private var savedFiles: JSONObject? = null
-    private class Pp(@Volatile var at: Long, val x: Int = 0) { @Volatile var pipe: Pipe? = null; @Volatile var used = System.currentTimeMillis() }
+    private class Pp(@Volatile var at: Long, val x: Int = 0, @Volatile var n: Int = 0) { @Volatile var fail = 0L; @Volatile var pipe: Pipe? = null; @Volatile var used = System.currentTimeMillis() }
     private val pipes = java.util.concurrent.ConcurrentHashMap<String, Pp>()      // прямые каналы для файлов через интернет
     private val reqAt = HashMap<String, Long>()
     private var callRelay = false
@@ -401,7 +401,8 @@ object Core {
         val w = Wan(main, myAddr, id) { contacts }; wan = w; m.wan = w
         w.onPacket = { a, b, live -> try { contacts[a]?.let { if (!it.seen) { contacts[a] = it.copy(seen = true); persist() } }; m.handleWan(a, b, live) } catch (e: Exception) { } }
         w.onRequest = { b -> try { onRequest(b) } catch (e: Exception) { } }
-        w.onState = { inetUp = w.up; m.onWan(); requests(); if (w.up) pumpOutbox(); tick++ }
+        m.onHello = { a -> pipeRetry(a, 6000) }
+        w.onState = { inetUp = w.up; pipes.keys.toList().forEach { pipeRetry(it, 2000) }; m.onWan(); requests(); if (w.up) pumpOutbox(); tick++ }
         w.start()
     }
     private fun stopWan() { val w = wan ?: return; mesh?.bye(); wan = null; mesh?.wan = null; inetUp = false; w.stop(); mesh?.refresh(); tick++ }
@@ -434,9 +435,12 @@ object Core {
         override fun way(a: String): String? {
             val r = reach(a); if (r < 0) return null; if (r == 0) return "lan"
             val p = pipes[a]; if (p?.pipe?.open == true) { p.used = now(); return "pipe" }; if (r != WAN) return "chain"
-            // Сначала 12 секунд пробуем соединиться напрямую через интернет; не вышло — медленно через узел, а раз в минуту пробуем снова.
-            if (p == null || now() - p.at > 60000) { if (myAddr < a) pipeOpen(a, true) else { pipes[a] = Pp(now()); sendToAddr(a, JSONObject().put("t", "pq")) }; return null }
-            return if (now() - p.at > 12000) "wan" else null
+            // Сначала 4 секунды пробуем соединиться напрямую через интернет; не вышло — медленно через узел, а напрямую пробуем снова: через 5, 10, 20, 40, затем 60 с.
+            val t = now()
+            if (p == null || (p.fail > 0 && t - p.fail > minOf(60000L, 2500L shl minOf(p.n, 6))) || (p.fail == 0L && t - p.at > 30000)) {
+                val n = p?.n ?: 0; if (myAddr < a) pipeOpen(a, true).n = n else { pipes[a] = Pp(t, 0, n); sendToAddr(a, JSONObject().put("t", "pq")) }
+            }
+            return if ((p?.n ?: 0) > 0 || (p != null && t - p.at > 4000)) "wan" else null
         }
         override fun chunk(a: String, way: String, j: JSONObject): Boolean {
             when (way) {
@@ -449,16 +453,18 @@ object Core {
         override fun note(a: String, text: String, mine: Boolean) { addMsg(keyFor("m:$a") ?: "c:$a", mine, text) }
         override fun changed(save: Boolean) { refreshXfers(); if (save) persist() }
     }
+    /** Собеседник или мы только что вернулись в сеть: прежняя попытка соединиться напрямую бесполезна, начинаем новую сразу. */
+    private fun pipeRetry(a: String, ms: Long) { val p = pipes[a] ?: return; if (p.pipe?.open != true && now() - p.at > ms) { p.fail = 1; p.n = 1 } }
     private fun pipeEnd(a: String) { pipes.remove(a)?.pipe?.close() }
     private val stray = ArrayList<Triple<String, JSONObject, Long>>()             // адреса путей, обогнавшие предложение (сообщения идут по двум узлам)
     private fun keepStray(a: String, m: JSONObject) { stray.add(Triple(a, m, now())); if (stray.size > 60) stray.removeAt(0) }
     private fun takeStray(a: String, t: String): List<JSONObject> { val l = stray.filter { it.first == a && it.second.optString("t") == t && now() - it.third < 8000 }; stray.removeAll(l.toSet()); return l.map { it.second } }
     private fun pipeOpen(a: String, opener: Boolean, x: Int = SecureRandom().nextInt(Int.MAX_VALUE - 1) + 1): Pp {
-        pipeEnd(a); val p = Pp(now(), x); pipes[a] = p
+        val n = pipes[a]?.n ?: 0; pipeEnd(a); val p = Pp(now(), x, n); pipes[a] = p
         try {
-            p.pipe = Pipe(app, main, opener, { sendToAddr(a, it.put("x", x)) }, { p.used = now() }, { if (pipes[a] === p) { if (p.pipe?.wasOpen == true) pipes.remove(a) else { p.pipe = null; p.at = now() - 30000 } } },
+            p.pipe = Pipe(app, main, opener, { sendToAddr(a, it.put("x", x)) }, { p.used = now(); p.n = 0; p.fail = 0 }, { if (pipes[a] === p) { if (p.pipe?.wasOpen == true) pipes.remove(a) else { p.pipe = null; p.n++; p.fail = now() } } },
                 { x -> try { val j = JSONObject(x); if (j.getString("t") in FILE) handle("m:$a", j) } catch (e: Exception) { } })
-        } catch (e: Throwable) { p.pipe = null }
+        } catch (e: Throwable) { p.pipe = null; p.n++; p.fail = now() }
         return p
     }
     private val FILE = setOf("fy", "fn", "fa", "fc", "fe", "fd", "fx")

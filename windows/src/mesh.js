@@ -14,7 +14,7 @@ class Mesh {
     this.net = net; this.ident = ident; this.contacts = contacts;            // contacts() -> { адрес: { pub(base64), name } }
     this.me = Ident.addr(ident.pub()); this.relay = true; this.relayedBytes = 0;
     this.tickMs = opts.tickMs || 3000;
-    this.onJson = () => {}; this.onAudio = () => {}; this.onChange = () => {}; this.onTick = () => {};
+    this.onJson = () => {}; this.onAudio = () => {}; this.onChange = () => {}; this.onTick = () => {}; this.onHello = () => {};
     this.routes = new Map(); this.seen = new Map(); this.sess = new Map(); this.pending = new Map(); this.until = new Map();
     this.wan = null; this.wr = new Map(); this.wrqAt = new Map(); this.left = new Map();                   // связь через интернет: адрес -> до какого времени считаем его в сети
     this.rqAt = new Map(); this.probeAt = new Map(); this.carried = new Map(); this.wStart = 0; this.wCnt = 0;
@@ -36,7 +36,7 @@ class Mesh {
     if (kind === BYE) { this.wr.delete(a); this.left.set(a, Date.now()); this.refresh(); return; }
     if (Date.now() - (this.left.get(a) || 0) < 1500) { if (kind === RQ) setTimeout(() => this._wrq(a), 1600); return; }      // запоздалое по второму узлу не должно «оживить» ушедшего
     const fresh = !this.wr.has(a); this.wr.set(a, Date.now() + 75000);
-    if (kind === RQ) { this.wan.send(a, this._pkt(RP, 1, this.me, a, Buffer.alloc(0))); if (fresh) this.pump(a); }
+    if (kind === RQ) { this.onHello(a); this.wan.send(a, this._pkt(RP, 1, this.me, a, Buffer.alloc(0))); if (fresh) this.pump(a); }
     else if (kind === RP) this.pump(a); else if (kind === DATA) this._data(a, b.subarray(HEAD));
     this.refresh();
   }
