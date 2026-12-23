@@ -85,6 +85,7 @@ else app.whenReady().then(() => {
       copy: (text) => clipboard.writeText(text),
       pickFile: async () => { const r = await dialog.showOpenDialog(win, { properties: ['openFile'] }); return r.canceled ? null : r.filePaths[0]; },
       openFile: (f, img) => { if (img) shell.openPath(f); else shell.showItemInFolder(f); },      // программы и документы сами не запускаем: показываем в папке
+      locate: () => require('./src/place').locate(), openUrl: (u) => { if (/^(https:\/\/www\.google\.com\/maps\/|ms-settings:privacy-location$)/.test(u)) shell.openExternal(u); },
       openFolder: (d) => { require('fs').mkdirSync(d, { recursive: true }); shell.openPath(d); },
       setAutostart, power: (on) => { if (on !== undefined) inCall = on; power(); },
     },

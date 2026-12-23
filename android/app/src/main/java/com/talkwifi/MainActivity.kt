@@ -61,6 +61,7 @@ import org.webrtc.VideoTrack
 
 internal val S = mapOf(
     "ru" to mapOf(
+        "place" to "Местоположение", "attPlace" to "📍 Моё местоположение", "plWait" to "Определяем, где вы…", "plAcc" to "точность, м:", "plOpen" to "🗺 Открыть в Google Картах", "plSet" to "⚙ Открыть настройки", "plHint" to "Под крышей это может занять до минуты. Подойдите к окну или выйдите на улицу.", "plOff" to "Определение места в телефоне выключено.", "plNoPerm" to "Нет разрешения на местоположение. Разрешите его в настройках приложения.", "plRough" to "Точность пока низкая. Подождите: она станет лучше.",
         "t_near" to "Чаты", "chats" to "Чаты и группы", "nochats" to "Переписки пока нет. Нажмите на контакт, чтобы написать.", "conOn" to "Контакты: в сети", "of" to "из", "nearNew" to "Рядом, не в контактах", "today" to "Сегодня", "yday" to "Вчера", "you" to "Вы", "attShot" to "📷 Сфотографировать", "attMedia" to "🖼 Фото и видео", "attFile" to "📄 Выбрать файл", "camNo" to "Камера недоступна", "noopen" to "Файл не открывается: он удалён или для него нет программы",
         "viaGw" to "🌐 через интернет соседа", "dialT" to "Позвонить по номеру", "dialH" to "+34 612 345 678", "dialGo" to "Найти и позвонить", "dbad" to "Непонятный номер. Введите его целиком, например +34 612 345 678.", "dcc" to "Введите номер с кодом страны (+34…) или укажите свой номер в «Ещё»: код возьмём из него.", "dself" to "Это ваш собственный номер.", "doff" to "Этот человек есть в контактах, но сейчас не в сети.", "dwait" to "Ищем человека с номером", "dwait2" to "Когда он ответит, предложим позвонить. Найдётся, только если у него есть Talk Wi-Fi и он указал в программе этот номер.", "myph" to "Мой номер телефона", "myphinfo" to "Чтобы вас могли найти и вызвать по номеру, введите его с кодом страны. Контакты увидят его. СМС-проверки нет: номер каждый пишет сам, поэтому при первом знакомстве сверяйте человека голосом. Это звонки между программами Talk Wi-Fi: на обычные телефоны и в службу 112 позвонить нельзя.", "phone" to "Номер телефона", "foundQ" to "ответил на поиск по номеру. Номер он указал сам, проверки по СМС нет: убедитесь, что это нужный человек.", "byQ" to "ищет вас по номеру телефона. Добавить в контакты и разрешить звонки?", "callnow" to "📞 Добавить и позвонить", "book" to "Из телефонной книги",
         "viaInet" to "🌐 через интернет",
@@ -111,6 +112,7 @@ internal val S = mapOf(
         "rem" to "Запомнить устройство (потом без кода)", "trusted" to "Доверенные устройства", "myfp" to "Ваш отпечаток", "none" to "—",
         "alertT" to "⚠ Проверка подлинности не пройдена", "alertQ" to "не смог подтвердить личность. Возможна подмена, соединение разорвано. Если на том устройстве переустановили программу, нажмите зелёную кнопку и сверьте код ещё раз.", "retrust" to "Он переустановил — сверить код", "ok" to "OK"),
     "en" to mapOf(
+        "place" to "Location", "attPlace" to "📍 My location", "plWait" to "Finding where you are…", "plAcc" to "accuracy, m:", "plOpen" to "🗺 Open in Google Maps", "plSet" to "⚙ Open settings", "plHint" to "Indoors this can take up to a minute. Go near a window or outside.", "plOff" to "Location is turned off on this phone.", "plNoPerm" to "No location permission. Allow it in the app settings.", "plRough" to "Accuracy is still low. Wait: it will improve.",
         "t_near" to "Chats", "chats" to "Chats and groups", "nochats" to "No conversations yet. Tap a contact to write.", "conOn" to "Contacts online:", "of" to "of", "nearNew" to "Nearby, not in contacts", "today" to "Today", "yday" to "Yesterday", "you" to "You", "attShot" to "📷 Take a photo", "attMedia" to "🖼 Photos and videos", "attFile" to "📄 Choose a file", "camNo" to "Camera is unavailable", "noopen" to "Cannot open the file: it was deleted or no app can open it",
         "viaGw" to "🌐 via a neighbor's internet", "dialT" to "Call by number", "dialH" to "+34 612 345 678", "dialGo" to "Find and call", "dbad" to "Unclear number. Enter it in full, for example +34 612 345 678.", "dcc" to "Enter the number with the country code (+34…) or set your own number under More: the code will be taken from it.", "dself" to "This is your own number.", "doff" to "This person is in your contacts but is offline now.", "dwait" to "Looking for the person with number", "dwait2" to "When they answer, we will offer to call. They are found only if they have Talk Wi-Fi and entered this number in it.", "myph" to "My phone number", "myphinfo" to "To let people find and call you by number, enter it with the country code. Your contacts will see it. There is no SMS check: everyone types their own number, so verify a new person by voice. These are calls between Talk Wi-Fi apps: regular phones and emergency services (112) cannot be called.", "phone" to "Phone number", "foundQ" to "answered your search by number. They typed the number themselves, there is no SMS check: make sure this is the right person.", "byQ" to "is looking for you by phone number. Add to contacts and allow calls?", "callnow" to "📞 Add and call", "book" to "From phone book",
         "viaInet" to "🌐 via the internet",
@@ -227,6 +229,30 @@ fun thumb(ctx: android.content.Context, u: Uri): android.graphics.Bitmap? = try 
     }
 } catch (e: Throwable) { null }
 
+@Composable
+fun PlaceCard(lat: Double, lon: Double, acc: Int, t: Map<String, String>) {
+    val ctx = LocalContext.current
+    Column(Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) {
+        Text(Place.coords(lat, lon, ", ") + if (acc > 0) "\n${t["plAcc"]} $acc" else "", style = MaterialTheme.typography.bodySmall)
+        GButton({ try { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(Place.url(lat, lon)))) } catch (e: Exception) { } }, Modifier.padding(top = 4.dp), contentPadding = PaddingValues(12.dp, 8.dp)) { Text(t["plOpen"]!!) }
+    }
+}
+/** Определить место, показать его и отправить только после подтверждения. */
+@Composable
+fun PlaceDialog(t: Map<String, String>, close: () -> Unit, send: (String) -> Unit) {
+    val ctx = LocalContext.current; var fix by remember { mutableStateOf<android.location.Location?>(null) }; var off by remember { mutableStateOf(false) }
+    val perm = ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+    DisposableEffect(Core.resumeTick, perm) { val l = Locator(ctx) { fix = it }; off = perm && !l.start(); onDispose { l.stop() } }        // вернулись из настроек — пробуем снова
+    AlertDialog(onDismissRequest = close, title = { Text("📍 " + t["place"]!!) }, text = { Column {
+        val f = fix
+        if (!perm) { Text(t["plNoPerm"]!!); GButton({ try { ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + ctx.packageName))) } catch (e: Exception) { } }, kind = GKind.Orange) { Text(t["plSet"]!!) } }
+        else if (off) { Text(t["plOff"]!!); GButton({ try { ctx.startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)) } catch (e: Exception) { } }, kind = GKind.Orange) { Text(t["plSet"]!!) } }
+        else if (f == null) { Text("⏳ " + t["plWait"]!!); Text(t["plHint"]!!, style = MaterialTheme.typography.bodySmall) }
+        else { PlaceCard(f.latitude, f.longitude, Math.round(f.accuracy), t); if (f.accuracy > 100) Text(t["plRough"]!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+    } }, confirmButton = { GButton({ fix?.let { send(Place.text(it.latitude, it.longitude, it.accuracy)) } }, enabled = fix != null) { Text(t["send"]!!) } },
+        dismissButton = { GButton(close, kind = GKind.Light) { Text(t["cancel"]!!) } })
+}
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
@@ -293,6 +319,8 @@ class MainActivity : ComponentActivity() {
             try { camera.launch(androidx.core.content.FileProvider.getUriForFile(ctx, "$packageName.fileprovider", f)) } catch (e: Exception) { shot = ""; android.widget.Toast.makeText(ctx, t["camNo"], android.widget.Toast.LENGTH_LONG).show() }
         }
         val askCamera = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { if (it) shoot() else android.widget.Toast.makeText(ctx, t["camNo"], android.widget.Toast.LENGTH_LONG).show() }
+        var placeFor by remember { mutableStateOf<String?>(null) }     // кому отправляем место; null — окно закрыто
+        val askPlace = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { placeFor = c.open }
         val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
             val a = editAddr; if (uri != null && a != null) c.setPhoto(a, uri)
         }
@@ -389,7 +417,7 @@ class MainActivity : ComponentActivity() {
                                         Face(w.addr, if (g != null) "👥" else w.title, w.online, 44.dp, 0)
                                         Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
                                             Text(w.title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
-                                            Text(if (m != null) (if (m.mine) (if (m.mid.isNotEmpty()) c.status(m.mid) + " " else "") + t["you"] + ": " else "") + m.text else g?.members?.joinToString(", ") { it.name } ?: "", maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
+                                            Text(if (m != null) (if (m.mine) (if (m.mid.isNotEmpty()) c.status(m.mid) + " " else "") + t["you"] + ": " else "") + Place.short(m.text) else g?.members?.joinToString(", ") { it.name } ?: "", maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
                                         }
                                         Column(Modifier.padding(end = 6.dp), horizontalAlignment = Alignment.End) {
                                             if (m != null && m.t > 0) Text(if (dayName(m.t, t) == t["today"]) hhmm(m.t) else dayName(m.t, t), fontSize = 11.sp, color = Color(0xFF555555))
@@ -566,7 +594,9 @@ class MainActivity : ComponentActivity() {
                                 Surface(Modifier.widthIn(max = 300.dp), shape = MaterialTheme.shapes.medium, color = if (mine) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant) {
                                     Column(if (msg.uri.isEmpty()) Modifier else Modifier.clickable { openFile(msg.uri, t) }, horizontalAlignment = Alignment.End) {
                                         if (msg.uri.isNotEmpty() && PIC.containsMatchIn(msg.text)) Pic(msg.uri)
-                                        Text(msg.text, Modifier.padding(start = 12.dp, end = 12.dp, top = 6.dp))
+                                        val pl = remember(msg.text) { Place.parse(msg.text) }
+                                        Text(if (pl != null) Place.short(msg.text) else msg.text, Modifier.padding(start = 12.dp, end = 12.dp, top = 6.dp))
+                                        if (pl != null) PlaceCard(pl.lat, pl.lon, pl.acc, t)
                                         Text((if (msg.t > 0) hhmm(msg.t) else "") + (if (mine && msg.mid.isNotEmpty()) " " + c.status(msg.mid) else ""), Modifier.padding(start = 12.dp, end = 10.dp, bottom = 4.dp), fontSize = 10.sp, color = Color(0xFF555555))
                                     }
                                 }
@@ -590,6 +620,9 @@ class MainActivity : ComponentActivity() {
                             DropdownMenu(att, { att = false }) {
                                 DropdownMenuItem({ Text(t["attShot"]!!) }, { att = false; if (androidx.core.content.ContextCompat.checkSelfPermission(ctx, Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED) shoot() else askCamera.launch(Manifest.permission.CAMERA) })
                                 DropdownMenuItem({ Text(t["attMedia"]!!) }, { att = false; picker.launch(arrayOf("image/*", "video/*")) })
+                                DropdownMenuItem({ Text(t["attPlace"]!!) }, { att = false
+                                    if (ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) placeFor = id
+                                    else askPlace.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) })
                                 DropdownMenuItem({ Text(t["attFile"]!!) }, { att = false; picker.launch(arrayOf("*/*")) })
                             }
                         }
@@ -605,6 +638,7 @@ class MainActivity : ComponentActivity() {
         }
 
         // ---- диалоги ----
+        placeFor?.let { to -> PlaceDialog(t, { placeFor = null }) { x -> placeFor = null; c.sendText(to, x) } }
         c.verifyQ.firstOrNull()?.let { (_, name, digits) ->
             AlertDialog(onDismissRequest = {}, title = { Text(t["vt"]!!) },
                 text = { Column { Text(name); Text(t["vq"]!!); Text(digits, style = MaterialTheme.typography.headlineLarge)

@@ -9,7 +9,7 @@ HERE="$(cd "$(dirname "$0")" && pwd)"; K="$HERE/../app/src/main/java/com/talkwif
 [ -d ap ] || { git clone -q --depth 1 --filter=blob:none --sparse https://github.com/Sable/android-platforms ap; git -C ap sparse-checkout set android-37; }
 rm -rf kt2 classes; mkdir kt2 classes; JAR=ap/android-37/android.jar
 javac -nowarn -d classes -cp $JAR $(find "$HERE/android-src" json/src/main/java -name '*.java')
-for f in Wan Phone Pipe Net LanLink Core Call Files Mesh Sealed Secure Ident Store Updater AudioRoute; do cp "$K/$f.kt" kt2/; done
+for f in Wan Phone Place Pipe Net LanLink Core Call Files Mesh Sealed Secure Ident Store Updater AudioRoute; do cp "$K/$f.kt" kt2/; done
 python3 -I - "$K" <<'P'
 import sys,re
 K=sys.argv[1]
@@ -70,6 +70,8 @@ fun main() {
       "read" -> { c.read(j.getString("k")); "ok" }
       "count" -> c.chat(j.getString("k")).size.toString()
       "delc" -> { c.deleteContact(j.getString("a")); "ok" }
+      "place" -> Place.parse(j.getString("x"))!!.let { "${it.lat} ${it.lon} ${it.acc} " + Place.short(j.getString("x")) }
+      "ptext" -> Place.text(j.getDouble("a"), j.getDouble("o"), j.getDouble("r").toFloat())
       "net" -> { c.netChanged(); "ok" }
       "cancel" -> { c.files!!.cancel(c.xfers.first()); "ok" }
       "refresh" -> { c.refreshLinks(); "ok" }

@@ -32,6 +32,15 @@ tab_near: "Чаты",
     shot: "Снять",
     again: "Переснять",
     camNo: "Камера недоступна. Проверьте, что она подключена и не занята другой программой.",
+place: "Местоположение",
+    attPlace: "📍 Моё местоположение",
+    plWait: "Определяем, где вы…",
+    plAcc: "точность, м:",
+    plOpen: "🗺 Открыть в Google Картах",
+    plRough: "Точность низкая: место может быть показано с большой ошибкой. Точнее всего определяет телефон.",
+    plOff: "Windows не разрешает определять место. Включите «Службы определения местоположения» и доступ для классических приложений.",
+    plSet: "⚙ Открыть настройки",
+    plNo: "Определить место не удалось. На компьютере без GPS это бывает: отправьте место с телефона.",
     viaInet: "через интернет",
     viaNode: "Соединиться напрямую через интернет не удалось: голос идёт через узел связи, без видео",
     inet: "Связь через интернет",
@@ -92,6 +101,15 @@ tab_near: "Chats",
     shot: "Capture",
     again: "Retake",
     camNo: "Camera is unavailable. Check that it is connected and not used by another program.",
+place: "Location",
+    attPlace: "📍 My location",
+    plWait: "Finding where you are…",
+    plAcc: "accuracy, m:",
+    plOpen: "🗺 Open in Google Maps",
+    plRough: "Low accuracy: the place may be shown with a large error. A phone is the most accurate.",
+    plOff: "Windows does not allow finding the location. Turn on Location services and access for desktop apps.",
+    plSet: "⚙ Open settings",
+    plNo: "Could not find the location. This happens on computers without GPS: send it from your phone.",
     viaInet: "via the internet",
     viaNode: "A direct internet connection failed: voice goes through a relay node, no video",
     inet: "Internet connection",
@@ -187,7 +205,7 @@ function nearTab() {
   const row = (k) => {
     const m = last(k), g = isG(k) ? groupBy(k) : null, link = g ? null : linkTo(k), on = g ? g.members.some((x) => !x.me && x.reach >= 0) : !!link;
     return h('div', { class: 'card click chatrow', onclick: () => openChat(k) }, g ? h('div', { class: 'face' }, h('div', { class: 'avatar' }, '👥'), h('i', { class: 'dot' + (on ? ' on' : '') })) : face(k, nameOf(k), on),
-      h('div', { class: 'grow', style: 'min-width:0' }, h('div', { class: 'nm' }, g ? g.name : nameOf(k)), h('div', { class: 'sub last' }, m ? (m.m ? (m.s ? MARK[m.s].trim() + ' ' : '') + t('you') + ': ' : '') + m.x : g ? g.members.map((x) => x.name).join(', ') : '')),
+      h('div', { class: 'grow', style: 'min-width:0' }, h('div', { class: 'nm' }, g ? g.name : nameOf(k)), h('div', { class: 'sub last' }, m ? (m.m ? (m.s ? MARK[m.s].trim() + ' ' : '') + t('you') + ': ' : '') + plain(m) : g ? g.members.map((x) => x.name).join(', ') : '')),
       h('div', { class: 'when' }, m ? (dayOf(m.t) === dayOf(Date.now()) ? fmtTime(m.t) : dayName(m.t)) : '', badge(k)),
       g ? btn('📞', 'green', (e) => { e.stopPropagation(); ringGroup(g.id, 'a'); }, { disabled: !on || !!call, cls: 'small' }) : btn('📞', 'green', (e) => { e.stopPropagation(); const l = linkTo(k); if (l) ring(k, l.id, nameOf(k), 'a'); }, { disabled: !link || !!call, cls: 'small' }));
   };
@@ -200,6 +218,16 @@ function nearTab() {
       callButtons(p.addr, p.connected ? { id: p.id, reach: p.reach || 0 } : null, p.name)))] : null,
     h('div', { class: 'row', style: 'margin-top:8px' }, h('h3', { class: 'grow' }, '💬 ' + t('chats')), btn(t('newg'), 'orange', () => { ui.newg = true; ui.gname = ''; ui.sel = new Set(); render(); })),
     rows.length ? rows.map(row) : h('p', { class: 'note' }, t('nochats')));
+}
+/** Текст без длинной ссылки — для списка чатов и самой переписки. */
+const plain = (m) => (m.g ? m.x.replace(m.g.raw, '📍 ' + t('place')) : m.x);
+const placeCard = (g) => h('div', { class: 'place' }, h('div', null, g.lat.toFixed(6) + ', ' + g.lon.toFixed(6) + (g.acc ? ' · ' + t('plAcc') + ' ' + g.acc : '')), btn(t('plOpen'), 'green', () => cmd('openMap', { lat: g.lat, lon: g.lon }), { cls: 'small' }));
+/** 📍 Определить место, показать его и отправить только после подтверждения. */
+async function sharePlace(key) {
+  let open = true; const box = h('div', { class: 'overlay', id: 'placeLayer' }), close = () => { open = false; box.remove(); }, show = (body, ...b) => box.replaceChildren(h('div', { class: 'dlg' }, h('h2', null, '📍 ' + t('place')), body, h('div', { class: 'btns' }, btn(t('cancel'), 'light', close), b)));
+  show(h('p', null, '⏳ ' + t('plWait'))); document.body.append(box); const r = (await cmd('locate')) || { err: 'unknown' }; if (!open) return;
+  if (r.err) { show(h('p', null, t(r.err === 'denied' ? 'plOff' : 'plNo')), btn(t('plSet'), 'orange', () => cmd('locSettings'))); return; }
+  show(h('div', null, placeCard({ lat: r.lat, lon: r.lon, acc: Math.round(r.acc) }), r.acc > 200 || !r.acc ? h('p', { class: 'note', style: 'color:#b00020' }, t('plRough')) : null), btn(t('send'), 'green', () => { close(); cmd('sendPlace', { key, lat: r.lat, lon: r.lon, acc: r.acc }); }));
 }
 /** 📷 Снимок камерой компьютера. Отправляется то, что отдала камера, без пережатия. */
 async function takeShot(key) {
@@ -275,9 +303,9 @@ function chatView() {
     online ? null : h('div', { class: 'note', style: 'color:#b00020;font-weight:700' }, can ? t('queued') : c ? t('nokey') : t('offline')),
     h('div', { class: 'msgs', id: 'msgs' }, (S.counts[key] || 0) > msgs.length ? btn(t('older'), 'light', () => cmd('older', { key }), { cls: 'small older' }) : null,
       msgs.map((m, i) => [!i || dayOf(m.t) !== dayOf(msgs[i - 1].t) ? h('div', { class: 'day' }, dayName(m.t)) : null,
-        h('div', { class: 'm' + (m.m ? ' me' : '') + (m.f ? ' click' : ''), onclick: m.f ? () => cmd('openMsg', { key, t: m.t }) : null }, m.u ? h('img', { class: 'pic', src: m.u, alt: '', onerror: (e) => e.target.remove() }) : null, m.x, h('small', null, fmtTime(m.t) + (m.s ? MARK[m.s] : '')))])),
+        h('div', { class: 'm' + (m.m ? ' me' : '') + (m.f ? ' click' : ''), onclick: m.f ? () => cmd('openMsg', { key, t: m.t }) : null }, m.u ? h('img', { class: 'pic', src: m.u, alt: '', onerror: (e) => e.target.remove() }) : null, plain(m), m.g ? placeCard(m.g) : null, h('small', null, fmtTime(m.t) + (m.s ? MARK[m.s] : '')))])),
     S.progress.filter((p) => p.addr === key || (grp && grp.members.some((m) => m.addr === p.addr))).map((p) => h('div', { class: 'note file' }, h('div', { class: 'row' }, h('span', { class: 'grow' }, (p.mine ? '📤 ' : '📥 ') + p.name + ' · ' + p.pct + '%' + (p.st === 'go' ? '' : ' · ' + t('f_' + p.st))), btn('✖', 'light', () => cmd('fileCancel', { key: p.key }), { cls: 'small', title: t('f_cancel') })), h('progress', { max: 100, value: p.pct, style: 'width:100%' }))),
-    h('div', { class: 'row' }, h('div', { style: 'position:relative' }, btn('📎', 'light', () => { ui.att = !ui.att; render(); }, { disabled: !can }), ui.att ? h('div', { class: 'menu up' }, btn(t('attShot'), 'light', () => { ui.att = false; render(); takeShot(key); }), btn(t('attFile'), 'light', () => { ui.att = false; render(); cmd('pickFile', { key }); })) : null),
+    h('div', { class: 'row' }, h('div', { style: 'position:relative' }, btn('📎', 'light', () => { ui.att = !ui.att; render(); }, { disabled: !can }), ui.att ? h('div', { class: 'menu up' }, btn(t('attShot'), 'light', () => { ui.att = false; render(); takeShot(key); }), btn(t('attPlace'), 'light', () => { ui.att = false; render(); sharePlace(key); }), btn(t('attFile'), 'light', () => { ui.att = false; render(); cmd('pickFile', { key }); })) : null),
       h('input', { type: 'text', id: 'draft', class: 'grow', maxlength: 2000, placeholder: t('msg'), value: ui.draft, disabled: !can,
         oninput: (e) => { ui.draft = e.target.value; }, onkeydown: (e) => { if (e.key === 'Enter' && !e.isComposing) send(); } }), btn(t('send'), 'green', send, { disabled: !can })));
 }

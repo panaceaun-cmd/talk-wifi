@@ -12,6 +12,7 @@ const { Net } = require('./net');
 const { Mesh, WAN } = require('./mesh');
 const { Wan } = require('./wan');
 const phone = require('./phone');
+const place = require('./place');
 const { Files } = require('./files');
 const sealed = require('./sealed');
 
@@ -86,7 +87,7 @@ class Controller extends EventEmitter {
       return { addr: c.addr, name: c.name, id: this.targetFor(c.addr), online: reach >= 0, reach, phone: c.ph || '', later: !!c.ek, photo: !!this.d.photos[c.addr] };
     });
     const groups = Object.values(this.d.groups).map((g) => ({ id: g.id, name: this.gtitle(g), tmp: !!g.tmp, members: g.members.map((m) => ({ addr: m.a, name: m.a === this.me ? this.d.nick : this.title(m.a, g), me: m.a === this.me, reach: m.a === this.me ? 0 : this.reach(m.a) })) }));
-    const chats = {}; for (const [k, v] of Object.entries(this.d.chats)) chats[k] = v.slice(-(this.shown.key === k ? this.shown.n : 200)).map((m) => (m.f || (m.mid && m.m) ? { ...m, ...(m.mid && m.m ? { s: this._status(m.mid) } : {}), ...(m.f && IMG.test(m.f) ? { u: pathToFileURL(m.f).href } : {}) } : m));
+    const chats = {}; for (const [k, v] of Object.entries(this.d.chats)) chats[k] = v.slice(-(this.shown.key === k ? this.shown.n : 200)).map((m) => (m.f || (m.mid && m.m) || m.x.includes('📍') ? { ...m, ...(m.x.includes('📍') ? { g: place.parse(m.x) } : {}), ...(m.mid && m.m ? { s: this._status(m.mid) } : {}), ...(m.f && IMG.test(m.f) ? { u: pathToFileURL(m.f).href } : {}) } : m));
     return {
       lang: this.d.lang, nick: this.d.nick, started: !!n, encrypted: this.store.encrypted,
       fp: Ident.short(Ident.fpFull(this.ident.pub())), myId: this.d.nick ? this.myId() : '', qr: this.d.nick ? this._qr() : '',
@@ -231,7 +232,7 @@ class Controller extends EventEmitter {
     if (!mine) this.unread[key] = (this.unread[key] || 0) + 1;
     this.store.save();
   }
-  _notify(key, x) { this.host.notify(key.startsWith('g:') ? '👥 ' + ((this.d.groups[key.slice(2)] || {}).name || '') : this.title(key), String(x).slice(0, 100)); }
+  _notify(key, x) { this.host.notify(key.startsWith('g:') ? '👥 ' + ((this.d.groups[key.slice(2)] || {}).name || '') : this.title(key), place.short(String(x), this.ru('Местоположение', 'Location')).slice(0, 100)); }
   _wipeLocal(key) { delete this.d.chats[key]; delete this.unread[key]; this.d.calls = this.d.calls.filter((c) => c.key !== key); this.store.save(); this._shotsGc(); }
   /** Снимки, на которые больше не ссылается ни переписка, ни передача, удаляем. */
   _shotsGc() {
@@ -399,6 +400,10 @@ class Controller extends EventEmitter {
         const d = new Date(), z = (x) => String(x).padStart(2, '0'), dir = path.join(this.dir, 'shots'); fs.mkdirSync(dir, { recursive: true });
         const f = path.join(dir, `${this.ru('Фото', 'Photo')} ${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())} ${z(d.getHours())}-${z(d.getMinutes())}-${z(d.getSeconds())}.${ext}`); fs.writeFileSync(f, b); return this.files.offer(f, to);
       }
+      case 'locate': return this.host.locate ? this.host.locate() : { err: 'unknown' };
+      case 'sendPlace': { const x = place.text(Number(a.lat), Number(a.lon), Number(a.acc)); return x ? this.cmd('chat', { addr: a.key, text: x }) : false; }
+      case 'openMap': { const u = place.url(Number(a.lat), Number(a.lon)); if (!u || !this.host.openUrl) return false; this.host.openUrl(u); return true; }        // адрес собираем сами из чисел, чужую ссылку не открываем
+      case 'locSettings': if (this.host.openUrl) this.host.openUrl('ms-settings:privacy-location'); return true;
       case 'openMsg': { const m = (this.d.chats[String(a.key)] || []).find((x) => x.t === a.t && x.f); if (!m || !this.host.openFile || !fs.existsSync(m.f)) return false; this.host.openFile(m.f, IMG.test(m.f)); return true; }
       case 'older': { const k = String(a.key); this.shown = { key: k, n: (this.shown.key === k ? this.shown.n : 200) + 300 }; this.push(); return true; }
       case 'read': if (this.shown.key !== a.key) this.shown = { key: '', n: 200 }; if (this.unread[a.key]) { delete this.unread[a.key]; this.push(); } return true;

@@ -29,13 +29,15 @@ Talk Wi-Fi — мессенджер: рядом работает без инте
 
 **Фото и файлы** отправляются без изменений, вместе со всеми данными внутри файла. Если камера телефона записывает в снимок место съёмки, получатель его увидит. Снимок, сделанный из переписки, хранится во внутренней памяти приложения и удаляется вместе с перепиской.
 
+**Местоположение:** определяется, только когда вы сами выбираете «Моё местоположение», и отправляется после подтверждения зашифрованным сообщением выбранному чату. Мы его не получаем и в фоне не отслеживаем. Кнопка «Открыть в Google Картах» передаёт координаты Google.
+
 **Номер телефона (по желанию):** вы можете вписать свой номер, чтобы вас находили по нему. Номер хранится на вашем телефоне и сообщается вашим контактам и тем, кого вы сами ищете по номеру. На сервер он не отправляется: из номера вычисляется код «ящика», по которому нельзя прочитать номер напрямую, но тот, кто переберёт все возможные номера, теоретически может его подобрать. СМС-проверки номера нет. Телефонная книга не загружается: приложение получает только один номер, который вы выбрали сами.
 
 **Интернет через соседа:** если у вас есть интернет, а у подключённого рядом устройства нет, ваш телефон передаёт его зашифрованные пакеты (это расходует ваш трафик и выключается настройкой «Работать как ретранслятор»). Содержимое ему недоступно.
 
 **QR-код:** для добавления контакта приложение использует сканер QR-кодов Google Play services. Кадры обрабатываются на устройстве и не передаются нам; при первом использовании Google может один раз скачать модуль сканера через интернет.
 
-**Разрешения:** микрофон и камера — для звонков; Bluetooth, Wi-Fi и «Устройства поблизости» — для поиска людей рядом; разрешение геолокации требуется системой Android и службой Google Nearby для поиска Bluetooth/Wi-Fi устройств (мы её не используем и не передаём); уведомления — для сообщений и звонков; фоновая работа, автозапуск после включения телефона и отключение экономии батареи — чтобы принимать их при свёрнутом приложении и погашенном экране (можно выключить: «Ещё» → «Всегда на связи», «Выйти и остановить фон»). Windows-версия запускается вместе с Windows; это отключается в разделе «Ещё».
+**Разрешения:** микрофон и камера — для звонков; Bluetooth, Wi-Fi и «Устройства поблизости» — для поиска людей рядом; разрешение геолокации требуется системой Android и службой Google Nearby для поиска по Bluetooth и Wi-Fi, а также для отправки места, если вы сами выбрали «Моё местоположение»; уведомления — для сообщений и звонков; фоновая работа, автозапуск после включения телефона и отключение экономии батареи — чтобы принимать их при свёрнутом приложении и погашенном экране (можно выключить: «Ещё» → «Всегда на связи», «Выйти и остановить фон»). Windows-версия запускается вместе с Windows; это отключается в разделе «Ещё».
 
 **Поиск рядом:** ваш ник виден другим устройствам поблизости, пока приложение работает. Подключение происходит только после подтверждения кода или с ранее запомненным вами устройством.
 
@@ -67,13 +69,15 @@ Talk Wi-Fi is a messenger: nearby it works without internet, and when the other 
 
 **Photos and files** are sent unchanged, including all data inside the file. If your camera records the location in a photo, the recipient can see it. A photo taken from a chat is kept in the app's internal storage and deleted together with the chat.
 
+**Location:** it is determined only when you choose "My location" yourself and, after you confirm, is sent as an encrypted message to the chosen chat. We never receive it and never track it in the background. "Open in Google Maps" passes the coordinates to Google.
+
 **Phone number (optional):** you may enter your number so people can find you by it. It is stored on your phone and shared with your contacts and with people you search for by number. It is not sent to the server: a mailbox code is derived from it; the number cannot be read from the code directly, but someone who tries all possible numbers could in theory guess it. There is no SMS verification. Your phone book is not uploaded: the app receives only the single number you pick.
 
 **Internet via a neighbor:** if you have internet and a connected nearby device does not, your phone forwards its encrypted packets (this uses your data and can be turned off with "Work as a relay"). Your phone cannot read them.
 
 **QR code:** to add a contact the app uses the Google Play services code scanner. Frames are processed on the device and are not sent to us; on first use Google may download the scanner module once over the internet.
 
-**Permissions:** microphone and camera for calls; Bluetooth, Wi-Fi and Nearby devices to find people around you; location permission (required by Android and Google Nearby for Bluetooth/Wi-Fi scanning; we do not use or share your location); notifications for messages and calls; background service, start after boot and battery-optimisation exemption to receive them while the app is minimised or the screen is off (can be turned off under "More"). The Windows version starts with Windows; this can be turned off under "More".
+**Permissions:** microphone and camera for calls; Bluetooth, Wi-Fi and Nearby devices to find people around you; location permission (required by Android and Google Nearby for Bluetooth/Wi-Fi scanning, and used to send your place only when you choose "My location"); notifications for messages and calls; background service, start after boot and battery-optimisation exemption to receive them while the app is minimised or the screen is off (can be turned off under "More"). The Windows version starts with Windows; this can be turned off under "More".
 
 **Nearby discovery:** your nickname is visible to nearby devices while the app is running. Connections are made only after code confirmation or with a device you chose to remember.
 

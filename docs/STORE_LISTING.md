@@ -13,6 +13,7 @@ Talk Wi-Fi — мессенджер, который рядом работает 
 
 • Автоматически находит других пользователей поблизости
 • Вызов по номеру телефона, если у собеседника тоже есть Talk Wi-Fi
+• Отправка своего местоположения
 • Личные и групповые чаты
 • Голосовые и видеозвонки, групповые звонки
 • Режим рации: держите кнопку и говорите
@@ -29,6 +30,7 @@ Talk Wi-Fi lets you chat with people nearby even without internet or mobile cove
 
 • Finds other users around you automatically
 • Call by phone number when the other person has Talk Wi-Fi too
+• Share your location
 • Private and group chats
 • Voice and video calls, group calls
 • Walkie-talkie mode: hold the button and talk

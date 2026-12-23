@@ -293,7 +293,7 @@ object Core {
         persist()
         if (!mine && !appVisible) {
             val title = when { k.startsWith("g:") -> "👥 " + (groups[k.removePrefix("g:")]?.name ?: ""); k.startsWith("c:") -> contacts[k.removePrefix("c:")]?.name ?: "?"; else -> k }
-            Notifs.post(app, 1000 + (k.hashCode() and 0xfff), Notifs.message(app, 1000 + (k.hashCode() and 0xfff), title, text))
+            Notifs.post(app, 1000 + (k.hashCode() and 0xfff), Notifs.message(app, 1000 + (k.hashCode() and 0xfff), title, Place.short(text)))
         }
     }
 
