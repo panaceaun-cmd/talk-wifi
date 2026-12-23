@@ -110,7 +110,7 @@ class Mesh {
     try {
       if (p[0] === 0) {                                                      // обмен временными ключами
         const pk = p.subarray(1).toString('base64'); let st = this.sess.get(src);
-        if (st && st.s.peerKey === pk) return;
+        if (st && st.s.peerKey === pk) { if (!st.authed) { this._sendHk(src, st); this._sendId(src, st); } return; }   // повторяет ключ — значит, наш ответ потерялся
         if (!st || st.s.ready) { st = { s: new Secure(), authed: false, idSent: false, hkSent: false }; this.sess.set(src, st); }
         if (!st.hkSent) this._sendHk(src, st);
         st.s.accept(pk); st.authed = false; st.idSent = false; this._sendId(src, st);
@@ -119,7 +119,8 @@ class Mesh {
         const plain = st.s.decrypt(p.subarray(1)); if (!plain.length) return;
         if (plain[0] === 0x4a) {
           const j = JSON.parse(plain.toString('utf8', 1));
-          if (st.authed) this.onJson(src, j); else if (j.t === 'id') this._authId(src, c, st, j);
+          if (j.t === 'id') { if (!st.authed) this._authId(src, c, st, j); else if (!j.re) this._sendId(src, st, true); }   // мы уже проверили его, а он нас ещё нет: повторяем
+          else if (st.authed) this.onJson(src, j);
         } else if (plain[0] === 0x41 && st.authed) this.onAudio(src, plain.subarray(1));
       }
     } catch (e) { /* повреждённый или чужой пакет */ }
@@ -134,9 +135,9 @@ class Mesh {
   _sendData(dst, payload) { const r = this.route(dst); if (r) this.net.sendBin(r.via, this._pkt(DATA, 12, this.me, dst, payload)); }
   _sendHk(dst, st) { st.hkSent = true; this._sendData(dst, Buffer.concat([Buffer.from([0]), st.s.pubDer])); }
   _sendEnc(dst, st, tag, body) { this._sendData(dst, Buffer.concat([Buffer.from([1]), st.s.encrypt(Buffer.concat([Buffer.from([tag]), body]))])); }
-  _sendId(dst, st) {
+  _sendId(dst, st, re) {
     st.idSent = true;
-    this._sendEnc(dst, st, 0x4a, Buffer.from(JSON.stringify({ t: 'id', k: this.ident.pub().toString('base64'), sig: this.ident.sign(st.s.signData()).toString('base64') })));
+    this._sendEnc(dst, st, 0x4a, Buffer.from(JSON.stringify({ t: 'id', ...(re ? { re: 1 } : {}), k: this.ident.pub().toString('base64'), sig: this.ident.sign(st.s.signData()).toString('base64') })));
   }
   _sendRq(dst) {
     const t = Date.now(); if (t - (this.rqAt.get(dst) || 0) < Math.min(3000, this.tickMs)) return;
@@ -151,7 +152,7 @@ class Mesh {
     let st = this.sess.get(dst);
     if (!st) { st = { s: new Secure(), authed: false, idSent: false, hkSent: false }; this.sess.set(dst, st); }
     if (!st.s.ready) { this._sendHk(dst, st); return; }
-    if (!st.idSent) this._sendId(dst, st);
+    if (!st.authed) this._sendId(dst, st);
     if (st.authed) { const q = this.pending.get(dst); this.pending.delete(dst); (q || []).forEach((b) => this._sendEnc(dst, st, 0x4a, b)); }
   }
   sendJson(dst, j) {

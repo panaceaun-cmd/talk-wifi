@@ -153,7 +153,7 @@ class Mesh(private val net: Net, private val main: Handler, private val contacts
             when (p[0].toInt()) {
                 0 -> {                                          // обмен временными ключами
                     val pk = b64(p.copyOfRange(1, p.size)); var st = sess[src]
-                    if (st != null && st.s.peerEph == pk) return
+                    if (st != null && st.s.peerEph == pk) { if (!st.authed) { sendHk(src, st); sendId(src, st) }; return }   // повторяет ключ — значит, наш ответ потерялся
                     if (st == null || st.s.ready) { st = Sess(Secure()); sess[src] = st }
                     if (!st.hkSent) sendHk(src, st)
                     st.s.accept(pk); st.authed = false; st.idSent = false
@@ -164,7 +164,8 @@ class Mesh(private val net: Net, private val main: Handler, private val contacts
                     val plain = st.s.decrypt(p.copyOfRange(1, p.size)); if (plain.isEmpty()) return
                     when (plain[0].toInt().toChar()) {
                         'J' -> { val j = JSONObject(String(plain, 1, plain.size - 1))
-                            if (st.authed) onJson(src, j) else if (j.getString("t") == "id") authId(src, c, st, j) }
+                            if (j.getString("t") == "id") { if (!st.authed) authId(src, c, st, j) else if (!j.has("re")) sendId(src, st, true) }   // мы уже проверили его, а он нас ещё нет: повторяем
+                            else if (st.authed) onJson(src, j) }
                         'A' -> if (st.authed) onAudio(src, plain.copyOfRange(1, plain.size))
                     }
                 }
@@ -184,9 +185,9 @@ class Mesh(private val net: Net, private val main: Handler, private val contacts
     }
     private fun sendHk(dst: String, st: Sess) { st.hkSent = true; sendData(dst, byteArrayOf(0) + Base64.decode(st.s.publicKey(), Base64.NO_WRAP)) }
     private fun sendEnc(dst: String, st: Sess, plain: ByteArray) { sendData(dst, byteArrayOf(1) + st.s.encrypt(plain)) }
-    private fun sendId(dst: String, st: Sess) {
+    private fun sendId(dst: String, st: Sess, re: Boolean = false) {
         st.idSent = true
-        val j = JSONObject().put("t", "id").put("k", b64(mePub)).put("sig", b64(Ident.sign(st.s.signData())))
+        val j = JSONObject().put("t", "id").put("k", b64(mePub)).put("sig", b64(Ident.sign(st.s.signData()))); if (re) j.put("re", 1)
         sendEnc(dst, st, byteArrayOf('J'.code.toByte()) + j.toString().toByteArray())
     }
     private fun sendRq(dst: String) {
@@ -202,7 +203,7 @@ class Mesh(private val net: Net, private val main: Handler, private val contacts
         if (route(dst) == null) { sendRq(dst); return }
         var st = sess[dst]; if (st == null) { st = Sess(Secure()); sess[dst] = st }
         if (!st.s.ready) { sendHk(dst, st); return }
-        if (!st.idSent) sendId(dst, st)
+        if (!st.authed) sendId(dst, st)
         if (st.authed) pending.remove(dst)?.forEach { sendEnc(dst, st, it) }
     }
     /** Сообщения чата и команда удаления ждут до 90 секунд, пока найдётся путь; остальное (звонки) не копится. */

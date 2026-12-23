@@ -66,6 +66,13 @@ const addr = (x) => x.c.me; const texts = (x, k) => (x.c.d.chats[k] || []).map((
   assert.strictEqual(texts(V, addr(A)).filter((x) => x === 'прочитай потом').length, 1, 'без повторов'); console.log('OK сообщение «на потом» через соседа, подтверждение ✓, без повторов');
   // ---- удаление у обоих издалека, история сохраняется после перезапуска ----
   A.c.cmd('wipe', { addr: addr(V), both: true }); await until(() => !V.c.d.chats[addr(A)] && !A.c.d.wipes.length); assert(texts(A, 'g:' + gid).length); console.log('OK «удалить у обоих» через цепочку');
+  // ---- знакомство через цепочку переживает потерю половины пакетов ----
+  for (let k = 0; k < 12; k++) {
+    let n = 0; const snd = B.c.net.sendBin.bind(B.c.net); B.c.net.sendBin = (i, b) => { if (b[0] === 3 && n < 8) { n++; if (Math.random() < 0.6) return; } snd(i, b); };
+    for (const [x, y] of [[A, V], [V, A]]) if (k % 3 !== (x === A ? 1 : 2)) x.c.mesh.sess.delete(addr(y)); A.c.mesh.pump(addr(V)); V.c.mesh.pump(addr(A));
+    const okA = () => { const s = A.c.mesh.sess.get(addr(V)), v = V.c.mesh.sess.get(addr(A)); return s && v && s.authed && v.authed && s.s.peerKey === v.s.publicKey(); }; await until(okA, 6000); B.c.net.sendBin = snd;
+  }
+  console.log('OK связь через цепочку восстанавливается при потере пакетов (12 раз)');
   // ---- «зависшее» соединение (пропал Wi-Fi): обнаруживается и восстанавливается ----
   const ca = A.c.net.lan.conns.get(id(B)); await wait(700); ca.sock.pause(); ca.sock.write = () => true; const t0 = Date.now();
   await until(() => !A.c.net.connected.has(id(B)) && !B.c.net.connected.has(id(A)), 5000); see(A, B); await until(() => A.c.net.connected.has(id(B)) && B.c.net.connected.has(id(A)));
