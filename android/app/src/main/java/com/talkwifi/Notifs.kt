@@ -12,22 +12,25 @@ import androidx.core.app.NotificationCompat
 object Notifs {
     private val T = mapOf(
         "ru" to mapOf("svc" to "Talk Wi-Fi работает в фоне", "stop" to "Остановить", "hide" to "Новое сообщение", "ver" to "Подтвердите подключение — откройте приложение",
-            "file" to "хочет отправить файл", "in" to "Входящий звонок", "inw" to "Входящая рация", "inv" to "Входящий видеозвонок", "gc" to "Групповой звонок", "call" to "Идёт звонок", "wiped" to "Собеседник удалил переписку с вами", "yes" to "Принять", "no" to "Отклонить", "noans" to "не отвечает", "decl" to "не может ответить"),
+            "file" to "хочет отправить файл", "in" to "Входящий звонок", "inw" to "Входящая рация", "inv" to "Входящий видеозвонок", "gc" to "Групповой звонок", "call" to "Идёт звонок", "wiped" to "Собеседник удалил переписку с вами", "yes" to "Принять", "no" to "Отклонить", "noans" to "не отвечает", "req" to "хочет добавить вас в контакты", "nospace" to "не хватает места на телефоне", "nofile" to "файл изменён, удалён или к нему закрыт доступ", "oldver" to "у собеседника старая версия программы, ему нужно обновиться", "ch_svc" to "Фоновая работа (можно выключить)", "ch_msg" to "Сообщения", "ch_call" to "Звонки", "decl" to "не может ответить"),
         "en" to mapOf("svc" to "Talk Wi-Fi is running in background", "stop" to "Stop", "hide" to "New message", "ver" to "Confirm connection — open the app",
-            "file" to "wants to send a file", "in" to "Incoming call", "inw" to "Incoming walkie-talkie", "inv" to "Incoming video call", "gc" to "Group call", "call" to "Call in progress", "wiped" to "Your contact deleted the conversation", "yes" to "Accept", "no" to "Decline", "noans" to "no answer", "decl" to "cannot answer"))
+            "file" to "wants to send a file", "in" to "Incoming call", "inw" to "Incoming walkie-talkie", "inv" to "Incoming video call", "gc" to "Group call", "call" to "Call in progress", "wiped" to "Your contact deleted the conversation", "yes" to "Accept", "no" to "Decline", "noans" to "no answer", "req" to "wants to add you to contacts", "nospace" to "not enough space on the phone", "nofile" to "the file was changed, deleted or is no longer accessible", "oldver" to "the other person has an old version of the app and must update", "ch_svc" to "Background work (can be turned off)", "ch_msg" to "Messages", "ch_call" to "Calls", "decl" to "cannot answer"))
     fun s(k: String) = T[Core.lang]!![k]!!
     private val msgIds = mutableSetOf<Int>()
 
     fun init(ctx: Context) {
         if (Build.VERSION.SDK_INT < 26) return
         val nm = ctx.getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(NotificationChannel("svc", "Talk Wi-Fi", NotificationManager.IMPORTANCE_LOW))
-        nm.createNotificationChannel(NotificationChannel("msg", "Messages", NotificationManager.IMPORTANCE_HIGH))
-        nm.createNotificationChannel(NotificationChannel("call", "Calls", NotificationManager.IMPORTANCE_HIGH).apply {
+        nm.createNotificationChannel(NotificationChannel("svc", s("ch_svc"), NotificationManager.IMPORTANCE_LOW).apply { setShowBadge(false) })
+        nm.createNotificationChannel(NotificationChannel("msg", s("ch_msg"), NotificationManager.IMPORTANCE_HIGH))
+        nm.createNotificationChannel(NotificationChannel("call", s("ch_call"), NotificationManager.IMPORTANCE_HIGH).apply {
             setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE), AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE).build())
             enableVibration(true)
         })
     }
+    /** Скрыта ли строка «работает в фоне». Убрать её программа сама не может — так устроен Android; выключает владелец телефона одним переключателем. */
+    fun shadeHidden(ctx: Context) = Build.VERSION.SDK_INT < 26 || try { ctx.getSystemService(NotificationManager::class.java).getNotificationChannel("svc")?.importance == NotificationManager.IMPORTANCE_NONE } catch (e: Exception) { true }
+    fun shadeIntent(ctx: Context) = Intent(android.provider.Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, ctx.packageName).putExtra(android.provider.Settings.EXTRA_CHANNEL_ID, "svc")
     private fun open(ctx: Context) = PendingIntent.getActivity(ctx, 0,
         Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP),
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
@@ -38,7 +41,7 @@ object Notifs {
         val stop = PendingIntent.getService(ctx, 1, Intent(ctx, TalkService::class.java).setAction("stop"), PendingIntent.FLAG_IMMUTABLE)
         return NotificationCompat.Builder(ctx, "svc").setSmallIcon(android.R.drawable.stat_notify_chat)
             .setContentTitle("Talk Wi-Fi").setContentText(if (inCall) s("call") else s("svc"))
-            .setOngoing(true).setContentIntent(open(ctx)).addAction(0, s("stop"), stop).build()
+            .setPriority(NotificationCompat.PRIORITY_MIN).setSilent(true).setOngoing(inCall).setContentIntent(open(ctx)).addAction(0, s("stop"), stop).build()
     }
     fun message(ctx: Context, id: Int, title: String, text: String): Notification {
         msgIds += id

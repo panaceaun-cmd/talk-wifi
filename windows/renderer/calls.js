@@ -1,9 +1,15 @@
 'use strict';
-/* Звонки. Рядом — WebRTC (с каждым собеседником своё соединение), через цепочку устройств — свой голосовой канал (voice.js).
+/* Звонки. Рядом и через интернет — WebRTC (с каждым собеседником своё соединение), через цепочку устройств или если интернет-провайдер
+   не пускает напрямую — свой голосовой канал (voice.js). Собеседник определяется адресом, а не соединением: Wi-Fi ↔ интернет меняются на ходу.
    Сигналы идут через зашифрованную связь, формат совместим с Android (Core.kt, Call.kt). */
 let call = null, incoming = null;
-const joins = new Map();                             // группа -> (id связи -> номер входа): кто кому звонит, решает больший номер
-const sig = (id, obj) => cmd('send', { id, obj });
+const joins = new Map();                             // группа -> (адрес -> номер входа): кто кому звонит, решает больший номер
+const sendAddr = (addr, obj) => cmd('sendAddr', { addr, obj });
+const WAN = 99;                                      // reach = 99: контакт на связи через интернет
+const isFar = (addr) => { const l = linkTo(addr); return !!l && l.reach > 0 && l.reach < WAN; };
+const upTo = (addr) => !!linkTo(addr);
+/** Узлы, которые подсказывают компьютеру его внешний адрес (сам разговор через них не идёт). */
+const iceCfg = () => ({ iceServers: S && S.inet ? [{ urls: ['stun:stun.cloudflare.com:3478', 'stun:stun.l.google.com:19302'] }] : [] });
 const groupOf = (gid) => S.groups.find((g) => g.id === gid) || null;
 const othersOf = (gid) => { const g = groupOf(gid); return g ? g.members.filter((m) => !m.me) : []; };
 
@@ -47,7 +53,7 @@ async function openSound() {
 }
 /* ---------- камера во время разговора ---------- */
 const vtr = (p) => p.pc.getTransceivers().find((x) => x.receiver.track.kind === 'video' && x.currentDirection !== 'stopped') || null;
-const canCam = (c) => c.state === 'talk' && !c.relay && c.mode !== 'w' && !!c.stream;
+const canCam = (c) => c.state === 'talk' && !c.relay && (c.peers.size > 0 || !c.vparts.size) && c.mode !== 'w' && !!c.stream;
 /** Предложение соединения всегда делает «звонящий» этой пары, поэтому встречных предложений не бывает; второй просит его сигналом cam. */
 async function setCam(on) {
   const c = call; if (!c || !canCam(c) || c.camBusy || on === !!c.cam) return; c.camBusy = true; c.camErr = false;
@@ -58,11 +64,11 @@ async function setCam(on) {
       c.cam = tr; c.noCam = false; c.stream.addTrack(tr);
       for (const p of c.peers.values()) {
         const v = vtr(p); if (v) { await v.sender.replaceTrack(tr); v.direction = 'sendrecv'; } else if (p.caller) p.pc.addTrack(tr, c.stream);
-        sig(p.id, { t: 'cam', on: 1 }); if (p.caller && !(v && /send/.test(v.currentDirection || ''))) offer(p, false);
+        sendAddr(p.addr, { t: 'cam', on: 1 }); if (p.caller && !(v && /send/.test(v.currentDirection || ''))) offer(p, false);
       }
     } else {
       const tr = c.cam; c.cam = null; c.stream.removeTrack(tr); tr.stop();
-      for (const p of c.peers.values()) { const v = vtr(p); if (v) await v.sender.replaceTrack(null); sig(p.id, { t: 'cam', on: 0 }); }
+      for (const p of c.peers.values()) { const v = vtr(p); if (v) await v.sender.replaceTrack(null); sendAddr(p.addr, { t: 'cam', on: 0 }); }
     }
   } catch (e) { c.camErr = true; } finally { c.camBusy = false; }
   if (call === c) renderCall();
@@ -73,47 +79,52 @@ function onCam(c, p, on) {
   renderCall();
 }
 /* ---------- WebRTC ---------- */
-function addPeer(c, id, addr, name, caller) {
-  const pc = new RTCPeerConnection({ iceServers: [] }); const p = { id, addr, name, pc, caller, pending: [], remote: null, camOn: false }; c.had = true; c.invited.delete(addr);
-  c.peers.set(id, p); c.stream.getTracks().forEach((x) => pc.addTrack(x, c.stream));
+function addPeer(c, addr, name, caller) {
+  const pc = new RTCPeerConnection(iceCfg()); const p = { addr, name, pc, caller, pending: [], remote: null, camOn: false, bad: Date.now(), n: 0 }; c.had = true; c.invited.delete(addr);
+  c.peers.set(addr, p); c.stream.getTracks().forEach((x) => pc.addTrack(x, c.stream));
   if (caller && c.mode === 'v' && c.noCam) pc.addTransceiver('video', { direction: 'recvonly' });
-  pc.onicecandidate = (e) => { if (e.candidate) sig(id, { t: 'ice', m: e.candidate.sdpMid, i: e.candidate.sdpMLineIndex, s: e.candidate.candidate }); };
+  pc.onicecandidate = (e) => { if (e.candidate) sendAddr(addr, { t: 'ice', m: e.candidate.sdpMid, i: e.candidate.sdpMLineIndex, s: e.candidate.candidate }); };
   pc.ontrack = (e) => {
     p.remote = p.remote || new MediaStream(); p.remote.getTracks().forEach((x) => { if (x.kind === e.track.kind && x !== e.track) p.remote.removeTrack(x); }); p.remote.addTrack(e.track);
     if (!p.audio) { p.audio = h('audio', { autoplay: true }); document.getElementById('audios').append(p.audio); }
     if (p.audio.srcObject !== p.remote) p.audio.srcObject = p.remote; if (e.track.kind === 'video') { p.vt = e.track; p.camOn = true; } applySound(c); renderCall();
   };
-  pc.oniceconnectionstatechange = () => { if (pc.iceConnectionState === 'failed') restart(p); };       // автовосстановление
+  pc.oniceconnectionstatechange = () => {                                        // автовосстановление: не ждём, пока браузер сдастся сам
+    const st = pc.iceConnectionState; if (st === 'connected' || st === 'completed') { p.bad = 0; p.ok = true; return; }
+    if (!p.bad) p.bad = Date.now(); if (st === 'failed') restart(p); else if (st === 'disconnected') setTimeout(() => { if (pc.iceConnectionState === 'disconnected') restart(p); }, 1500);
+  };
   if (caller) offer(p, false); return p;
 }
 async function offer(p, iceRestart) {
   if (p.making || (!iceRestart && p.pc.signalingState !== 'stable')) { p.again = true; return; }          // предыдущее ещё обсуждается — повторим после ответа
-  p.making = true; try { const o = await p.pc.createOffer({ iceRestart }); await p.pc.setLocalDescription(o); sig(p.id, { t: 'offer', s: o.sdp }); } catch (e) { /* соединение уже закрыто */ } finally { p.making = false; }
+  p.making = true; try { const o = await p.pc.createOffer({ iceRestart }); await p.pc.setLocalDescription(o); sendAddr(p.addr, { t: 'offer', s: o.sdp, n: ++p.n }); } catch (e) { /* соединение уже закрыто */ } finally { p.making = false; }
 }
-function restart(p) { if (p.caller && call && call.peers.get(p.id) === p) offer(p, true); }
+/** Проложить путь заново. Предложения делает только «звонящий» пары, второй просит его об этом. */
+function restart(p) { if (!call || call.peers.get(p.addr) !== p || Date.now() - (p.rs || 0) < 1000) return; p.rs = Date.now(); if (p.caller) { try { p.pc.setConfiguration(iceCfg()); } catch (e) { /* закрыто */ } offer(p, true); } else sendAddr(p.addr, { t: 'ri' }); }
+/** Напрямую через интернет соединиться не удалось: голос с этим человеком идёт через узел связи, без видео. */
+function goFar(c, p, tell) { if (tell) sendAddr(p.addr, { t: 'far' }); dropPeer(c, p.addr, true); addFar(c, p.addr); }
 async function flushIce(p) { const q = p.pending; p.pending = []; for (const x of q) await p.pc.addIceCandidate(x).catch(() => {}); }
-function dropPeer(c, id, keep) { const p = c.peers.get(id); if (!p) return; c.peers.delete(id); p.pc.close(); if (p.audio) p.audio.remove(); renderCall(); if (!keep) alone(c); }
+function dropPeer(c, addr, keep) { const p = c.peers.get(addr); if (!p) return; c.peers.delete(addr); p.pc.close(); if (p.audio) p.audio.remove(); renderCall(); if (!keep) alone(c); }
 /** Временный групповой звонок: все вышли — завершаем. */
 function alone(c) { if (call === c && c.tmp && c.had && !c.peers.size && !c.vparts.size && !c.invited.size) endCall(true); }
 
 /* ---------- личный и групповой звонок ---------- */
 function ring(addr, id, name, mode) {
   if (call || incoming || !id) return;
-  const relay = id.startsWith('m:');
-  call = newCall({ id, addr, name, key: addr, mode: relay && mode === 'v' ? 'a' : mode, role: 'caller', state: 'ringing', relay, dir: 'out' });
-  sig(id, { t: 'ring', m: call.mode }); Ringer.play('out'); renderCall();
+  const relay = isFar(addr);
+  call = newCall({ addr, name, key: addr, mode: relay && mode === 'v' ? 'a' : mode, role: 'caller', state: 'ringing', relay, dir: 'out' });
+  sendAddr(addr, { t: 'ring', m: call.mode, ...(relay ? {} : { w: 1 }) }); Ringer.play('out'); renderCall();
 }
 /** Если кто-то доступен только через цепочку устройств, звонок идёт «через сеть» для всех (без видео). */
 function ringGroup(gid, mode) {
   const g = groupOf(gid), on = othersOf(gid).filter((m) => m.reach >= 0); if (call || incoming || !g || !on.length) return;
-  const relay = on.some((m) => m.reach > 0), m0 = relay && mode === 'v' ? 'a' : mode;
-  on.forEach((m) => cmd('sendAddr', { addr: m.addr, obj: { t: 'ring', m: m0, g: gid, r: relay } }));
+  const relay = on.some((m) => m.reach > 0 && m.reach < WAN), m0 = relay && mode === 'v' ? 'a' : mode;
+  on.forEach((m) => sendAddr(m.addr, { t: 'ring', m: m0, g: gid, r: relay, ...(relay ? {} : { w: 1 }) }));
   joinGroup(g, m0, relay, 'out');
 }
-const sendAddr = (addr, obj) => cmd('sendAddr', { addr, obj });
-const inCall = (c, addr) => [...c.peers.values()].some((p) => p.addr === addr) || c.vparts.has(addr);
+const inCall = (c, addr) => c.peers.has(addr) || c.vparts.has(addr);
 const waitState = async (f) => { for (let i = 0; i < 60 && !f(); i++) await new Promise((r) => setTimeout(r, 50)); return !!f(); };
-function addFar(c, id, addr) { c.vparts.add(addr); c.had = true; c.invited.delete(addr); ensureVoice(c).catch(() => {}); renderCall(); }
+function addFar(c, addr) { c.vparts.add(addr); c.had = true; c.invited.delete(addr); ensureVoice(c).catch(() => {}); renderCall(); }
 const hello = (c, re) => ({ t: 'gj', gid: c.gid, ts: c.ts, ...(re ? { re: 1 } : {}) });
 /** Идущий разговор становится групповым: соединения не рвутся, меняется только «комната». */
 function toGroup(c, gid) {
@@ -130,34 +141,34 @@ async function addToCall(addr) {
     if (!r || !(await waitState(() => othersOf(r.id).some((m) => m.addr === addr))) || call !== c) return;
     now.forEach((a) => sendAddr(a, { t: 'up', g: r.id, f: from, mem: r.mem }));
     if (c.gid !== r.id) toGroup(c, r.id); else c.name = '👥 ' + groupOf(r.id).name;
-    c.invited.set(addr, Date.now()); sendAddr(addr, { t: 'ring', m: c.mode === 'w' ? 'w' : c.cam ? 'v' : 'a', g: r.id, r: c.relay, mem: r.mem });
+    c.invited.set(addr, Date.now()); sendAddr(addr, { t: 'ring', m: c.mode === 'w' ? 'w' : c.cam ? 'v' : 'a', g: r.id, r: c.relay, ...(c.relay ? {} : { w: 1 }), mem: r.mem });
   } finally { c.adding = false; renderCall(); }
 }
 function joinGroup(g, mode, relay, dir) {
   const c = call = newCall({ gid: g.id, name: '👥 ' + g.name, key: 'g:' + g.id, tmp: !!g.tmp, mode, relay, dir, ts: Math.floor((Math.random() * 2 - 1) * Number.MAX_SAFE_INTEGER) });
   beginTalk(c); c.ready.then(() => {
-    othersOf(g.id).forEach((m) => { if (m.reach >= 0) cmd('sendAddr', { addr: m.addr, obj: hello(c) }); });
+    othersOf(g.id).forEach((m) => { if (m.reach >= 0) sendAddr(m.addr, hello(c)); });
     linkGroup(c);
   }).catch(() => {});
 }
 function linkGroup(c) {
   if (c.relay || !c.stream) return;
-  for (const [id, j] of joins.get(c.gid) || []) if (id.startsWith('m:')) { if (!c.vparts.has(j.addr)) addFar(c, id, j.addr); } else if (!c.peers.has(id) && c.ts > j.ts && S.peers.some((p) => p.id === id && p.connected)) addPeer(c, id, j.addr, j.name, true);
+  for (const [a, j] of joins.get(c.gid) || []) if (isFar(a)) { if (!inCall(c, a)) addFar(c, a); } else if (!inCall(c, a) && c.ts > j.ts && upTo(a)) addPeer(c, a, j.name, true);
 }
 function acceptCall() {
   const inc = incoming; if (!inc) return; incoming = null; Ringer.stop(); cmd('ringEnd'); clearTimeout(inc.timer);
   if (inc.gid) { waitState(() => groupOf(inc.gid)).then((ok) => { if (ok && !call) joinGroup(groupOf(inc.gid), inc.mode, inc.relay, 'in'); }); render(); return; }
-  const relay = inc.id.startsWith('m:');
-  call = newCall({ id: inc.id, addr: inc.addr, name: inc.name, key: inc.addr, mode: relay && inc.mode === 'v' ? 'a' : inc.mode, role: 'callee', relay, dir: 'in' });
+  const relay = inc.far;
+  call = newCall({ addr: inc.addr, name: inc.name, key: inc.addr, mode: relay && inc.mode === 'v' ? 'a' : inc.mode, role: 'callee', relay, dir: 'in' });
   if (relay) call.vparts.add(inc.addr);
-  beginTalk(call); sig(inc.id, { t: 'yes' }); render();
+  beginTalk(call); sendAddr(inc.addr, { t: 'yes' }); render();
 }
 function logCall(c) { cmd('logCall', { key: c.key, name: c.name.replace(/^👥 /, ''), dir: c.dir, mode: c.mode, t: c.at, dur: c.started ? Math.round((Date.now() - c.started) / 1000) : 0 }); }
-function missIncoming(answer) { const i = incoming; if (!i) return; incoming = null; clearTimeout(i.timer); Ringer.stop(); cmd('ringEnd'); if (answer && (!i.gid || i.tmp)) sig(i.id, { t: 'no', ...(i.gid ? { g: i.gid } : {}) }); if (i.tmp) cmd('tmpEnd', { gid: i.gid }); logCall({ ...i, dir: 'miss', started: 0 }); render(); }
+function missIncoming(answer) { const i = incoming; if (!i) return; incoming = null; clearTimeout(i.timer); Ringer.stop(); cmd('ringEnd'); if (answer && (!i.gid || i.tmp)) sendAddr(i.addr, { t: 'no', ...(i.gid ? { g: i.gid } : {}) }); if (i.tmp) cmd('tmpEnd', { gid: i.gid }); logCall({ ...i, dir: 'miss', started: 0 }); render(); }
 const declineCall = () => missIncoming(true);
 function endCall(notify) {
   const c = call; if (!c) return; call = null; Ringer.stop(); cmd('inCall', { on: false });
-  if (notify) { if (c.gid) othersOf(c.gid).forEach((m) => { if (m.reach >= 0) cmd('sendAddr', { addr: m.addr, obj: { t: 'gl', gid: c.gid } }); }); else sig(c.id, { t: 'bye' }); if (c.tmp) c.invited.forEach((_, a) => sendAddr(a, { t: 'gl', gid: c.gid })); }
+  if (notify) { if (c.gid) othersOf(c.gid).forEach((m) => { if (m.reach >= 0) sendAddr(m.addr, { t: 'gl', gid: c.gid }); }); else sendAddr(c.addr, { t: 'bye' }); if (c.tmp) c.invited.forEach((_, a) => sendAddr(a, { t: 'gl', gid: c.gid })); }
   for (const id of [...c.peers.keys()]) dropPeer(c, id);
   if (c.voice) c.voice.stop(); if (c.stream) c.stream.getTracks().forEach((x) => x.stop());
   if (c.gid) joins.delete(c.gid); if (c.tmp) cmd('tmpEnd', { gid: c.gid }); logCall(c); renderCall(); render();
@@ -167,81 +178,94 @@ function toggleMute() { if (!call) return; call.muted = !call.muted; applyMic(ca
 
 async function onSignal(m) {
   if (m.dial) { const l = linkTo(m.dial); if (l) ring(m.dial, l.id, nameOf(m.dial), 'a'); return; }                 // «Позвонить» из меню значка возле часов
+  if (m.pipe) { onPipe(m); return; }
+  if (m.net) { if (call) call.peers.forEach(restart); return; }                       // сеть изменилась
   if (m.voice) { if (call && call.voice && call.vparts.has(m.addr)) call.voice.play(m.addr, m.data); return; }
   const o = m.obj || {}; const c = call;
   if (o.t === 'ring') {
-    if (c || incoming) { if ((!m.gid || m.tmp) && !(c && c.gid === m.gid)) sig(m.id, { t: 'no', ...(m.gid ? { g: m.gid } : {}) }); return; }
-    incoming = { id: m.id, addr: m.addr, name: m.name, gid: m.gid, gname: m.gname, key: m.key, tmp: m.tmp, relay: !!o.r, mode: ['a', 'w', 'v'].includes(o.m) ? o.m : 'a', at: Date.now() };
+    if (c || incoming) { if ((!m.gid || m.tmp) && !(c && c.gid === m.gid)) sendAddr(m.addr, { t: 'no', ...(m.gid ? { g: m.gid } : {}) }); return; }
+    incoming = { far: !!m.id && m.id.startsWith('m:') && !o.w, addr: m.addr, name: m.name, gid: m.gid, gname: m.gname, key: m.key, tmp: m.tmp, relay: !!o.r, mode: ['a', 'w', 'v'].includes(o.m) ? o.m : 'a', at: Date.now() };
     if (m.gid) { incoming.from = m.name; incoming.name = '👥 ' + m.gname; }
     incoming.timer = setTimeout(() => missIncoming(false), 45000); Ringer.play('in'); render(); return;
   }
   if (o.t === 'up') {                                                            // собеседник добавил кого-то: разговор стал групповым
     if (!m.gid || !(await waitState(() => groupOf(m.gid)))) return;
     if (incoming && incoming.gid && incoming.gid === o.f) { incoming.gid = m.gid; incoming.tmp = true; return; }
-    const n = call; if (!n || n.state !== 'talk' || n.gid === m.gid || !(n.id === m.id || n.peers.has(m.id) || n.vparts.has(m.addr))) return;
+    const n = call; if (!n || n.state !== 'talk' || n.gid === m.gid || !((!n.gid && n.addr === m.addr) || inCall(n, m.addr))) return;
     if (n.tmp && n.gid < m.gid) return;                                           // оба добавили одновременно: побеждает меньший номер
     await n.ready; if (call === n) toGroup(n, m.gid); return;
   }
   if (o.t === 'gj') {
     const mine = c && c.gid === m.gid;
-    if (mine && c.relay) { if (!c.vparts.has(m.addr)) { addFar(c, m.id, m.addr); sig(m.id, hello(c)); } else if (!o.re) sig(m.id, hello(c, true)); return; }
-    const g = joins.get(m.gid) || new Map(); joins.set(m.gid, g); const known = g.get(m.id), ts = Number(o.ts) || 0; g.set(m.id, { ts, addr: m.addr, name: m.name });
+    if (mine && c.relay) { if (!c.vparts.has(m.addr)) { addFar(c, m.addr); sendAddr(m.addr, hello(c)); } else if (!o.re) sendAddr(m.addr, hello(c, true)); return; }
+    const g = joins.get(m.gid) || new Map(); joins.set(m.gid, g); const known = g.get(m.addr), ts = Number(o.ts) || 0; g.set(m.addr, { ts, name: m.name });
     if (mine && c.stream) {
-      if (known && known.ts !== ts) dropPeer(c, m.id, true);
-      if (!known || known.ts !== ts) sig(m.id, hello(c)); else if (!o.re) sig(m.id, hello(c, true));               // повторяет — значит, не услышал нас
+      if (known && known.ts !== ts) { dropPeer(c, m.addr, true); c.vparts.delete(m.addr); }
+      if (!known || known.ts !== ts) sendAddr(m.addr, hello(c)); else if (!o.re) sendAddr(m.addr, hello(c, true));               // повторяет — значит, не услышал нас
       linkGroup(c);
     }
     return;
   }
   if (o.t === 'gl') {
-    const g = joins.get(m.gid); if (g) g.delete(m.id); if (incoming && incoming.tmp && incoming.gid === m.gid && incoming.id === m.id) { missIncoming(false); return; }
-    if (c && c.gid === m.gid) { c.vparts.delete(m.addr); if (c.voice) c.voice.drop(m.addr); dropPeer(c, m.id); if (call === c) { renderCall(); alone(c); } } return;
+    const g = joins.get(m.gid); if (g) g.delete(m.addr); if (incoming && incoming.tmp && incoming.gid === m.gid && incoming.addr === m.addr) { missIncoming(false); return; }
+    if (c && c.gid === m.gid) { c.vparts.delete(m.addr); if (c.voice) c.voice.drop(m.addr); dropPeer(c, m.addr); if (call === c) { renderCall(); alone(c); } } return;
   }
   if (o.t === 'no' && m.gid) { if (c && c.gid === m.gid && c.invited.delete(m.addr)) { c.note = m.name + ' — ' + t('declined'); renderCall(); alone(c); } return; }
-  if (o.t === 'cam') { const p = c && c.peers.get(m.id); if (p) onCam(c, p, !!o.on); return; }
-  if (o.t === 'no' || o.t === 'bye' || o.t === 'down') {
-    if (incoming && incoming.id === m.id && !incoming.gid) missIncoming(false);
-    else if (c && !c.gid && c.id === m.id && (o.t !== 'down' || c.state === 'ringing')) endCall(false);        // обрыв во время разговора: ждём восстановления (см. watch)
+  if (o.t === 'cam') { const p = c && c.peers.get(m.addr); if (p) onCam(c, p, !!o.on); return; }
+  if (o.t === 'ri' || o.t === 'far') { const p = c && c.peers.get(m.addr); if (p) { if (o.t === 'ri') restart(p); else goFar(c, p, false); } return; }
+  if (o.t === 'no' || o.t === 'bye') {
+    if (incoming && incoming.addr === m.addr && !incoming.gid) missIncoming(false);
+    else if (c && !c.gid && c.addr === m.addr) endCall(false);
     return;
   }
+  if (o.t === 'ice' && !(c && c.peers.has(m.addr))) { strayIce.push({ a: m.addr, o, t: Date.now() }); if (strayIce.length > 60) strayIce.shift(); }     // обогнал предложение
   if (!c) return;
   if (o.t === 'yes') {
-    if (c.gid || c.id !== m.id || c.role !== 'caller' || c.state !== 'ringing') return;
-    if (c.relay) c.vparts.add(c.addr); beginTalk(c); await c.ready; if (call === c && !c.relay) addPeer(c, c.id, c.addr, c.name, true); return;
+    if (c.gid || c.addr !== m.addr || c.role !== 'caller' || c.state !== 'ringing') return;
+    if (c.relay) c.vparts.add(c.addr); beginTalk(c); await c.ready; if (call === c && !c.relay) addPeer(c, c.addr, c.name, true); return;
   }
   if (!['offer', 'answer', 'ice'].includes(o.t) || c.relay || c.state !== 'talk') return;
-  if (c.gid ? !othersOf(c.gid).some((x) => x.addr === m.addr) : c.id !== m.id) return;
+  if (c.gid ? !othersOf(c.gid).some((x) => x.addr === m.addr) : c.addr !== m.addr) return;
   await c.ready; if (call !== c) return;
-  let p = c.peers.get(m.id);
+  let p = c.peers.get(m.addr);
   if (o.t === 'offer') {
-    if (p && p.caller) return; if (!p && c.gid && !(joins.get(c.gid) || new Map()).has(m.id)) return;      // он уже вышел: запоздалое предложение не должно вернуть «призрака»
-    if (!p) p = addPeer(c, m.id, m.addr, m.name, false);
+    if (p && p.caller) return; if (!p && c.gid && !(joins.get(c.gid) || new Map()).has(m.addr)) return;      // он уже вышел: запоздалое предложение не должно вернуть «призрака»
+    if (!p) { if (c.vparts.has(m.addr)) return; p = addPeer(c, m.addr, m.name, false); for (const q of strayIce.splice(0)) if (q.a === m.addr && Date.now() - q.t < 8000) p.pending.push({ candidate: String(q.o.s), sdpMid: q.o.m, sdpMLineIndex: q.o.i }); }
     await p.pc.setRemoteDescription({ type: 'offer', sdp: String(o.s) }); await flushIce(p);
     const v = vtr(p); if (v && c.cam) { if (v.sender.track !== c.cam) await v.sender.replaceTrack(c.cam); v.direction = 'sendrecv'; }
-    const a = await p.pc.createAnswer(); await p.pc.setLocalDescription(a); sig(m.id, { t: 'answer', s: a.sdp });
+    const a = await p.pc.createAnswer(); await p.pc.setLocalDescription(a); sendAddr(m.addr, { t: 'answer', s: a.sdp, n: o.n });
   } else if (!p) return;
-  else if (o.t === 'answer') { if (p.pc.signalingState === 'have-local-offer') { await p.pc.setRemoteDescription({ type: 'answer', sdp: String(o.s) }); await flushIce(p); if (p.again) { p.again = false; offer(p, false); } } }
+  else if (o.t === 'answer') { if (p.pc.signalingState === 'have-local-offer' && (o.n === undefined || o.n === p.n)) {          // ответ на прежнее предложение уже не нужен
+      await p.pc.setRemoteDescription({ type: 'answer', sdp: String(o.s) }); await flushIce(p); if (p.again) { p.again = false; offer(p, false); } } }
   else { const x = { candidate: String(o.s), sdpMid: o.m, sdpMLineIndex: o.i }; if (p.pc.remoteDescription) await p.pc.addIceCandidate(x).catch(() => {}); else p.pending.push(x); }
 }
+const strayIce = [];
 let chain = Promise.resolve();                                                 // сигналы обрабатываются строго по порядку
-window.api.onSignal((m) => { if (m.voice) onSignal(m); else chain = chain.then(() => onSignal(m)).catch(() => {}); });
+let pchain = Promise.resolve();
+window.api.onSignal((m) => { if (m.voice || m.net || m.data !== undefined) onSignal(m); else if (m.pipe) pchain = pchain.then(() => onPipe(m)).catch(() => {}); else chain = chain.then(() => onSignal(m)).catch(() => {}); });
 
-/** Раз в секунду: таймер, ожидание ответа не дольше 50 с, восстановление после обрыва (до 30 с). */
+/** Раз в секунду: таймер, ожидание ответа не дольше 50 с, восстановление после обрыва (до минуты). */
+const PATIENCE = 60000;
 function watch() {
+  if (incoming && S) { if (upTo(incoming.addr)) incoming.gone = 0; else if (!incoming.gone) incoming.gone = Date.now(); else if (Date.now() - incoming.gone > 10000) missIncoming(false); }
   const c = call; if (!c || !S) return;
-  if (c.state === 'ringing') { if (Date.now() - c.at > 50000) endCall(true); return; }
-  const s = Math.floor((Date.now() - c.started) / 1000), el = document.getElementById('ctimer');
-  const up = (id, addr) => (id.startsWith('m:') ? S.contacts.some((x) => x.addr === addr && x.reach >= 0) : S.peers.some((x) => x.id === id && x.connected));
-  if (!c.gid) {
-    if (up(c.id, c.addr)) { if (c.lost) { c.lost = 0; c.peers.forEach(restart); } } else if (!c.lost) c.lost = Date.now(); else if (Date.now() - c.lost > 30000) { endCall(false); return; }
-  } else for (const p of [...c.peers.values()]) { if (up(p.id, p.addr)) { if (p.lost) { p.lost = 0; restart(p); } } else if (!p.lost) p.lost = Date.now(); else if (Date.now() - p.lost > 30000) dropPeer(c, p.id); }
+  if (c.state === 'ringing') { if (upTo(c.addr)) c.gone = 0; else if (!c.gone) c.gone = Date.now(); if (Date.now() - c.at > 50000 || (c.gone && Date.now() - c.gone > 10000)) endCall(true); return; }
+  const s = Math.floor((Date.now() - c.started) / 1000), el = document.getElementById('ctimer'), now = Date.now(); let weak = false;
+  for (const p of [...c.peers.values()]) {
+    const u = upTo(p.addr); if (!u) p.lost = p.lost || now; else if (p.lost) { p.lost = 0; restart(p); }
+    if (p.bad && now - p.bad > 1500) weak = true;
+    if (p.bad && u && now - (p.rs || p.bad) > 4000) restart(p);                                    // путь не нашёлся — пробуем ещё
+    if (p.bad && u && !p.lost && p.caller && now - p.bad > (p.ok ? 20000 : 12000)) { goFar(c, p, true); continue; }
+    if ((p.lost && now - p.lost > PATIENCE) || (p.bad && now - p.bad > PATIENCE + 15000)) { if (!c.gid) { endCall(true); return; } dropPeer(c, p.addr); }
+  }
+  if (!c.gid) { if (upTo(c.addr)) c.lost = 0; else if (!c.lost) c.lost = now; else if (now - c.lost > PATIENCE) { endCall(false); return; } }
   if (c.gid) {
-    for (const a of [...c.vparts]) { const ok = othersOf(c.gid).some((m) => m.addr === a && m.reach >= 0); c.far = c.far || {}; if (ok) delete c.far[a]; else if (Date.now() - (c.far[a] = c.far[a] || Date.now()) > 30000) { c.vparts.delete(a); if (c.voice) c.voice.drop(a); renderCall(); } }
+    for (const a of [...c.vparts]) { const ok = othersOf(c.gid).some((m) => m.addr === a && m.reach >= 0); c.far = c.far || {}; if (ok) delete c.far[a]; else if (Date.now() - (c.far[a] = c.far[a] || Date.now()) > PATIENCE) { c.vparts.delete(a); if (c.voice) c.voice.drop(a); renderCall(); } }
     if (s % 4 === 0 && c.stream) othersOf(c.gid).forEach((m) => { if (m.reach >= 0 && !inCall(c, m.addr) && !c.invited.has(m.addr)) sendAddr(m.addr, hello(c)); });     // вдруг первое «я вошёл» потерялось
     for (const [a, at] of c.invited) if (Date.now() - at > 50000) { c.invited.delete(a); c.note = nameIn(c, a) + ' — ' + t('noanswer'); renderCall(); }
     alone(c); if (call !== c) return;
   }
-  if (el) el.textContent = (c.lost ? t('relink') : t('talk')) + ' · ' + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+  if (el) el.textContent = (c.lost || weak ? t('relink') : t('talk')) + ' · ' + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
 }
 setInterval(watch, 1000);
 
@@ -259,7 +283,7 @@ function callPanel(c) {
   const shut = btn('✖', 'light', () => { c.panel = ''; renderCall(); }, { cls: 'small' });
   if (c.panel === 'add') {
     const l = candidates(c);
-    return h('div', { class: 'cpanel', id: 'addPanel' }, h('div', { class: 'row' }, h('h3', { class: 'grow' }, t('addp')), shut), l.length ? l.map(([a, n, r]) => h('div', { class: 'row' }, h('span', { class: 'grow nm' }, n + (r > 0 ? ' · ' + t('voiceonly') : '')), btn('📞 ' + t('addb'), 'green', () => addToCall(a), { cls: 'small' }))) : h('p', { class: 'note' }, t('addnone')));
+    return h('div', { class: 'cpanel', id: 'addPanel' }, h('div', { class: 'row' }, h('h3', { class: 'grow' }, t('addp')), shut), l.length ? l.map(([a, n, r]) => h('div', { class: 'row' }, h('span', { class: 'grow nm' }, n + (r > 0 && r < WAN ? ' · ' + t('voiceonly') : '')), btn('📞 ' + t('addb'), 'green', () => addToCall(a), { cls: 'small' }))) : h('p', { class: 'note' }, t('addnone')));
   }
   if (c.panel === 'sound') {
     return h('div', { class: 'cpanel', id: 'soundPanel' }, h('div', { class: 'row' }, h('h3', { class: 'grow' }, t('sndwhere')), shut),
@@ -274,7 +298,7 @@ function renderCall() {
   const tiles = [...c.peers.values()].filter((p) => p.vt && p.camOn), video = c.state === 'talk' && (tiles.length > 0 || !!c.cam);
   const kids = [h('div', { class: 'callname' }, (video ? '🎥 ' : c.mode === 'w' ? '🎙 ' : '📞 ') + c.name),
     h('div', { id: 'ctimer' }, c.state === 'ringing' ? t('ringing') : t('talk')),
-    c.gid ? h('div', { class: 'note' }, t('incall') + ': ' + (1 + c.peers.size + c.vparts.size)) : null, c.relay ? h('div', { class: 'note' }, t('viaNet')) : null,
+    c.gid ? h('div', { class: 'note' }, t('incall') + ': ' + (1 + c.peers.size + c.vparts.size)) : null, c.relay ? h('div', { class: 'note' }, t('viaNet')) : c.vparts.size ? h('div', { class: 'note' }, t('viaNode')) : null,
     c.noCam || c.camErr ? h('div', { class: 'note' }, t('nocam')) : null, c.invited.size ? h('div', { class: 'note' }, '📞 ' + t('calling') + ': ' + [...c.invited.keys()].map((a) => nameIn(c, a)).join(', ')) : c.note ? h('div', { class: 'note' }, c.note) : null];
   if (video) {
     const vids = tiles.map((p) => { p.v = p.v || {}; return h('div', { class: 'tile' }, videoEl(p.v, p.remote, true), h('span', null, p.name)); });   // звук — отдельным <audio>

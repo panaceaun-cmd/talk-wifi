@@ -21,6 +21,14 @@ class TalkService : Service() {
         fun watchdog(c: Context, ms: Long = 15 * 60000L) { try { c.getSystemService(AlarmManager::class.java).setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, SystemClock.elapsedRealtime() + ms, alarm(c)) } catch (e: Exception) { } }
         fun cancelWatchdog(c: Context) { try { c.getSystemService(AlarmManager::class.java).cancel(alarm(c)) } catch (e: Exception) { } }
     }
+    // Wi-Fi ↔ мобильный интернет: восстанавливаем связь сразу, не дожидаясь, пока старые соединения «умрут».
+    private var net: android.net.Network? = null
+    private val netCb = object : android.net.ConnectivityManager.NetworkCallback() {
+        private var first = true
+        override fun onAvailable(n: android.net.Network) { val was = net; net = n; if (first) { first = false; return }; if (was != n) Core.ui { Core.netChanged() } }
+        override fun onLost(n: android.net.Network) { if (net == n) net = null; Core.ui { Core.netChanged() } }
+    }
+    override fun onCreate() { super.onCreate(); try { getSystemService(android.net.ConnectivityManager::class.java).registerDefaultNetworkCallback(netCb) } catch (e: Exception) { } }
     private var cpu: PowerManager.WakeLock? = null
     private var wifi: WifiManager.WifiLock? = null
     /** «Всегда на связи»: процессор и Wi-Fi не засыпают при погашенном экране, иначе звонок не дойдёт. */
@@ -60,5 +68,5 @@ class TalkService : Service() {
             try { ServiceCompat.startForeground(this, 1, Notifs.service(this, call), ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE) } catch (e2: Exception) {}
         }
     }
-    override fun onDestroy() { instance = null; try { cpu?.release(); wifi?.release() } catch (e: Exception) { }; cpu = null; wifi = null; super.onDestroy() }
+    override fun onDestroy() { instance = null; try { getSystemService(android.net.ConnectivityManager::class.java).unregisterNetworkCallback(netCb) } catch (e: Exception) { }; try { cpu?.release(); wifi?.release() } catch (e: Exception) { }; cpu = null; wifi = null; super.onDestroy() }
 }

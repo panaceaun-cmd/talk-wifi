@@ -6,7 +6,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const until = async (f, ms = 8000) => { const t = Date.now(); while (!f()) { if (Date.now() - t > ms) throw new Error('timeout: ' + f); await wait(15); } };
 const mk = (nick, myId, dir) => {
   dir = dir || fs.mkdtempSync(path.join(os.tmpdir(), 'tw-')); const x = { nick, myId, dir, notes: [], sig: [], voice: [], pick: null };
-  x.c = new Controller({ dir, safeStorage: null, downloads: path.join(dir, 'dl'), netOpts: { udp: false, myId, tickMs: 150, hbMs: 300 },
+  x.c = new Controller({ dir, safeStorage: null, downloads: path.join(dir, 'dl'), netOpts: { wan: false, udp: false, myId, tickMs: 150, hbMs: 300 },
     host: { push() {}, copy() {}, notify: (t, b) => x.notes.push([t, b]), signal: (m) => (m.voice ? x.voice : x.sig).push(m), pickFile: async () => x.pick } });
   x.c.cmd('start', { nick }); return x;
 };

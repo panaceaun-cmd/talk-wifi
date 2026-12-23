@@ -5,15 +5,15 @@ const W = path.join(__dirname, '../../windows/'), J = process.env.TW_JVM || path
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const until = async (n, f, ms = 20000) => { const t = Date.now(); let v; for (;;) { v = await f(); if (v) return v; if (Date.now() - t > ms) throw new Error('не дождались: ' + n); await wait(150); } };
 const cp = ['app.jar', 'classes', 'ap/android-37/android.jar', 'kotlinc/lib/kotlin-stdlib.jar'].map((x) => path.join(J, x)).join(path.delimiter);
-function phone(nick) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ph-')); const p = spawn('java', ['-Dfile.encoding=UTF-8', '-Dstdout.encoding=UTF-8', '-Dstdin.encoding=UTF-8', '-Dsun.stdout.encoding=UTF-8', '-Dtw.dir=' + dir, '-cp', cp, 'com.talkwifi.MainKt'], { stdio: ['pipe', 'pipe', 'pipe'] });
+function phone(nick, opts = [], dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ph-'))) {
+  const p = spawn('java', ['-Dfile.encoding=UTF-8', '-Dstdout.encoding=UTF-8', '-Dstdin.encoding=UTF-8', '-Dsun.stdout.encoding=UTF-8', '-Dtw.dir=' + dir, ...opts, '-cp', cp, 'com.talkwifi.MainKt'], { stdio: ['pipe', 'pipe', 'pipe'] });
   const q = []; let b = '', err = ''; p.stdout.on('data', (d) => { b += d; let i; while ((i = b.indexOf('\n')) >= 0) { const l = b.slice(0, i); b = b.slice(i + 1); if (l[0] === '@') q.shift()(JSON.parse(l.slice(1))); } }); p.stderr.on('data', (d) => { err += d; });
   const c = async (name, a = {}) => { const r = await new Promise((r) => { q.push(r); p.stdin.write(JSON.stringify({ c: name, ...a }) + '\n'); }); if (r.e) throw new Error(nick + ' ' + name + ': ' + r.e); return r.r; };
   return { nick, dir, p, c, st: async (k) => JSON.parse(await c('st', k ? { k } : {})), err: () => err.split('\n').filter((l) => /CRASH|Exception|at com/.test(l)).join('\n') };
 }
 function pc(nick) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pc-')); const x = { sig: [], voice: [], dir };
-  x.c = new Controller({ dir, safeStorage: null, downloads: dir + '/dl', host: { push() {}, copy() {}, notify() {}, signal: (m) => (m.voice ? x.voice : x.sig).push(m), pickFile: async () => x.pick } }); x.c.start(nick); return x;
+  x.c = new Controller({ dir, safeStorage: null, netOpts: { wan: false }, downloads: dir + '/dl', host: { push() {}, copy() {}, notify() {}, signal: (m) => (m.voice ? x.voice : x.sig).push(m), pickFile: async () => x.pick } }); x.c.start(nick); return x;
 }
 module.exports = { phone, pc, wait, until, Adpcm };
 if (require.main !== module) return;
@@ -51,7 +51,7 @@ if (require.main !== module) return;
   await a.c('frame'); await until('голос на ПК', () => w.voice.length >= 20); assert(Math.max(...Adpcm.decode(new Uint8Array(w.voice[15].data))) > 7000); const e = new Adpcm(), pcm = Int16Array.from({ length: 640 }, (_, i) => 9000 * Math.sin(i / 8)); e.encode(pcm); for (let i = 0; i < 20; i++) w.c.cmd('voice', { addrs: [A], data: e.encode(pcm) }); await until('голос на телефоне', async () => { const s = await a.st(); return s.vgot >= 20 && s.vpeak > 7000; }); await a.c('end'); console.log('OK голос (свой кодек) Android ↔ Windows');
   // «на потом»: ПК выключен, телефон пишет, ПК возвращается
   const dir = w.dir; w.c.shutdown(); await until('ПК ушёл', async () => (await a.st()).conn.filter((x) => x.startsWith('L:')).length === 1); await a.c('text', { k: 'c:' + P, x: 'прочитай позже' }); assert((await a.st('c:' + P)).chat.at(-1).endsWith('⏳'));
-  w.c = new Controller({ dir, safeStorage: null, downloads: dir + '/dl', host: { push() {}, copy() {}, notify() {}, signal: (m) => w.sig.push(m) } }); w.c.start('ПК'); await until('доставлено позже', () => (w.c.d.chats[A] || []).some((m) => m.x === 'прочитай позже'), 40000); await until('✓', async () => (await a.st('c:' + P)).chat.at(-1).endsWith('✓'), 40000); assert(!w.c.verifyQ.length); console.log('OK сообщение «на потом» Android → Windows с ✓, повторное подключение без кода');
+  w.c = new Controller({ dir, safeStorage: null, netOpts: { wan: false }, downloads: dir + '/dl', host: { push() {}, copy() {}, notify() {}, signal: (m) => w.sig.push(m) } }); w.c.start('ПК'); await until('доставлено позже', () => (w.c.d.chats[A] || []).some((m) => m.x === 'прочитай позже'), 40000); await until('✓', async () => (await a.st('c:' + P)).chat.at(-1).endsWith('✓'), 40000); assert(!w.c.verifyQ.length); console.log('OK сообщение «на потом» Android → Windows с ✓, повторное подключение без кода');
   // удаление у обоих
   await a.c('wipe', { k: 'c:' + P }); await until('стёрто', () => !w.c.d.chats[A]); console.log('OK «удалить у обоих»');
   for (const x of [a, b]) if (x.err()) throw new Error('исключения в коде Android:\n' + x.err()); console.log('НАСТОЯЩИЙ КОД ANDROID СОВМЕСТИМ С WINDOWS'); w.c.shutdown(); a.p.kill(); b.p.kill(); process.exit(0);

@@ -44,6 +44,7 @@ object Diag {
         try { if (!batteryOk(c)) out += Problem("d_batt", batteryIntent(c)) } catch (e: Exception) { }
         try { if (!NotificationManagerCompat.from(c).areNotificationsEnabled()) out += Problem("d_notif", Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, c.packageName)) } catch (e: Exception) { }
         try { if (Build.VERSION.SDK_INT >= 34 && !c.getSystemService(NotificationManager::class.java).canUseFullScreenIntent()) out += Problem("d_fsi", Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.parse("package:${c.packageName}"))) } catch (e: Exception) { }
+        if (!Notifs.shadeHidden(c)) out += Problem("d_shade", Notifs.shadeIntent(c))
         if (!granted(c, Manifest.permission.RECORD_AUDIO)) out += Problem("d_mic", Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${c.packageName}")))
     }
     fun check(c: Context): List<Problem> {

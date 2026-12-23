@@ -9,18 +9,19 @@ HERE="$(cd "$(dirname "$0")" && pwd)"; K="$HERE/../app/src/main/java/com/talkwif
 [ -d ap ] || { git clone -q --depth 1 --filter=blob:none --sparse https://github.com/Sable/android-platforms ap; git -C ap sparse-checkout set android-37; }
 rm -rf kt2 classes; mkdir kt2 classes; JAR=ap/android-37/android.jar
 javac -nowarn -d classes -cp $JAR $(find "$HERE/android-src" json/src/main/java -name '*.java')
-for f in Net LanLink Core Call Files Mesh Sealed Secure Ident Store Updater AudioRoute; do cp "$K/$f.kt" kt2/; done
+for f in Wan Pipe Net LanLink Core Call Files Mesh Sealed Secure Ident Store Updater AudioRoute; do cp "$K/$f.kt" kt2/; done
 python3 -I - "$K" <<'P'
 import sys,re
 K=sys.argv[1]
 s=open('kt2/Ident.kt').read()     # вместо Android Keystore — обычный ключ в памяти (тот же алгоритм)
 a=s.index('    private fun pair()'); b=s.index('    fun pub(): ByteArray')
-s=s[:a]+'    private val kp by lazy { KeyPairGenerator.getInstance("EC").apply { initialize(ECGenParameterSpec("secp256r1")) }.generateKeyPair() }\n    private fun pair(): Pair<PrivateKey, PublicKey> = kp.private to kp.public\n'+s[b:]
+s=s[:a]+'    private val kp by lazy { val f = java.io.File(System.getProperty("tw.dir"), "id.key"); if (f.exists()) java.io.ObjectInputStream(f.inputStream()).use { it.readObject() as KeyPair } else KeyPairGenerator.getInstance("EC").apply { initialize(ECGenParameterSpec("secp256r1")) }.generateKeyPair().also { k -> java.io.ObjectOutputStream(f.outputStream()).use { it.writeObject(k) } } }\n    private fun pair(): Pair<PrivateKey, PublicKey> = kp.private to kp.public\n'+s[b:]
 open('kt2/Ident.kt','w').write(s)
 s=open('kt2/Store.kt').read()
 a=s.index('    private fun key()'); b=s.index('    @Synchronized fun writeBlob')
 s=s[:a]+'    private val k: SecretKey = javax.crypto.spec.SecretKeySpec(ByteArray(32), "AES")\n    private fun key() = k\n'+s[b:]
 open('kt2/Store.kt','w').write(s)
+s=open('kt2/LanLink.kt').read(); s=s.replace('        if (running) return\n','        if (running || System.getProperty("tw.nolan") != null) return\n',1); open('kt2/LanLink.kt','w').write(s)     # «другой город»: локальной сети нет
 v=open(K+'/Voice.kt').read(); v=v[:v.index('/** Голос для звонков')]
 v+='''
 class RelayVoice(ctx: Context, val onFrame: (ByteArray) -> Unit) { var muted = false; @Volatile var got = 0; @Volatile var peak = 0
@@ -34,11 +35,11 @@ cat > kt2/Main.kt <<'K'
 package com.talkwifi
 import org.json.JSONObject
 import org.json.JSONArray
-object Notifs { val log = java.util.concurrent.CopyOnWriteArrayList<String>(); fun init(c: Any) {}; fun s(k: String) = k; fun message(a: Any, i: Int, t: String, x: String) = "$t: $x"; fun simple(a: Any, t: String, x: String) = "$t: $x"; fun ring(a: Any, t: String, x: String) = "RING $t"; fun post(c: Any, i: Int, n: String) { log.add(n) }; fun cancel(c: Any, i: Int) {} }
+object Notifs { val log = java.util.concurrent.CopyOnWriteArrayList<String>(); fun init(c: Any) {}; fun s(k: String) = k; fun shadeHidden(a: Any) = true; fun message(a: Any, i: Int, t: String, x: String) = "$t: $x"; fun simple(a: Any, t: String, x: String) = "$t: $x"; fun ring(a: Any, t: String, x: String) = "RING $t"; fun post(c: Any, i: Int, n: String) { log.add(n) }; fun cancel(c: Any, i: Int) {} }
 class TalkService { fun refresh() {}; fun locks() {}; companion object { var instance: TalkService? = null } }
 fun <T> onUi(f: () -> T): T { val r = java.util.concurrent.CompletableFuture<T>(); Core.ui { try { r.complete(f()) } catch (e: Throwable) { r.completeExceptionally(e) } }; return r.get() }
 fun main() {
-  Core.init(android.app.Application()); val c = Core
+  Core.init(android.app.Application()); val c = Core; System.getProperty("tw.wan").let { if (it == null) c.setInet(false) else Wan.servers = it.split(",") }; Files.ASK = 1500
   while (true) { val l = readLine() ?: break; val j = JSONObject(l); val o = JSONObject()
     try { o.put("r", onUi { when (j.getString("c")) {
       "start" -> { c.begin(j.getString("n")); "ok" }
@@ -56,13 +57,16 @@ fun main() {
       "decline" -> { c.declineRing(); "ok" }
       "cands" -> c.callCandidates().joinToString(",") { it.first }
       "frame" -> { val pcm = ShortArray(640) { (9000 * kotlin.math.sin(it / 8.0)).toInt().toShort() }; val e = Adpcm(); repeat(20) { RelayVoice.last!!.onFrame(e.encode(pcm)) }; "ok" }
-      "file" -> { c.files!!.offer(android.net.Uri(j.getString("p")), c.targets(j.getString("k"))); "ok" }
-      "take" -> { val f = c.offerIn!!; c.offerIn = null; c.files!!.accept(f.id, f.fid, f.name, f.size); "ok" }
+      "file" -> { c.files!!.offer(android.net.Uri(j.getString("p")), c.fileTo(j.getString("k"))); "ok" }
+      "take" -> { c.answerOffer(true); "ok" }
       "wipe" -> { c.wipe(j.getString("k"), true); "ok" }
+      "req" -> { c.answerRequest(j.optBoolean("y", true)); "ok" }
+      "net" -> { c.netChanged(); "ok" }
+      "cancel" -> { c.files!!.cancel(c.xfers.first()); "ok" }
       "refresh" -> { c.refreshLinks(); "ok" }
       "quit" -> { kotlin.system.exitProcess(0) }
       else -> JSONObject().put("id", c.myId()).put("me", c.myAddr).put("verify", c.verifyQ.firstOrNull()?.third ?: "").put("state", c.state).put("mode", c.mode).put("ring", c.ringFrom != null).put("gring", c.ringGid ?: "").put("offer", c.offerIn?.name ?: "")
-        .put("conn", JSONArray(c.net?.connected?.toList() ?: listOf<String>())).put("addrs", JSONArray(c.net?.linkAddr?.values?.toList() ?: listOf<String>())).put("groups", JSONArray(c.groups.keys.toList())).put("peersIn", c.peersIn).put("gcall", c.gcall ?: "").put("inv", c.invited.size).put("note", c.callNote).put("cam", c.camOn).put("tmp", c.groups.values.count { it.tmp })
+        .put("conn", JSONArray(c.net?.connected?.toList() ?: listOf<String>())).put("addrs", JSONArray(c.net?.linkAddr?.values?.toList() ?: listOf<String>())).put("groups", JSONArray(c.groups.keys.toList())).put("peersIn", c.peersIn).put("gcall", c.gcall ?: "").put("inv", c.invited.size).put("note", c.callNote).put("req", c.reqs.firstOrNull()?.name ?: "").put("inet", c.inetUp).put("reach", JSONObject(c.contacts.keys.associateWith { c.reach(it) })).put("node", c.viaNode).put("xf", JSONArray(c.xfers.map { JSONObject().put("pos", it.pos).put("st", c.files!!.st(it)).put("n", it.name) })).put("cam", c.camOn).put("tmp", c.groups.values.count { it.tmp })
         .put("vgot", RelayVoice.last?.got ?: 0).put("vpeak", RelayVoice.last?.peak ?: 0).put("log", JSONArray(c.callLog.map { it.dir + ":" + it.mode }))
         .put("chat", if (j.has("k")) JSONArray(c.chat(j.getString("k")).toList().map { it.text + (if (it.mid.isNotEmpty()) c.status(it.mid) else "") }) else JSONArray()).toString()
     } }) } catch (e: Throwable) { o.put("e", (e.cause ?: e).toString()) }

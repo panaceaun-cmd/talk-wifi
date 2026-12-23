@@ -56,7 +56,23 @@ import org.webrtc.SurfaceViewRenderer
 import org.webrtc.VideoTrack
 
 internal val S = mapOf(
-    "ru" to mapOf("nick" to "Ваш ник", "go" to "Войти", "near" to "Рядом", "empty" to "Никого нет рядом…",
+    "ru" to mapOf(
+        "viaInet" to "🌐 через интернет",
+        "inet" to "Связь через интернет",
+        "inetinfo" to "Когда контакт не рядом, сообщения, звонки и файлы идут через интернет (в том числе мобильный). Своего сервера у программы нет: зашифрованные пакеты передают бесплатные общедоступные узлы (HiveMQ, EMQX). Прочитать их они не могут, но видят ваш IP-адрес, размер и время. Постоянная работа этих узлов не гарантируется.",
+        "inet_on" to "🌐 Интернет: на связи",
+        "inet_off" to "🌐 Интернет: нет связи, подключаемся…",
+        "reqT" to "👤 Запрос в контакты",
+        "reqQ" to "хочет общаться с вами. Добавить в контакты? Имя мог написать кто угодно: если сомневаетесь, сверьте отпечаток.",
+        "f_wait" to "ждём связь, продолжим с этого места",
+        "f_ask" to "ждём согласия получателя",
+        "f_big" to "больше 25 МБ: ждём прямую связь или общий Wi-Fi",
+        "relink" to "Связь прервалась, восстанавливаем…",
+        "viaNode" to "Напрямую соединиться не удалось: голос идёт через узел связи, без видео",
+        "share" to "📤 Отправить мой ID",
+        "d_shade" to "Talk Wi-Fi висит в верхней шторке. Нажмите «Скрыть» и выключите там переключатель: звонки и сообщения будут приходить как раньше",
+        "hide" to "Скрыть",
+        "nick" to "Ваш ник", "go" to "Войти", "near" to "Рядом", "empty" to "Никого нет рядом…",
         "in" to "Входящий звонок от", "inw" to "Входящая рация от", "inv" to "Входящий видеозвонок от", "yes" to "Принять", "no" to "Отклонить",
         "hang" to "Завершить", "ring" to "Вызываем…", "talk" to "Идёт разговор", "on" to "в сети", "search" to "поиск…", "msg" to "Сообщение",
         "send" to "Отправить", "back" to "Назад", "hold" to "🎙 ДЕРЖИТЕ И ГОВОРИТЕ", "speak" to "🔴 ГОВОРИТЕ…",
@@ -74,21 +90,37 @@ internal val S = mapOf(
         "relay" to "Работать как ретранслятор", "relayinfo" to "Ваш телефон в фоне передаёт чужие зашифрованные пакеты, чтобы звонки и сообщения доходили дальше. Содержимое он прочитать не может. Расходует батарею и трафик Wi-Fi/Bluetooth.",
         "relayed" to "Передано через вас, КБ:", "delme" to "Удалить у меня", "delboth" to "Удалить у обоих", "tocon" to "👤 В контакты",
         "dq1" to "Удалить переписку и журнал звонков с этим собеседником на этом телефоне?", "dq2" to "Удалить переписку и журнал звонков у вас и попросить собеседника удалить у себя? Если он не в сети, запрос дойдёт позже. Файлы в «Загрузках» не удаляются.",
-        "privnote" to "Контакты, фото, переписка и журнал звонков хранятся только на этом телефоне в зашифрованном виде. Серверов нет.", "novideo" to "Видео работает только с контактами рядом",
+        "privnote" to "Контакты, фото, переписка и журнал звонков хранятся только на этом телефоне в зашифрованном виде.", "novideo" to "Видео работает только с контактами рядом",
         "ready" to "Готовность к звонкам", "r_notif" to "Уведомления разрешены", "r_batt" to "Без ограничений батареи (работа в фоне)", "r_fsi" to "Звонок на заблокированном экране", "fix" to "Исправить", "spk" to "Громкая связь", "vmin" to "Свернуть", "vfull" to "Видео", "cam_on" to "📷 Включить камеру", "cam_off" to "📹 Выкл. камеру", "camerr" to "Камера недоступна", "addp" to "Добавить", "addt" to "Добавить в разговор", "addnone" to "Больше никого нет в сети. Добавить можно контакт или устройство рядом.", "calling" to "Вызываем", "voiceonly" to "только голос", "mic_on" to "🎤 Микрофон", "mic_off" to "🔇 Выключен",
         "d_title" to "Проверка связи", "d_batt" to "Телефон может усыпить программу: звонки не дойдут при погашенном экране", "d_notif" to "Уведомления запрещены: о звонке вы не узнаете", "d_fsi" to "Звонок не покажется на заблокированном экране", "d_mic" to "Нет доступа к микрофону", "awake" to "Всегда на связи", "awakeinfo" to "Телефон принимает звонки и сообщения с погашенным экраном. Расходует больше батареи; если выключить, звонок может не дойти, пока телефон спит.", "oem" to "Открыть «Автозапуск»", "d_perm" to "Нет разрешений «Устройства поблизости» / геолокации: поиск телефонов по Bluetooth не работает", "d_bt" to "Bluetooth выключен", "d_wifi" to "Wi-Fi выключен", "d_loc" to "Геолокация выключена: без неё поиск телефонов по Bluetooth не работает", "d_vpn" to "Включён VPN: он может мешать поиску по Wi-Fi", "d_near" to "Ошибка поиска Bluetooth:", "relayed_near" to "через соседнее устройство (сообщения и голос)",
         "r_oem" to "Если телефон всё равно «засыпает» (Xiaomi, Huawei, Samsung…) — включите автозапуск и снимите ограничения: dontkillmyapp.com",
         "scan" to "📷 Сканировать QR-код", "myqr" to "Мой QR-код: покажите его собеседнику, чтобы он вас добавил",
         "queued" to "Контакт не в сети: сообщение сохранится и будет доставлено позже (⏳ → ✓, до 7 дней).",
         "refresh" to "Обновить связь", "refreshing" to "Обновляем… ищем устройства и контакты",
-        "tagline" to "Чат, звонки и рация без интернета",
+        "tagline" to "Чат, звонки и файлы: рядом без интернета, далеко — через интернет",
         "upd_title" to "Обновление", "upd_ver" to "Версия", "upd_btn" to "Обновить приложение", "upd_checking" to "Проверяем наличие новой версии…", "upd_none" to "Установлена последняя версия",
         "upd_down" to "Скачиваем версию", "upd_ready" to "Готово: подтвердите установку в окне Android.", "upd_perm" to "Разрешите этому приложению устанавливать обновления и вернитесь назад: установка продолжится.",
         "upd_err" to "Не удалось обновиться:", "upd_badkey" to "Эта установка подписана старым временным ключом, поэтому обновить её поверх нельзя. Один раз удалите приложение и установите его заново: github.com/panaceaun-cmd/talk-wifi/releases/latest. Дальше кнопка будет работать.", "upd_norepo" to "Эта сборка сделана не на GitHub, поэтому обновить её кнопкой нельзя.",
         "bg" to "🔋 Разрешить работу в фоне", "quit" to "⏻ Выйти и остановить фон",
         "rem" to "Запомнить устройство (потом без кода)", "trusted" to "Доверенные устройства", "myfp" to "Ваш отпечаток", "none" to "—",
         "alertT" to "⚠ Проверка подлинности не пройдена", "alertQ" to "не смог подтвердить личность. Возможна подмена, соединение разорвано. Если на том устройстве переустановили программу, нажмите зелёную кнопку и сверьте код ещё раз.", "retrust" to "Он переустановил — сверить код", "ok" to "OK"),
-    "en" to mapOf("nick" to "Your nickname", "go" to "Start", "near" to "Nearby", "empty" to "Nobody nearby…",
+    "en" to mapOf(
+        "viaInet" to "🌐 via the internet",
+        "inet" to "Internet connection",
+        "inetinfo" to "When a contact is not nearby, messages, calls and files go over the internet (mobile data too). The app has no server of its own: encrypted packets travel through free public nodes (HiveMQ, EMQX). They cannot read them, but they see your IP address, sizes and times. These nodes come with no guarantee.",
+        "inet_on" to "🌐 Internet: connected",
+        "inet_off" to "🌐 Internet: no link, connecting…",
+        "reqT" to "👤 Contact request",
+        "reqQ" to "wants to talk to you. Add to contacts? Anyone can type any name: if in doubt, compare the fingerprint.",
+        "f_wait" to "waiting for a link, will continue from here",
+        "f_ask" to "waiting for the recipient to accept",
+        "f_big" to "over 25 MB: waiting for a direct link or shared Wi-Fi",
+        "relink" to "Connection lost, reconnecting…",
+        "viaNode" to "A direct connection failed: voice goes through a relay node, no video",
+        "share" to "📤 Send my ID",
+        "d_shade" to "Talk Wi-Fi stays in the notification shade. Tap Hide and turn the switch off there: calls and messages will keep arriving",
+        "hide" to "Hide",
+        "nick" to "Your nickname", "go" to "Start", "near" to "Nearby", "empty" to "Nobody nearby…",
         "in" to "Incoming call from", "inw" to "Walkie-talkie request from", "inv" to "Incoming video call from", "yes" to "Accept", "no" to "Decline",
         "hang" to "Hang up", "ring" to "Calling…", "talk" to "In call", "on" to "online", "search" to "searching…", "msg" to "Message",
         "send" to "Send", "back" to "Back", "hold" to "🎙 HOLD TO TALK", "speak" to "🔴 TALKING…",
@@ -106,14 +138,14 @@ internal val S = mapOf(
         "relay" to "Work as a relay", "relayinfo" to "In the background your phone forwards other people's encrypted packets so calls and messages reach farther. It cannot read the content. Uses battery and Wi-Fi/Bluetooth traffic.",
         "relayed" to "Relayed through you, KB:", "delme" to "Delete for me", "delboth" to "Delete for both", "tocon" to "👤 Add to contacts",
         "dq1" to "Delete the conversation and call log with this person on this phone?", "dq2" to "Delete the conversation and call log here and ask the other person to delete theirs? If they are offline the request arrives later. Files in Downloads are not deleted.",
-        "privnote" to "Contacts, photos, chats and call log are stored only on this phone, encrypted. There are no servers.", "novideo" to "Video works only with contacts nearby",
+        "privnote" to "Contacts, photos, chats and call log are stored only on this phone, encrypted.", "novideo" to "Video works only with contacts nearby",
         "ready" to "Call readiness", "r_notif" to "Notifications allowed", "r_batt" to "No battery restrictions (background work)", "r_fsi" to "Call on the lock screen", "fix" to "Fix", "spk" to "Speaker", "vmin" to "Minimise", "vfull" to "Video", "cam_on" to "📷 Camera on", "cam_off" to "📹 Camera off", "camerr" to "Camera is not available", "addp" to "Add", "addt" to "Add to the call", "addnone" to "Nobody else is online. You can add a contact or a nearby device.", "calling" to "Calling", "voiceonly" to "voice only", "mic_on" to "🎤 Mic on", "mic_off" to "🔇 Mic off",
         "d_title" to "Connection check", "d_batt" to "The phone may put the app to sleep: calls will not arrive with the screen off", "d_notif" to "Notifications are blocked: you will not know about a call", "d_fsi" to "Calls will not show on the lock screen", "d_mic" to "No microphone access", "awake" to "Always reachable", "awakeinfo" to "The phone receives calls and messages with the screen off. Uses more battery; if you turn it off, a call may not arrive while the phone sleeps.", "oem" to "Open Autostart settings", "d_perm" to "No Nearby devices / location permission: finding phones over Bluetooth does not work", "d_bt" to "Bluetooth is off", "d_wifi" to "Wi-Fi is off", "d_loc" to "Location is off: it is needed to find phones over Bluetooth", "d_vpn" to "VPN is on: it may block the Wi-Fi search", "d_near" to "Bluetooth search error:", "relayed_near" to "through a nearby device (messages and voice)",
         "r_oem" to "If your phone still puts the app to sleep (Xiaomi, Huawei, Samsung…) enable autostart and remove limits: dontkillmyapp.com",
         "scan" to "📷 Scan QR code", "myqr" to "My QR code: show it to the other person so they can add you",
         "queued" to "Contact is offline: the message is saved and will be delivered later (⏳ → ✓, up to 7 days).",
         "refresh" to "Refresh connection", "refreshing" to "Refreshing… searching for devices and contacts",
-        "tagline" to "Chat, calls and walkie-talkie without internet",
+        "tagline" to "Chat, calls and files: offline nearby, over the internet far away",
         "upd_title" to "Update", "upd_ver" to "Version", "upd_btn" to "Update the app", "upd_checking" to "Checking for a new version…", "upd_none" to "You have the latest version",
         "upd_down" to "Downloading version", "upd_ready" to "Done: confirm the installation in the Android window.", "upd_perm" to "Allow this app to install updates, then go back: the installation will continue.",
         "upd_err" to "Update failed:", "upd_badkey" to "This copy was signed with an old temporary key and cannot be updated in place. Uninstall it once and install again: github.com/panaceaun-cmd/talk-wifi/releases/latest. After that the button will work.", "upd_norepo" to "This build was not made on GitHub, so it cannot be updated with the button.",
@@ -199,8 +231,8 @@ class MainActivity : ComponentActivity() {
             c.begin(c.nick)
             try { if (!Diag.batteryOk(ctx)) startActivity(Diag.batteryIntent(ctx)) } catch (e: Exception) { }      // один вопрос Android: разрешить работу в фоне
         }
-        val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-            val k = c.open; if (uri != null && k != null) c.files?.offer(uri, c.targets(k))
+        val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            val k = c.open; if (uri != null && k != null) c.files?.offer(uri, c.fileTo(k))
         }
         val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
             val a = editAddr; if (uri != null && a != null) c.setPhoto(a, uri)
@@ -252,7 +284,7 @@ class MainActivity : ComponentActivity() {
                                 Text("⚠️ " + t["d_title"]!!, style = MaterialTheme.typography.titleSmall)
                                 probs.forEach { p -> Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text("• " + t[p.key]!!, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
-                                    p.fix?.let { fx -> GButton({ try { startActivity(fx) } catch (e: Exception) { } }, kind = GKind.Orange, contentPadding = PaddingValues(10.dp, 6.dp)) { Text(t["fix"]!!) } }
+                                    p.fix?.let { fx -> GButton({ try { startActivity(fx) } catch (e: Exception) { } }, kind = GKind.Orange, contentPadding = PaddingValues(10.dp, 6.dp)) { Text(t[if (p.key == "d_shade") "hide" else "fix"]!!) } }
                                 } }
                                 if (nerr.isNotEmpty()) Text("${t["d_near"]} ${nerr.take(120)}", style = MaterialTheme.typography.bodySmall)
                             }
@@ -261,10 +293,10 @@ class MainActivity : ComponentActivity() {
                                     val ok = pid in (c.net?.connected ?: emptySet())
                                     val a = c.addrOf(pid)
                                     Row(Modifier.fillMaxWidth().card().padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                                        TextButton({ draft = ""; c.open = if (a != null && c.contacts.containsKey(a)) "c:$a" else pid }, Modifier.weight(1f)) { Text("💬 $name · ${if (pid.startsWith("m:")) t["relayed_near"]!! else if (ok) t["on"]!! else t["search"]!!}", fontWeight = FontWeight.Bold, color = Color(0xFF111111)) }
+                                        TextButton({ draft = ""; c.open = if (a != null && c.contacts.containsKey(a)) "c:$a" else pid }, Modifier.weight(1f)) { Text("💬 $name · ${if (pid.startsWith("m:")) (if (a != null && c.reach(a) == WAN) t["viaInet"]!! else t["relayed_near"]!!) else if (ok) t["on"]!! else t["search"]!!}", fontWeight = FontWeight.Bold, color = Color(0xFF111111)) }
                                         if (ok && a != null && c.canAdd(a)) { GButton({ c.addContactNearby(pid) }, kind = GKind.Orange, contentPadding = PaddingValues(8.dp, 6.dp)) { Text("👤＋") } }
                                         for ((icon, m) in listOf("📞" to "a", "🎙" to "w", "🎥" to "v")) {
-                                            if (m == "v" && pid.startsWith("m:")) continue
+                                            if (m == "v" && a != null && c.isFar(a)) continue
                                             GButton({ c.ring(pid, m) }, enabled = ok && c.state == "idle", kind = kindOf(m), contentPadding = PaddingValues(8.dp)) { Text(icon) }
                                             Spacer(Modifier.width(3.dp))
                                         }
@@ -295,11 +327,11 @@ class MainActivity : ComponentActivity() {
                                         Avatar(ct.addr, ct.name, 44.dp)
                                         Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
                                             Text(ct.name, style = MaterialTheme.typography.titleSmall)
-                                            Text(if (r == 0) t["direct"]!! else if (r > 0) "${t["viaMesh"]} $r" else t["offl"]!!, style = MaterialTheme.typography.bodySmall)
+                                            Text(if (r == 0) t["direct"]!! else if (r == WAN) t["viaInet"]!! else if (r > 0) "${t["viaMesh"]} $r" else t["offl"]!!, style = MaterialTheme.typography.bodySmall)
                                         }
                                         if (r >= 0 && c.state == "idle") {
                                             for ((icon, m) in listOf("📞" to "a", "🎙" to "w", "🎥" to "v")) {
-                                                if (m == "v" && r > 0) continue
+                                                if (m == "v" && c.isFar(ct.addr)) continue
                                                 GButton({ c.targetFor(ct.addr)?.let { c.ring(it, m) } }, kind = kindOf(m), contentPadding = PaddingValues(8.dp)) { Text(icon) }
                                                 Spacer(Modifier.width(3.dp))
                                             }
@@ -355,6 +387,12 @@ class MainActivity : ComponentActivity() {
                                     Text(t["awakeinfo"]!!, style = MaterialTheme.typography.bodySmall)
                                     HorizontalDivider(Modifier.padding(vertical = 8.dp))
                                     Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text(t["inet"]!!, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                                        Switch(c.inetOn, { c.setInet(it) })
+                                    }
+                                    if (c.inetOn) Text(if (c.inetUp) t["inet_on"]!! else t["inet_off"]!!, style = MaterialTheme.typography.bodySmall)
+                                    Text(t["inetinfo"]!!, Modifier.padding(bottom = 8.dp), style = MaterialTheme.typography.bodySmall)
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
                                         Text(t["relay"]!!, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
                                         Switch(c.relayOn, { c.setRelay(it) })
                                     }
@@ -391,7 +429,7 @@ class MainActivity : ComponentActivity() {
                         if (isC) { Avatar(addr, title, 36.dp); Spacer(Modifier.width(6.dp)) }
                         Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, maxLines = 1)
                         for ((icon, m) in listOf("📞" to "a", "🎙" to "w", "🎥" to "v")) {
-                            if (m == "v" && isC && reach > 0) continue
+                            if (m == "v" && isC && c.isFar(addr ?: "")) continue
                             GButton({
                                 if (isG && g != null) c.ringGroup(g, m)
                                 else if (isC) c.targetFor(addr ?: "")?.let { c.ring(it, m) }
@@ -408,7 +446,7 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                     }
-                    if (isC && reach > 0) Text("${t["viaMesh"]} $reach", style = MaterialTheme.typography.bodySmall)
+                    if (isC && reach > 0) Text(if (reach == WAN) t["viaInet"]!! else "${t["viaMesh"]} $reach", style = MaterialTheme.typography.bodySmall)
                     if (!online) Text(if (ok) t["queued"]!! else t["offline"]!!, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                     LazyColumn(Modifier.weight(1f), state = ls) {
                         items(msgs.toList()) { msg ->
@@ -421,8 +459,19 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                     }
+                    @Suppress("UNUSED_VARIABLE") val xt = c.xferTick
+                    val who = if (g != null) c.memberAddrs(g) else listOfNotNull(addr)
+                    c.xfers.filter { it.addr in who }.forEach { x -> val fs = c.files
+                        if (fs != null) Column(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text((if (x.mine) "📤 " else "📥 ") + x.name + " · ${fs.pct(x)}%" + (if (fs.st(x) == "go") "" else " · " + t["f_" + fs.st(x)]), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                                GButton({ fs.cancel(x) }, kind = GKind.Light, contentPadding = PaddingValues(8.dp, 2.dp)) { Text("✖", color = Color(0xFFD32F2F)) }
+                            }
+                            LinearProgressIndicator(progress = { fs.pct(x) / 100f }, modifier = Modifier.fillMaxWidth())
+                        }
+                    }
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        GButton({ picker.launch("*/*") }, enabled = ok && reach == 0, kind = GKind.Light, contentPadding = PaddingValues(10.dp, 8.dp)) { Text("📎") }
+                        GButton({ picker.launch(arrayOf("*/*")) }, enabled = ok, kind = GKind.Light, contentPadding = PaddingValues(10.dp, 8.dp)) { Text("📎") }
                         OutlinedTextField(draft, { draft = it }, Modifier.weight(1f), placeholder = { Text(t["msg"]!!) }, maxLines = 3)
                         Spacer(Modifier.width(6.dp))
                         GButton({ val x = draft.trim(); if (x.isNotEmpty() && ok) { c.sendText(id, x); draft = "" } }, enabled = ok) { Text(t["send"]!!) }
@@ -455,12 +504,18 @@ class MainActivity : ComponentActivity() {
                 confirmButton = { GButton({ c.acceptRing() }) { Text(t["yes"]!!) } },
                 dismissButton = { GButton(kind = GKind.Red, onClick = { c.declineRing() }) { Text(t["no"]!!) } })
         }
+        c.reqs.firstOrNull()?.let { q ->
+            AlertDialog(onDismissRequest = {}, title = { Text(t["reqT"]!!) },
+                text = { Column { Text("«${q.name}» ${t["reqQ"]}"); Text(Ident.short(Ident.fpFull(android.util.Base64.decode(q.pub, android.util.Base64.NO_WRAP))), style = MaterialTheme.typography.bodySmall) } },
+                confirmButton = { GButton({ c.answerRequest(true) }) { Text(t["yes"]!!) } },
+                dismissButton = { GButton(kind = GKind.Light, onClick = { c.answerRequest(false) }) { Text(t["no"]!!) } })
+        }
         c.offerIn?.let { o ->
             AlertDialog(onDismissRequest = {},
-                title = { Text("📎 ${c.titleFor(o.id)} ${t["filein"]}") },
-                text = { Text("${o.name}\n${o.size / 1024} KB") },
-                confirmButton = { GButton({ c.files?.accept(o.id, o.fid, o.name, o.size); c.offerIn = null }) { Text(t["yes"]!!) } },
-                dismissButton = { GButton(kind = GKind.Light, onClick = { c.files?.reject(o.id, o.fid); c.offerIn = null }) { Text(t["no"]!!) } })
+                title = { Text("📎 ${c.titleFor("m:" + o.addr)} ${t["filein"]}") },
+                text = { Text("${o.name}\n" + (if (o.size > 1048576) "%.1f MB".format(o.size / 1048576.0) else "${maxOf(1, o.size / 1024)} KB")) },
+                confirmButton = { GButton({ c.answerOffer(true) }) { Text(t["yes"]!!) } },
+                dismissButton = { GButton(kind = GKind.Light, onClick = { c.answerOffer(false) }) { Text(t["no"]!!) } })
         }
         wipeAsk?.let { (o, both) ->
             AlertDialog(onDismissRequest = { wipeAsk = null }, title = { Text(if (both) t["delboth"]!! else t["delme"]!!) }, text = { Text(if (both) t["dq2"]!! else t["dq1"]!!) },
@@ -474,10 +529,15 @@ class MainActivity : ComponentActivity() {
         }
         if (addDlg) {
             val near = (c.net?.connected ?: emptySet()).filter { !it.startsWith("m:") && c.net?.pubs?.containsKey(it) == true && c.addrOf(it)?.let { a -> c.canAdd(a) } == true }
-            AlertDialog(onDismissRequest = { addDlg = false }, title = { Text(t["addc"]!!) },
+            // правильный ID добавляется сразу после вставки: кнопку «Добавить» на маленьком экране может закрывать клавиатура
+            fun typed(x: String) { pasteTxt = x; addErr = false; if (x.trim().startsWith("tw1:") && c.addContactById(x)) { addDlg = false; pasteTxt = "" } }
+            AlertDialog(onDismissRequest = { addDlg = false }, modifier = Modifier.imePadding(), title = { Text(t["addc"]!!) },
                 text = { Column(Modifier.verticalScroll(rememberScrollState())) {
                     Text(t["myid"]!!, style = MaterialTheme.typography.bodySmall)
-                    GButton({ clip.setText(AnnotatedString(c.myId())) }, kind = GKind.Light) { Text(t["copy"]!!) }
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        GButton({ try { startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, c.myId()), null)) } catch (e: Exception) { } }) { Text(t["share"]!!) }
+                        GButton({ clip.setText(AnnotatedString(c.myId())) }, kind = GKind.Light) { Text(t["copy"]!!) }
+                    }
                     val qr = remember(c.nick, addDlg) { c.myQr() }
                     if (qr != null) {
                         Text(t["myqr"]!!, style = MaterialTheme.typography.bodySmall)
@@ -488,9 +548,9 @@ class MainActivity : ComponentActivity() {
                             .addOnSuccessListener { bc -> if (bc.rawValue?.let { c.addContactById(it) } == true) addDlg = false else addErr = true }
                             .addOnFailureListener { addErr = true }
                     }) { Text(t["scan"]!!) }
-                    OutlinedTextField(pasteTxt, { pasteTxt = it; addErr = false }, label = { Text(t["pasteid"]!!) }, maxLines = 3, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(pasteTxt, { typed(it) }, label = { Text(t["pasteid"]!!) }, maxLines = 3, modifier = Modifier.fillMaxWidth())
                     if (addErr) Text(t["bad"]!!, color = MaterialTheme.colorScheme.error)
-                    GButton({ clip.getText()?.text?.let { pasteTxt = it; addErr = false } }, kind = GKind.Light) { Text(t["paste"]!!) }
+                    GButton({ clip.getText()?.text?.let { typed(it) } }, kind = GKind.Light) { Text(t["paste"]!!) }
                     if (near.isNotEmpty()) Text(t["near"]!!, Modifier.padding(top = 8.dp), style = MaterialTheme.typography.titleSmall)
                     near.forEach { nid -> Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(c.net?.names?.get(nid) ?: "?", Modifier.weight(1f)); GButton({ c.addContactNearby(nid) }) { Text("＋") } } }
@@ -535,7 +595,7 @@ fun CallPanel(t: Map<String, String>, video: Boolean, full: Boolean, onSize: () 
     val c = Core
     val gn = c.gcall?.let { c.groups[it] }?.let { c.gtitle(it) }
     val who = if (gn != null) "👥 $gn · " else c.peer?.let { c.titleFor(it) + " · " } ?: ""
-    Text(who + (if (c.state == "ringing") t["ring"]!! else t["talk"]!!) + (if (gn != null) " · ${t["gin"]} ${c.peersIn + 1}" else ""), style = MaterialTheme.typography.titleSmall, maxLines = 2)
+    Text(who + (if (c.state == "ringing") t["ring"]!! else if (c.relink) t["relink"]!! else t["talk"]!!) + (if (gn != null) " · ${t["gin"]} ${c.peersIn + 1}" else ""), style = MaterialTheme.typography.titleSmall, maxLines = 2)
     Spacer(Modifier.height(4.dp))
     if (c.state == "talk" && c.mode == "w") {
         Text(t["wmode"]!!, style = MaterialTheme.typography.bodySmall)
@@ -547,6 +607,7 @@ fun CallPanel(t: Map<String, String>, video: Boolean, full: Boolean, onSize: () 
             color = if (c.talking) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
         ) { Box(contentAlignment = Alignment.Center) { Text(if (c.talking) t["speak"]!! else t["hold"]!!, color = MaterialTheme.colorScheme.onPrimary, style = MaterialTheme.typography.titleMedium) } }
     }
+    if (c.viaNode) Text(t["viaNode"]!!, style = MaterialTheme.typography.bodySmall)
     if (c.state == "talk") CallButtons(t)
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         GButton({ c.endCall(true) }, Modifier.weight(1.4f), kind = GKind.Red) { Text(t["hang"]!!, maxLines = 1) }
@@ -583,7 +644,7 @@ fun CallButtons(t: Map<String, String>) {
         val l = c.callCandidates()
         AlertDialog(onDismissRequest = { add = false }, title = { Text(t["addt"]!!) }, text = {
             if (l.isEmpty()) Text(t["addnone"]!!) else LazyColumn(Modifier.heightIn(max = 320.dp)) {
-                items(l) { (a, n) -> GButton({ add = false; c.addToCall(a) }, Modifier.fillMaxWidth().padding(vertical = 3.dp), kind = GKind.Light) { Text("📞 $n" + (if (c.reach(a) > 0) " · ${t["voiceonly"]}" else "")) } }
+                items(l) { (a, n) -> GButton({ add = false; c.addToCall(a) }, Modifier.fillMaxWidth().padding(vertical = 3.dp), kind = GKind.Light) { Text("📞 $n" + (if (c.isFar(a)) " · ${t["voiceonly"]}" else "")) } }
             }
         }, confirmButton = { GButton({ add = false }, kind = GKind.Light) { Text(t["cancel"]!!) } })
     }

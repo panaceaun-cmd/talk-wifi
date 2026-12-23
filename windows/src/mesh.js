@@ -5,7 +5,8 @@ const { Secure } = require('./secure');
 const { Ident } = require('./ident');
 const sealed = require('./sealed');
 
-const RQ = 1, RP = 2, DATA = 3, SEALED = 4, HEAD = 43;
+const RQ = 1, RP = 2, DATA = 3, SEALED = 4, BYE = 5, HEAD = 43;
+const WAN = 99;                                                               // «число переходов» для связи через интернет
 const DAY = 24 * 3600 * 1000;
 
 class Mesh {
@@ -15,10 +16,30 @@ class Mesh {
     this.tickMs = opts.tickMs || 3000;
     this.onJson = () => {}; this.onAudio = () => {}; this.onChange = () => {}; this.onTick = () => {};
     this.routes = new Map(); this.seen = new Map(); this.sess = new Map(); this.pending = new Map(); this.until = new Map();
+    this.wan = null; this.wr = new Map(); this.wrqAt = new Map(); this.left = new Map();                   // связь через интернет: адрес -> до какого времени считаем его в сети
     this.rqAt = new Map(); this.probeAt = new Map(); this.carried = new Map(); this.wStart = 0; this.wCnt = 0;
   }
   neighbors() { return [...this.net.connected].filter((x) => !x.startsWith('m:')); }
-  route(a) { const r = this.routes.get(a); return r && r.exp > Date.now() ? r : null; }
+  /** Путь к контакту: рядом → через цепочку устройств → через интернет. */
+  near(a) { const r = this.routes.get(a); return r && r.exp > Date.now() ? r : null; }
+  route(a) { return this.near(a) || ((this.wr.get(a) || 0) > Date.now() && this.wan && this.wan.up ? { via: 'W', hops: WAN, exp: this.wr.get(a) } : null); }
+  _tx(r, dst, b, o) { if (r.via === 'W') this.wan.send(dst, b, o); else this.net.sendBin(r.via, b); }
+  // ---- интернет ----
+  _wrq(a) { if (this.wan && this.wan.up) { this.wrqAt.set(a, Date.now()); const p = this._pkt(RQ, 1, this.me, a, Buffer.alloc(0)); this._see(Mesh._pid(p)); this.wan.send(a, p); } }
+  /** Интернет появился или пропал. */
+  onWan() { if (this.wan && this.wan.up) for (const a of Object.keys(this.contacts())) this._wrq(a); this.refresh(); }
+  bye() { if (this.wan) for (const a of Object.keys(this.contacts())) if (this.wr.has(a)) this.wan.send(a, this._pkt(BYE, 1, this.me, a, Buffer.alloc(0))); }
+  handleWan(a, b, live) {
+    if (b.length < HEAD || b.toString('hex', 2, 18) !== a || b.toString('hex', 18, 34) !== this.me || this._see(Mesh._pid(b))) return;
+    const kind = b[0]; if (kind === SEALED) { this._openSealed(a, b.subarray(HEAD)); return; }
+    if (!live) return;                                                       // лежало на узле, пока нас не было: устарело
+    if (kind === BYE) { this.wr.delete(a); this.left.set(a, Date.now()); this.refresh(); return; }
+    if (Date.now() - (this.left.get(a) || 0) < 1500) { if (kind === RQ) setTimeout(() => this._wrq(a), 1600); return; }      // запоздалое по второму узлу не должно «оживить» ушедшего
+    const fresh = !this.wr.has(a); this.wr.set(a, Date.now() + 75000);
+    if (kind === RQ) { this.wan.send(a, this._pkt(RP, 1, this.me, a, Buffer.alloc(0))); if (fresh) this.pump(a); }
+    else if (kind === RP) this.pump(a); else if (kind === DATA) this._data(a, b.subarray(HEAD));
+    this.refresh();
+  }
   hops(a) { const r = this.route(a); return r ? r.hops : null; }
   isDirect(a) { for (const [id, x] of this.net.linkAddr) if (x === a && this.net.connected.has(id)) return true; return false; }
   _see(pid) { if (this.seen.has(pid)) return true; this.seen.set(pid, 1); if (this.seen.size > 4000) this.seen.delete(this.seen.keys().next().value); return false; }
@@ -44,14 +65,15 @@ class Mesh {
     for (const [a, u] of this.until) if (u < t) { this.until.delete(a); this.pending.delete(a); }
     for (const a of [...this.pending.keys()]) this.pump(a);
     for (const a of Object.keys(this.contacts())) {
-      const r = this.route(a), st = this.sess.get(a);
-      if ((!r || (r.exp !== Infinity && r.exp - t < 60000)) && t - (this.probeAt.get(a) || 0) > 15000) { this.probeAt.set(a, t); this._sendRq(a); }
-      if (r && !(st && st.authed)) this.pump(a);
+      const n = this.near(a), st = this.sess.get(a), alive = (this.wr.get(a) || 0) > t; if (!alive) this.wr.delete(a);
+      if (t - (this.wrqAt.get(a) || 0) > (alive ? 30000 : 90000)) this._wrq(a);
+      if ((!n || (n.exp !== Infinity && n.exp - t < 60000)) && t - (this.probeAt.get(a) || 0) > 15000) { this.probeAt.set(a, t); this._sendRq(a); }
+      if (this.route(a) && !(st && st.authed)) this.pump(a);
     }
     for (const [k, c] of [...this.carried]) {
       if (c.exp < t) { this.carried.delete(k); continue; }
       const dst = c.b.toString('hex', 18, 34);
-      if (this.route(dst)) { this._forward(c.b, dst); this.carried.delete(k); }
+      if (this.near(dst)) { this._forward(c.b, dst); this.carried.delete(k); }
     }
     this.refresh(); this.onTick();
   }
@@ -61,14 +83,14 @@ class Mesh {
     for (const c of this.carried.values()) if (c.exp > t && this._canRelay(c.b.length)) this.net.sendBin(id, Mesh._hop(c.b, c.b[1], c.b[42]));
     this.refresh();
   }
-  onLinkDown(id) { for (const [a, r] of this.routes) if (r.via === id) this.routes.delete(a); this.refresh(); }
+  onLinkDown(id) { for (const [a, r] of this.routes) if (r.via === id) { this.routes.delete(a); if (this.contacts()[a]) { this._sendRq(a); this._wrq(a); this.pump(a); } } this.refresh(); }     // связь рядом пропала — сразу ищем другой путь
   refreshAll() {
     for (const [a, r] of this.routes) if (r.exp !== Infinity) this.routes.delete(a);
-    this.rqAt.clear(); this.probeAt.clear();
+    this.rqAt.clear(); this.probeAt.clear(); this.onWan();
     for (const a of Object.keys(this.contacts())) { const st = this.sess.get(a); if (st && !st.authed) this.sess.delete(a); this.pump(a); }
     this.refresh();
   }
-  forget(a) { this.sess.delete(a); this.pending.delete(a); this.until.delete(a); this.refresh(); }
+  forget(a) { this.wr.delete(a); this.wrqAt.delete(a); this.sess.delete(a); this.pending.delete(a); this.until.delete(a); this.refresh(); }
 
   // ---- приём ----
   handle(from, b) {
@@ -79,7 +101,7 @@ class Mesh {
     if (!old || (old.exp !== Infinity && (old.exp < Date.now() || hops + 1 <= old.hops))) this.routes.set(src, { via: from, hops: hops + 1, exp: Date.now() + 120000 });
     const mine = dst === this.me;
     if (kind === RQ) {
-      if (mine) { const r = this.contacts()[src] && this.route(src); if (r) this.net.sendBin(r.via, this._pkt(RP, 12, this.me, src, Buffer.alloc(0))); }   // отвечаем только контактам
+      if (mine) { const r = this.contacts()[src] && this.near(src); if (r) this.net.sendBin(r.via, this._pkt(RP, 12, this.me, src, Buffer.alloc(0))); }   // отвечаем только контактам
       else if (ttl > 1 && this._canRelay(b.length)) for (const n of this.neighbors()) if (n !== from) this.net.sendBin(n, Mesh._hop(b, ttl, hops));
     } else if (kind === RP) { if (mine) { this.pump(src); this.refresh(); } else this._forward(b, dst); }
     else if (kind === DATA) { if (mine) this._data(src, b.subarray(HEAD)); else this._forward(b, dst); }
@@ -87,11 +109,11 @@ class Mesh {
   }
   _forward(b, dst) {
     if (b[1] <= 1 || !this._canRelay(b.length)) return;
-    const r = this.route(dst); if (r) this.net.sendBin(r.via, Mesh._hop(b, b[1], b[42]));
+    const r = this.near(dst); if (r) this.net.sendBin(r.via, Mesh._hop(b, b[1], b[42]));
   }
   _relayOrCarry(b, dst, from, pid) {
     if (!this.relay || b[1] <= 1) return;
-    const r = this.route(dst);
+    const r = this.near(dst);
     if (r && r.via !== from) { this._forward(b, dst); return; }
     if (this.carried.size >= 100) this.carried.delete(this.carried.keys().next().value);
     this.carried.set(pid, { b: Buffer.from(b), exp: Date.now() + DAY });
@@ -99,11 +121,12 @@ class Mesh {
   _openSealed(src, payload) {
     const c = this.contacts()[src]; if (!c) return;                          // от незнакомых адресов ничего не принимаем
     const j = sealed.open(payload, Buffer.from(c.pub, 'base64'), this.ident);
-    if (j && ['chat', 'gm', 'g', 'ack'].includes(j.t)) this.onJson(src, j);
+    if (j && ['chat', 'gm', 'g', 'ack', 'fo', 'fn', 'fx'].includes(j.t)) this.onJson(src, j);
   }
   sendSealed(dst, payload) {
     const p = this._pkt(SEALED, 30, this.me, dst, payload); this._see(Mesh._pid(p));
-    const r = this.route(dst); if (r) this.net.sendBin(r.via, p); else for (const n of this.neighbors()) this.net.sendBin(n, p);
+    const r = this.near(dst); if (r) this.net.sendBin(r.via, p); else for (const n of this.neighbors()) this.net.sendBin(n, p);
+    if (this.wan && (!r || r.exp !== Infinity)) this.wan.send(dst, p, { keep: true });      // и через интернет: узел сохранит, если получателя пока нет; повтор он отбросит
   }
   _data(src, p) {
     const c = this.contacts()[src]; if (!c || !p.length) return;
@@ -132,9 +155,9 @@ class Mesh {
   }
 
   // ---- отправка ----
-  _sendData(dst, payload) { const r = this.route(dst); if (r) this.net.sendBin(r.via, this._pkt(DATA, 12, this.me, dst, payload)); }
+  _sendData(dst, payload, o) { const r = this.route(dst); if (r) this._tx(r, dst, this._pkt(DATA, 12, this.me, dst, payload), o); }
   _sendHk(dst, st) { st.hkSent = true; this._sendData(dst, Buffer.concat([Buffer.from([0]), st.s.pubDer])); }
-  _sendEnc(dst, st, tag, body) { this._sendData(dst, Buffer.concat([Buffer.from([1]), st.s.encrypt(Buffer.concat([Buffer.from([tag]), body]))])); }
+  _sendEnc(dst, st, tag, body, o) { this._sendData(dst, Buffer.concat([Buffer.from([1]), st.s.encrypt(Buffer.concat([Buffer.from([tag]), body]))]), o); }
   _sendId(dst, st, re) {
     st.idSent = true;
     this._sendEnc(dst, st, 0x4a, Buffer.from(JSON.stringify({ t: 'id', ...(re ? { re: 1 } : {}), k: this.ident.pub().toString('base64'), sig: this.ident.sign(st.s.signData()).toString('base64') })));
@@ -148,7 +171,7 @@ class Mesh {
   /** Найти маршрут → обменяться ключами → проверить подпись → отправить накопленное. */
   pump(dst) {
     if (!this.contacts()[dst] || this.isDirect(dst)) return;
-    if (!this.route(dst)) { this._sendRq(dst); return; }
+    if (!this.route(dst)) { this._sendRq(dst); if (Date.now() - (this.wrqAt.get(dst) || 0) > 5000) this._wrq(dst); return; }
     let st = this.sess.get(dst);
     if (!st) { st = { s: new Secure(), authed: false, idSent: false, hkSent: false }; this.sess.set(dst, st); }
     if (!st.s.ready) { this._sendHk(dst, st); return; }
@@ -158,14 +181,14 @@ class Mesh {
   sendJson(dst, j) {
     if (!this.contacts()[dst]) return;
     const body = Buffer.from(JSON.stringify(j)), st = this.sess.get(dst);
-    if (st && st.authed && this.route(dst)) { this._sendEnc(dst, st, 0x4a, body); return; }
+    if (st && st.authed && this.route(dst)) { this._sendEnc(dst, st, 0x4a, body, { bulk: j.t === 'fc' }); return; }
     if (j.t === 'chat' || j.t === 'wipe') {
       const q = this.pending.get(dst) || []; if (q.length < 50) q.push(body);
       this.pending.set(dst, q); this.until.set(dst, Date.now() + 90000);
     }
     this.pump(dst);
   }
-  sendAudio(dst, frame) { const st = this.sess.get(dst); if (st && st.authed && this.route(dst)) this._sendEnc(dst, st, 0x41, frame); }
+  sendAudio(dst, frame) { const st = this.sess.get(dst); if (st && st.authed && this.route(dst)) this._sendEnc(dst, st, 0x41, frame, { bulk: true }); }
 
   /** Контакты, до которых есть защищённый путь, попадают в список подключённых как «m:адрес». */
   refresh() {
@@ -176,4 +199,4 @@ class Mesh {
     this.onChange();
   }
 }
-module.exports = { Mesh };
+module.exports = { Mesh, WAN };

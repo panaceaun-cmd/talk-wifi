@@ -10,17 +10,19 @@ class IceCandidate(@JvmField val sdpMid: String, @JvmField val sdpMLineIndex: In
 class SessionDescription(@JvmField val type: Type, @JvmField val description: String) { enum class Type { OFFER, ANSWER } }
 interface SdpObserver { fun onCreateSuccess(d: SessionDescription); fun onSetSuccess(); fun onCreateFailure(e: String?); fun onSetFailure(e: String?) }
 class MediaConstraints { @JvmField val mandatory = ArrayList<KeyValuePair>(); class KeyValuePair(a: String, b: String) }
-class DataChannel
+class DataChannel { enum class State { CONNECTING, OPEN, CLOSING, CLOSED }; class Init; class Buffer(@JvmField val data: java.nio.ByteBuffer, @JvmField val binary: Boolean); interface Observer { fun onBufferedAmountChange(n: Long); fun onStateChange(); fun onMessage(b: Buffer) }; fun registerObserver(o: Observer) {}; fun unregisterObserver() {}; fun state() = State.CONNECTING; fun send(b: Buffer) = true; fun close() {} }
 class PeerConnection {
   enum class SdpSemantics { UNIFIED_PLAN }
   enum class ContinualGatheringPolicy { GATHER_CONTINUALLY }
-  enum class IceConnectionState { FAILED, DISCONNECTED }
+  enum class IceConnectionState { CONNECTED, COMPLETED, FAILED, DISCONNECTED }
   enum class SignalingState; enum class IceGatheringState
-  class IceServer
+  class IceServer { class B { fun createIceServer() = IceServer() }; companion object { @JvmStatic fun builder(u: String) = B() } }
   class RTCConfiguration(l: List<IceServer>) { @JvmField var sdpSemantics = SdpSemantics.UNIFIED_PLAN; @JvmField var continualGatheringPolicy = ContinualGatheringPolicy.GATHER_CONTINUALLY }
   interface Observer { fun onIceCandidate(c: IceCandidate); fun onIceConnectionChange(s: IceConnectionState); fun onTrack(t: RtpTransceiver) {}; fun onAddTrack(r: RtpReceiver, s: Array<out MediaStream>) {}; fun onSignalingChange(s: SignalingState); fun onIceConnectionReceivingChange(b: Boolean); fun onIceGatheringChange(s: IceGatheringState); fun onIceCandidatesRemoved(c: Array<out IceCandidate>); fun onAddStream(s: MediaStream); fun onRemoveStream(s: MediaStream); fun onDataChannel(d: DataChannel); fun onRenegotiationNeeded() }
   val transceivers: List<RtpTransceiver> = ArrayList()
   fun addTransceiver(t: MediaStreamTrack.MediaType, i: RtpTransceiver.RtpTransceiverInit) = RtpTransceiver()
+  fun createDataChannel(n: String, i: DataChannel.Init) = DataChannel()
+  fun setConfiguration(c: RTCConfiguration) = true
   fun addTrack(t: MediaStreamTrack, l: List<String>) {}
   fun createOffer(o: SdpObserver, c: MediaConstraints) {}
   fun createAnswer(o: SdpObserver, c: MediaConstraints) {}

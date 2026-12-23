@@ -10,7 +10,7 @@ const texts = () => nodes().map((n) => n.t).filter(Boolean); const tapNode = (n)
 const tap = (re, ms = 40000) => until('на телефоне ' + re, () => { const n = nodes().find((x) => re.test(x.t)); if (n) { tapNode(n); return true; } return false; }, ms).catch((e) => { throw new Error(e.message + ' | на экране: ' + texts().join(' / ').slice(0, 700)); });
 const procs = [];
 async function open(nick, port) {
-  procs.push(spawn(electron, [W, '--no-sandbox', '--remote-debugging-port=' + port, '--use-fake-device-for-media-stream'], { env: { ...process.env, TALKWIFI_DATA: fs.mkdtempSync(path.join(os.tmpdir(), 'twc-')) }, stdio: 'ignore' }));
+  procs.push(spawn(electron, [W, '--no-sandbox', '--remote-debugging-port=' + port, '--use-fake-device-for-media-stream'], { env: { ...process.env, TALKWIFI_WAN: "off", TALKWIFI_DATA: fs.mkdtempSync(path.join(os.tmpdir(), "twc-")) }, stdio: 'ignore' }));
   const page = await until('окно ' + nick, async () => { try { return (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find((x) => x.type === 'page'); } catch (e) { return null; } });
   const ws = new WebSocket(page.webSocketDebuggerUrl); await new Promise((r) => { ws.onopen = r; }); let n = 0; const w = new Map(); ws.onmessage = (e) => { const m = JSON.parse(e.data); if (m.id) w.get(m.id)(m); };
   const js = async (x) => { const m = await new Promise((r) => { w.set(++n, r); ws.send(JSON.stringify({ id: n, method: 'Runtime.evaluate', params: { expression: x, awaitPromise: true, returnByValue: true } })); }); if (m.result.exceptionDetails) throw new Error(nick + ': ' + x.slice(0, 90) + ' → ' + (m.result.exceptionDetails.exception?.description || '')); return m.result.result.value; };

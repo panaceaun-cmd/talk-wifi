@@ -1,7 +1,19 @@
 'use strict';
 /* Окно Talk Wi-Fi: список рядом, контакты, чат, звонки (WebRTC). Всё, что приходит от других устройств, выводится как текст (не как HTML). */
 const T = {
-  ru: { tagline: 'Чат, звонки и рация без интернета', nick: 'Ваш ник', go: 'Войти', near: 'Рядом', empty: 'Никого нет рядом…', tab_near: 'Рядом', tab_con: 'Контакты', tab_more: 'Ещё',
+  ru: { tagline: 'Чат, звонки и файлы: рядом без интернета, далеко — через интернет',
+    viaInet: "через интернет",
+    viaNode: "Соединиться напрямую через интернет не удалось: голос идёт через узел связи, без видео",
+    inet: "Связь через интернет",
+    inetinfo: "Когда контакт не рядом, сообщения, звонки и файлы идут через интернет. Своего сервера у программы нет: зашифрованные пакеты передают бесплатные общедоступные узлы (HiveMQ, EMQX). Прочитать их они не могут, но видят ваш IP-адрес, размер и время. Постоянная работа этих узлов не гарантируется.",
+    inet_on: "🌐 интернет: на связи",
+    inet_off: "🌐 интернет: нет связи, подключаемся…",
+    reqT: "👤 Запрос в контакты",
+    reqQ: "хочет общаться с вами. Добавить в контакты? Имя мог написать кто угодно: если сомневаетесь, сверьте отпечаток.",
+    f_wait: "ждём связь, продолжим с этого места",
+    f_ask: "ждём согласия получателя",
+    f_big: "больше 25 МБ: ждём прямую связь или общий Wi-Fi",
+    f_cancel: "Отменить передачу", nick: 'Ваш ник', go: 'Войти', near: 'Рядом', empty: 'Никого нет рядом…', tab_near: 'Рядом', tab_con: 'Контакты', tab_more: 'Ещё',
     refresh: 'Обновить связь', refreshing: 'Обновляем… ищем устройства и контакты', on: 'в сети', search: 'поиск…', offline: 'Нет связи — ждём восстановления',
     nocon: 'Контактов пока нет. Добавьте человека по ID или из списка «Рядом».', addc: '＋ Контакт', myid: 'Мой ID (отправьте его контакту любым способом)', copy: 'Копировать', paste: 'Вставить',
     pasteid: 'ID контакта', add: 'Добавить', bad: 'Неверный ID', fromnear: 'Рядом (подключены)', edit: 'Контакт', name: 'Имя', save: 'Сохранить', cancel: 'Отмена', delc: 'Удалить контакт',
@@ -12,14 +24,26 @@ const T = {
     vt: '🔒 Подтвердите подключение', vq: 'Код должен совпадать на обоих устройствах:', vy: 'Совпадает', vn: 'Не совпадает', rem: 'Запомнить устройство (потом без кода)',
     alertT: '⚠ Проверка подлинности не пройдена', alertQ: 'не смог подтвердить личность. Возможна подмена, соединение разорвано. Если на том устройстве переустановили программу, нажмите зелёную кнопку и сверьте код ещё раз.', retrust: 'Он переустановил — сверить код', ok: 'OK',
     fp: 'Ваш отпечаток', trusted: 'Доверенные устройства', none: '—', clear: '🗑 Очистить всю историю', clq: 'Удалить всю переписку с этого компьютера?', encOn: 'Данные на компьютере зашифрованы средствами Windows.', encOff: '⚠ Шифрование Windows недоступно: данные хранятся без шифрования.',
-    privnote: 'Контакты и переписка хранятся только на этом компьютере. Серверов нет. Связь идёт по общей Wi-Fi сети.', back: 'Назад', nocam: 'Камера недоступна — звонок только со звуком.',
+    privnote: 'Контакты и переписка хранятся только на этом компьютере. Рядом связь идёт по общей Wi-Fi сети, далеко — через интернет (если включено).', back: 'Назад', nocam: 'Камера недоступна — звонок только со звуком.',
     upd_title: 'Обновление', upd_ver: 'Версия', upd_btn: 'Обновить приложение', upd_restart: 'Перезапустить и установить', upd_checking: 'Проверяем наличие новой версии…', upd_none: 'Установлена последняя версия', upd_down: 'Скачиваем версию', upd_ready: 'Скачано. Программа сейчас сама перезапустится с новой версией (если идёт разговор — после него).', upd_portable: 'Это версия без установки: кнопка откроет страницу, где можно скачать новую.', upd_dev: 'Обновление недоступно в этой сборке (запуск из исходников или сборка не через GitHub).', upd_err: 'Не удалось обновиться:',
     firewall: 'При первом запуске Windows спросит про доступ к сети — разрешите «частные сети».',
     tab_calls: 'Звонки', nocalls: 'Звонков пока нет', clearcalls: 'Очистить журнал звонков', groups: 'Группы', nogroups: 'Групп пока нет', newg: '＋ Новая группа', gname: 'Название группы', pick: 'Участники (контакты и устройства рядом):', create: 'Создать', nopick: 'Сначала добавьте контакт или подключитесь к кому-нибудь рядом.', delg: 'Удалить группу у меня', dqg: 'Удалить группу и её переписку на этом компьютере?',
     via: 'через сеть, переходов:', queued: 'Не в сети: сообщение сохранится и будет доставлено позже (⏳ → ✓, до 7 дней).', nokey: 'Не в сети. Писать «на потом» можно только контактам, с которыми вы уже соединялись.', viaNet: 'Звонок идёт через сеть устройств (только голос)', incall: 'Участников в звонке', mute: 'Микрофон', unmute: 'Микрофон выключен', camon: 'Включить камеру', camoff: 'Выключить камеру', snd: 'Громкая связь', sndwhere: 'Куда выводить звук', sndout: 'Устройство', vol: 'Громкость', addp: 'Добавить в разговор', addb: 'Позвать', addnone: 'Больше никого нет в сети. Добавить можно контакт или устройство рядом.', voiceonly: 'только голос', calling: 'Вызываем', declined: 'не может ответить', noanswer: 'не отвечает', relink: 'Связь прервалась, восстанавливаем…', 
     filein: 'хочет отправить файл', openf: '📂 Папка с файлами', photo: '📷 Фото', rmphoto: 'Убрать фото', myqr: 'Мой QR-код: отсканируйте его телефоном (Контакты → ＋ Контакт → Сканировать)', micErr: 'Нет доступа к микрофону. Проверьте, что он подключён и разрешён: Параметры Windows → Конфиденциальность → Микрофон.', from: 'Звонит',
     relay: 'Работать как ретранслятор', relayinfo: 'Компьютер передаёт чужие зашифрованные пакеты дальше, чтобы сообщения и звонки доходили до тех, кто далеко. Прочитать их он не может.', relayed: 'Передано через вас, КБ', auto: 'Запускать вместе с Windows (значок возле часов)', nosleep: 'Не давать компьютеру уснуть, пока он включён в розетку (спящий не примет звонок)', trayinfo: 'Крестик прячет окно в значок возле часов: звонки и сообщения продолжают приходить. Полный выход — правой кнопкой по значку → «Выйти».', quit: '⏻ Отключиться от сети' },
-  en: { tagline: 'Chat, calls and walkie-talkie without internet', nick: 'Your nickname', go: 'Start', near: 'Nearby', empty: 'Nobody nearby…', tab_near: 'Nearby', tab_con: 'Contacts', tab_more: 'More',
+  en: { tagline: 'Chat, calls and files: offline nearby, over the internet far away',
+    viaInet: "via the internet",
+    viaNode: "A direct internet connection failed: voice goes through a relay node, no video",
+    inet: "Internet connection",
+    inetinfo: "When a contact is not nearby, messages, calls and files go over the internet. The app has no server of its own: encrypted packets travel through free public nodes (HiveMQ, EMQX). They cannot read them, but they see your IP address, sizes and times. These nodes come with no guarantee.",
+    inet_on: "🌐 internet: connected",
+    inet_off: "🌐 internet: no link, connecting…",
+    reqT: "👤 Contact request",
+    reqQ: "wants to talk to you. Add to contacts? Anyone can type any name: if in doubt, compare the fingerprint.",
+    f_wait: "waiting for a link, will continue from here",
+    f_ask: "waiting for the recipient to accept",
+    f_big: "over 25 MB: waiting for a direct link or shared Wi-Fi",
+    f_cancel: "Cancel transfer", nick: 'Your nickname', go: 'Start', near: 'Nearby', empty: 'Nobody nearby…', tab_near: 'Nearby', tab_con: 'Contacts', tab_more: 'More',
     refresh: 'Refresh connection', refreshing: 'Refreshing… searching for devices and contacts', on: 'online', search: 'searching…', offline: 'No link — waiting to reconnect',
     nocon: 'No contacts yet. Add a person by ID or from Nearby.', addc: '＋ Contact', myid: 'My ID (send it to a contact any way you like)', copy: 'Copy', paste: 'Paste',
     pasteid: 'Contact ID', add: 'Add', bad: 'Invalid ID', fromnear: 'Nearby (connected)', edit: 'Contact', name: 'Name', save: 'Save', cancel: 'Cancel', delc: 'Delete contact',
@@ -30,7 +54,7 @@ const T = {
     vt: '🔒 Confirm connection', vq: 'The code must match on both devices:', vy: 'It matches', vn: 'Does not match', rem: 'Remember device (no code next time)',
     alertT: '⚠ Authentication failed', alertQ: 'could not prove its identity. It may be an impostor; the connection was dropped. If the app was reinstalled on that device, press the green button and compare the code again.', retrust: 'Reinstalled — compare code', ok: 'OK',
     fp: 'Your fingerprint', trusted: 'Trusted devices', none: '—', clear: '🗑 Clear all history', clq: 'Delete all conversations from this computer?', encOn: 'Data on this computer is encrypted with Windows.', encOff: '⚠ Windows encryption is unavailable: data is stored unencrypted.',
-    privnote: 'Contacts and chats are stored only on this computer. There are no servers. Communication goes over the shared Wi-Fi network.', back: 'Back', nocam: 'Camera unavailable — audio-only call.',
+    privnote: 'Contacts and chats are stored only on this computer. Nearby, the link uses the shared Wi-Fi network; far away, the internet (if enabled).', back: 'Back', nocam: 'Camera unavailable — audio-only call.',
     upd_title: 'Update', upd_ver: 'Version', upd_btn: 'Update the app', upd_restart: 'Restart and install', upd_checking: 'Checking for a new version…', upd_none: 'You have the latest version', upd_down: 'Downloading version', upd_ready: 'Downloaded. The app will now restart with the new version (after the call, if there is one).', upd_portable: 'This is the portable version: the button opens the page with the new one.', upd_dev: 'Updating is unavailable in this build (run from source or not built on GitHub).', upd_err: 'Update failed:',
     firewall: 'On first start Windows will ask about network access — allow "private networks".',
     tab_calls: 'Calls', nocalls: 'No calls yet', clearcalls: 'Clear call log', groups: 'Groups', nogroups: 'No groups yet', newg: '＋ New group', gname: 'Group name', pick: 'Members (contacts and nearby devices):', create: 'Create', nopick: 'First add a contact or connect to someone nearby.', delg: 'Delete group for me', dqg: 'Delete the group and its messages on this computer?',
@@ -85,7 +109,7 @@ function loginView() {
 }
 const ICONS = { a: '📞', w: '🎙', v: '🎥' };
 function callButtons(addr, link, name) {
-  return ['a', 'w', 'v'].map((m) => btn(ICONS[m], kindOf(m), (e) => { e.stopPropagation(); if (link) ring(addr, link.id, name, m); }, { disabled: !link || !!call || (m === 'v' && link.reach > 0), cls: 'small' }));
+  return ['a', 'w', 'v'].map((m) => btn(ICONS[m], kindOf(m), (e) => { e.stopPropagation(); if (link) ring(addr, link.id, name, m); }, { disabled: !link || !!call || (m === 'v' && isFar(addr)), cls: 'small' }));
 }
 function tabsBar() {
   const un = Object.keys(S.unread).length;
@@ -98,13 +122,13 @@ function nearTab() {
   return h('div', { class: 'scroll', id: 'scroll' },
     wait.map((k) => h('div', { class: 'card click', onclick: () => openChat(k) }, h('div', { class: 'grow nm' }, '💬 ' + nameOf(k)), badge(k))),
     S.peers.length ? S.peers.map((p) => h('div', { class: 'card' },
-      h('div', { class: 'grow click', onclick: () => { if (p.connected && p.addr) openChat(p.addr); } }, h('div', { class: 'nm' }, '💬 ' + p.name), h('div', { class: 'sub' }, p.reach > 0 ? t('via') + ' ' + p.reach : p.connected ? t('on') : t('search'))), badge(p.addr),
+      h('div', { class: 'grow click', onclick: () => { if (p.connected && p.addr) openChat(p.addr); } }, h('div', { class: 'nm' }, '💬 ' + p.name), h('div', { class: 'sub' }, p.reach > 0 ? reachText(p) : p.connected ? t('on') : t('search'))), badge(p.addr),
       p.connected && p.addr && !p.isContact ? btn('👤＋', 'orange', () => cmd('addContactNearby', { id: p.id }), { cls: 'small', title: t('tocon') }) : null,
       callButtons(p.addr, p.connected ? { id: p.id, reach: p.reach || 0 } : null, p.name))) : h('p', null, t('empty')),
     h('div', { class: 'row', style: 'margin-top:12px' }, h('h3', { class: 'grow' }, t('groups')), btn(t('newg'), 'orange', () => { ui.newg = true; ui.gname = ''; ui.sel = new Set(); render(); })),
     S.groups.some((g) => !g.tmp) ? S.groups.filter((g) => !g.tmp).map((g) => h('div', { class: 'card click', onclick: () => openChat('g:' + g.id) }, h('div', { class: 'grow' }, h('div', { class: 'nm' }, '👥 ' + g.name), h('div', { class: 'sub' }, g.members.map((m) => m.name).join(', '))), badge('g:' + g.id))) : h('p', { class: 'note' }, t('nogroups')));
 }
-const reachText = (c) => (c.reach === 0 ? t('direct') : c.reach > 0 ? t('via') + ' ' + c.reach : t('offl'));
+const reachText = (c) => (c.reach === 0 ? t('direct') : c.reach === WAN ? '🌐 ' + t('viaInet') : c.reach > 0 ? t('via') + ' ' + c.reach : t('offl'));
 function contactsTab() {
   return h('div', { class: 'scroll', id: 'scroll' },
     h('div', { class: 'row' }, h('h3', { class: 'grow' }, t('tab_con')), btn(t('addc'), 'orange', () => { ui.add = true; ui.paste = ''; ui.addErr = false; render(); })),
@@ -127,6 +151,7 @@ function moreTab() {
     h('h3', null, t('upd_title')), h('p', { class: 'note' }, t('upd_ver') + ': ' + (S.version || '')), status ? h('p', { class: 'note' }, status) : null,
     btn('🔄 ' + (u.s === 'ready' ? t('upd_restart') : t('upd_btn')), 'green', () => cmd('updateApp'), { cls: 'big', disabled: ['checking', 'downloading', 'dev'].includes(u.s) }),
     h('hr'), check(t('auto'), S.autostart, (on) => cmd('autostart', { on })), check(t('nosleep'), S.noSleep, (on) => cmd('noSleep', { on })), h('p', { class: 'note' }, t('trayinfo')),
+    check(t('inet'), S.inet, (on) => cmd('inet', { on })), h('p', { class: 'note' }, t('inetinfo')), S.inet ? h('p', { class: 'note', id: 'inetState' }, S.inetUp ? t('inet_on') : t('inet_off')) : null,
     check(t('relay'), S.relay, (on) => cmd('relay', { on })), h('p', { class: 'note' }, t('relayinfo') + ' ' + t('relayed') + ': ' + S.relayKb), btn(t('openf'), 'light', () => cmd('openFolder')),
     h('hr'), h('p', { class: 'note' }, t('privnote')), h('p', { class: 'note' }, S.encrypted ? t('encOn') : t('encOff')),
     h('p', { class: 'note' }, t('fp') + ': ' + S.fp), h('h3', null, t('trusted')),
@@ -136,7 +161,7 @@ function moreTab() {
 const MARK = { ok: ' ✓', wait: ' ⏳', fail: ' ✗' };
 function chatView() {
   const key = ui.chat, grp = isG(key) ? groupBy(key) : null, c = contact(key), link = grp ? null : linkTo(key), msgs = S.chats[key] || [];
-  const near = grp ? grp.members.some((m) => !m.me && m.reach === 0) : !!link && link.reach === 0, online = grp ? grp.members.some((m) => !m.me && m.reach >= 0) : !!link;
+  const online = grp ? grp.members.some((m) => !m.me && m.reach >= 0) : !!link;
   const can = !!grp || online || !!(c && c.later);
   const send = () => { const el = document.getElementById('draft'); const x = ui.draft.trim(); if (x && can) { cmd('chat', { addr: key, text: x }); ui.draft = ''; if (el) el.value = ''; } };
   const item = (label, kind, f) => btn(label, kind, () => { ui.menu = false; f(); render(); });
@@ -148,11 +173,11 @@ function chatView() {
           !c && link ? item(t('tocon'), 'orange', () => cmd('addContactNearby', { id: link.id })) : null,
           item(grp ? t('delg') : t('delme'), 'light', () => { ui.wipe = { addr: key, both: false }; }),
           grp ? null : item(t('delboth'), 'light', () => { ui.wipe = { addr: key, both: true }; })) : null)),
-    link && link.reach > 0 ? h('div', { class: 'note' }, t('via') + ' ' + link.reach) : null,
+    link && link.reach > 0 ? h('div', { class: 'note' }, reachText(link)) : null,
     online ? null : h('div', { class: 'note', style: 'color:#b00020;font-weight:700' }, can ? t('queued') : c ? t('nokey') : t('offline')),
     h('div', { class: 'msgs', id: 'msgs' }, msgs.map((m) => h('div', { class: 'm' + (m.m ? ' me' : '') }, m.x, h('small', null, fmtTime(m.t) + (m.s ? MARK[m.s] : ''))))),
-    S.progress.map((p) => h('div', { class: 'note' }, '📎 ' + p.name + ' · ' + p.pct + '%', h('progress', { max: 100, value: p.pct, style: 'width:100%' }))),
-    h('div', { class: 'row' }, btn('📎', 'light', () => cmd('pickFile', { key }), { disabled: !near }),
+    S.progress.filter((p) => p.addr === key || (grp && grp.members.some((m) => m.addr === p.addr))).map((p) => h('div', { class: 'note file' }, h('div', { class: 'row' }, h('span', { class: 'grow' }, (p.mine ? '📤 ' : '📥 ') + p.name + ' · ' + p.pct + '%' + (p.st === 'go' ? '' : ' · ' + t('f_' + p.st))), btn('✖', 'light', () => cmd('fileCancel', { key: p.key }), { cls: 'small', title: t('f_cancel') })), h('progress', { max: 100, value: p.pct, style: 'width:100%' }))),
+    h('div', { class: 'row' }, btn('📎', 'light', () => cmd('pickFile', { key }), { disabled: !can }),
       h('input', { type: 'text', id: 'draft', class: 'grow', maxlength: 2000, placeholder: t('msg'), value: ui.draft, disabled: !can,
         oninput: (e) => { ui.draft = e.target.value; }, onkeydown: (e) => { if (e.key === 'Enter' && !e.isComposing) send(); } }), btn(t('send'), 'green', send, { disabled: !can })));
 }
@@ -179,7 +204,7 @@ function dialogs() {
     const near = S.peers.filter((p) => p.connected && p.addr && !p.isContact);
     out.push(dialog(t('addc'), h('div', null, S.qr ? h('div', { style: 'text-align:center' }, h('p', { class: 'note' }, t('myqr')), h('img', { class: 'qr', src: S.qr, alt: 'QR' })) : null,
       h('p', { class: 'note' }, t('myid')), h('textarea', { class: 'idbox', readonly: true }, S.myId), btn(t('copy'), 'light', () => cmd('copyId'), { cls: 'small' }),
-      h('p', null, t('pasteid')), h('textarea', { class: 'idbox grow', id: 'pasteid', value: ui.paste, oninput: (e) => { ui.paste = e.target.value; ui.addErr = false; } }),
+      h('p', null, t('pasteid')), h('textarea', { class: 'idbox grow', id: 'pasteid', value: ui.paste, oninput: async (e) => { ui.paste = e.target.value; ui.addErr = false; if (/^\s*tw1:/.test(ui.paste) && await cmd('addContactById', { text: ui.paste })) { ui.add = false; ui.paste = ''; render(); } } }),
       ui.addErr ? h('p', { style: 'color:#b00020' }, t('bad')) : null,
       near.length ? h('div', null, h('h3', null, t('fromnear')), near.map((p) => h('div', { class: 'row' }, h('span', { class: 'grow' }, p.name), btn('＋', 'green', () => { cmd('addContactNearby', { id: p.id }); }, { cls: 'small' })))) : null),
       [btn(t('cancel'), 'light', close('add', false)),
@@ -196,6 +221,7 @@ function dialogs() {
     }
   }
   if (S.offer) out.push(dialog('📎 ' + S.offer.from + ' ' + t('filein'), h('p', null, S.offer.name + ' · ' + sizeOf(S.offer.size)), [btn(t('no'), 'red', () => cmd('offer', { accept: false })), btn(t('yes'), 'green', () => cmd('offer', { accept: true }))]));
+  if (S.request) out.push(dialog(t('reqT'), h('div', null, h('p', null, '«' + S.request.n + '» ' + t('reqQ')), h('p', { class: 'note' }, S.request.fp)), [btn(t('no'), 'red', () => cmd('request', { accept: false })), btn(t('yes'), 'green', () => cmd('request', { accept: true }))]));
   if (ui.micErr) out.push(dialog('🎤', h('p', null, t('micErr')), [btn(t('ok'), 'green', close('micErr', false))]));
   if (S.alert) out.push(dialog(t('alertT'), h('p', null, '«' + S.alert + '» ' + t('alertQ')), [btn(t('cancel'), 'light', () => cmd('dismissAlert')), btn(t('retrust'), 'green', () => cmd('retrust'))]));
   if (S.verify) out.push(dialog(t('vt'), h('div', null, h('div', null, S.verify.name), h('div', null, t('vq')), h('div', { class: 'digits' }, S.verify.digits),

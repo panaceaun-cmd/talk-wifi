@@ -129,7 +129,7 @@ class Net(
             val t = System.currentTimeMillis()
             connected.filter { isLan(it) }.forEach { id ->
                 send(id, JSONObject().put("t", "hb"))
-                val l = lastRx[id]; if (l != null && t - l > 40000) txDisconnect(id)
+                val l = lastRx[id]; if (l != null && t - l > 20000) txDisconnect(id)
             }
             if (beats++ % 2 == 0) gossip()
             lan.known().forEach { k -> val u = k[0] as String; val lid = "L:$u"; if (canTry(lid, u)) { pending += lid; lan.connect(lid) } }
@@ -299,6 +299,12 @@ class Net(
         lan.refresh()
         start()
         onChange()
+    }
+    /** Сеть сменилась: за несколько секунд проверяем все связи по Wi-Fi, мёртвые рвём и сразу ищем заново. */
+    fun check() {
+        val t = System.currentTimeMillis(); connected.filter { isLan(it) }.forEach { send(it, JSONObject().put("t", "hb")) }
+        main.postDelayed({ connected.filter { isLan(it) && (lastRx[it] ?: Long.MAX_VALUE) < t }.forEach { txDisconnect(it) } }, 7500)
+        fails.clear(); failAt.clear(); lan.refresh()
     }
     fun stop() { gen++; main.removeCallbacks(beat); client.stopAllEndpoints(); client.stopAdvertising(); client.stopDiscovery(); lan.stop(); sess.clear(); connected.clear() }
     /** Отправка только по зашифрованному каналу (до проверки подлинности — только служебное сообщение «id»). */

@@ -1,11 +1,13 @@
 'use strict';
-// Передача файлов напрямую: только после согласия получателя, кусками по зашифрованному каналу. Совместимо с Files.kt (Android).
+// Передача файлов: только после согласия получателя, зашифрованными кусками, с докачкой после любого обрыва и перезапуска. Совместимо с Files.kt.
+// Ведёт получатель: он помнит, сколько уже записано, и просит продолжить с этого места (fy {f,o}). Отправитель шлёт куски fc {f,o,d}.
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 
-const MAX = 200 * 1024 * 1024, CHUNK = 16 * 1024, WINDOW = 64;
-const PER_TICK = 3, TICK = 10;                 // не больше ~300 кусков в секунду: получатель отключает тех, кто шлёт быстрее 400
+const MAX = 4 * 1024 * 1024 * 1024, SLOW_MAX = 25 * 1024 * 1024, MONTH = 30 * 24 * 3600 * 1000;
+/** Путь → размер куска, сколько байт может быть «в дороге», сколько кусков подряд, пауза. wan — через общедоступный узел: бережно. */
+const WAY = { lan: [16384, 2 << 20, 4, 10], pipe: [16384, 1 << 20, 4, 10], chain: [8192, 131072, 1, 30], wan: [12288, 98304, 1, 100] };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function safe(n) {
@@ -15,75 +17,117 @@ function safe(n) {
 }
 
 class Files {
-  /** note(id, текст, моё) — запись в переписку; dir — папка для принятых файлов. */
-  constructor(net, { dir, note, change }) {
-    this.net = net; this.dir = dir; this.note = note; this.change = change || (() => {});
-    this.outs = new Map(); this.acked = new Map(); this.ins = new Map(); this.progress = new Map();
+  /** host: send(адрес, сообщение), sure(адрес, сообщение) — с доставкой «на потом», way(адрес) -> lan|pipe|chain|wan|null; store.data.fo / fi / fd — отправка, приём, законченные. */
+  constructor(host, { dir, note, change, store, askMs }) {
+    this.host = host; this.dir = dir; this.note = note; this.change = change || (() => {}); this.store = store; this.askMs = askMs || 5000;
+    const d = store.data; d.fo = d.fo || {}; d.fi = d.fi || {}; d.fd = d.fd || []; const t = Date.now();
+    for (const k of ['fo', 'fi']) for (const [key, x] of Object.entries(d[k])) { if (t - x.t > MONTH) { if (k === 'fi') this._rm(x); delete d[k][key]; } else x.st = 'wait'; }
+    // После внезапного выключения хвост файла мог не дописаться на диск: перепроверяем последний мегабайт, скачав его ещё раз.
+    for (const x of Object.values(d.fi)) { try { const n = Math.max(0, fs.statSync(x.out + '.part').size - (x.clean ? 0 : 1 << 20)); fs.truncateSync(x.out + '.part', n); x.got = n; } catch (e) { x.got = 0; } x.clean = false; }
+    store.save(); this.jobs = new Map(); this.fds = new Map(); this.timer = setInterval(() => this._tick(), 500);
   }
-  offer(file, peers) {
-    let size = 0; try { const st = fs.statSync(file); size = st.isFile() ? st.size : 0; } catch (e) { /* нет файла */ }
-    const name = safe(path.basename(file));
-    if (!peers.length) return false;
-    if (size <= 0 || size > MAX) { this.note(peers[0], `⚠ ${name}: max 200 MB`, true); return false; }
-    const f = crypto.randomBytes(4).toString('hex');
-    this.outs.set(f, { file, name, size });
-    for (const p of peers) this.net.send(p, { t: 'fo', f, n: name, s: size });
-    this.note(peers[0], `📎 → ${name}`, true); return true;
+  get outs() { return this.store.data.fo; }
+  get ins() { return this.store.data.fi; }
+  /** Для экрана: что передаётся и что ждёт связи. */
+  list() {
+    const f = (mine) => ([key, x]) => ({ key, addr: x.addr, name: x.name, mine, pct: Math.min(99, Math.floor((mine ? x.ack || 0 : x.got || 0) * 100 / x.size)), st: mine && !x.ok ? 'ask' : x.st || 'wait' });
+    return [...Object.entries(this.outs).map(f(true)), ...Object.entries(this.ins).map(f(false))];
   }
-  reject(id, f) { this.net.send(id, { t: 'fn', f }); }
-  accept(id, f, name, size) {
-    if (!(size > 0 && size <= MAX)) { this.reject(id, f); return; }
+  _st(x, st) { if (x.st !== st) { x.st = st; this.change(); } }
+  offer(file, addrs) {
+    let s = null; try { s = fs.statSync(file); } catch (e) { /* нет файла */ }
+    const name = safe(path.basename(file)); if (!addrs.length) return false;
+    if (!s || !s.isFile() || s.size <= 0 || s.size > MAX) { this.note(addrs[0], `⚠ ${name}: max 4 GB`, true); return false; }
+    const f = crypto.randomBytes(6).toString('hex');
+    for (const a of addrs) { this.outs[`${a}|${f}`] = { f, addr: a, file, name, size: s.size, mt: Math.floor(s.mtimeMs), t: Date.now(), ack: 0, ok: false, st: 'wait' }; this.host.sure(a, { t: 'fo', v: 2, f, n: name, s: s.size }); this.note(a, `📎 → ${name}`, true); }
+    this.store.save(); this.change(); return true;
+  }
+  /** Получатель снова на связи: вдруг предложение до него не дошло. Повтор он узнает по номеру. */
+  again(a) { for (const x of Object.values(this.outs)) if (x.addr === a && !x.ok) this.host.send(a, { t: 'fo', v: 2, f: x.f, n: x.name, s: x.size }); }
+  known(a, f) { return !!this.ins[`${a}|${f}`] || this.store.data.fd.includes(`${a}|${f}`); }
+  reject(a, f) { this._done(`${a}|${f}`); this.host.sure(a, { t: 'fn', f }); }
+  accept(a, f, name, size) {
+    if (!(size > 0 && size <= MAX)) { this.reject(a, f); return; }
     try {
       fs.mkdirSync(this.dir, { recursive: true });
       const { name: base, ext } = path.parse(safe(name)); let out = path.join(this.dir, base + ext);
       for (let i = 1; fs.existsSync(out) || fs.existsSync(out + '.part'); i++) out = path.join(this.dir, `${base} (${i})${ext}`);
-      this.ins.set(`${id}|${f}`, { out, size, fd: fs.openSync(out + '.part', 'w'), got: 0, chunks: 0 });
-      this.net.send(id, { t: 'fy', f });
-    } catch (e) { this.note(id, `⚠ ✗ ${safe(name)}`, false); this.reject(id, f); }
+      fs.writeFileSync(out + '.part', ''); this.ins[`${a}|${f}`] = { f, addr: a, name: path.basename(out), out, size, got: 0, t: Date.now(), st: 'wait' };
+      this.store.save(); this._ask(`${a}|${f}`, true); this.change();
+    } catch (e) { this.note(a, `⚠ ✗ ${safe(name)}`, false); this.reject(a, f); }
   }
-  _prog(key, name, pct) { const o = this.progress.get(key); if (o && o.pct === pct) return; if (pct == null) this.progress.delete(key); else this.progress.set(key, { name, pct }); this.change(); }
-  handle(id, m) {
-    const f = String(m.f || '').slice(0, 16), key = `${id}|${f}`;
-    if (m.t === 'fy') { if (this.outs.has(f) && !this.acked.has(key)) this._send(id, f, key); }
-    else if (m.t === 'fn') { const o = this.outs.get(f); if (o) this.note(id, `✗ ${o.name}`, true); }
-    else if (m.t === 'fa') { if (this.acked.has(key)) this.acked.set(key, Math.max(this.acked.get(key), Number(m.n) || 0)); }
-    else if (m.t === 'fc') {
-      const i = this.ins.get(key); if (!i) return;
-      const b = Buffer.from(String(m.d), 'base64'); i.got += b.length;
-      if (i.got > i.size) { this._abort(id, key); return; }
-      try { fs.writeSync(i.fd, b); } catch (e) { this._abort(id, key); return; }
-      if (++i.chunks % 16 === 0) this.net.send(id, { t: 'fa', f, n: i.chunks });
-      this._prog(key, path.basename(i.out), Math.floor(i.got * 100 / i.size));
-    } else if (m.t === 'fe') {
-      const i = this.ins.get(key); if (!i) return;
-      if (i.got !== i.size) { this._abort(id, key); return; }                  // пришло не всё — не выдаём обрывок за целый файл
-      this.ins.delete(key); this._prog(key, '', null);
-      try { fs.closeSync(i.fd); fs.renameSync(i.out + '.part', i.out); this.note(id, `✅ ${path.basename(i.out)} → Downloads/TalkWifi`, false); }
-      catch (e) { this.note(id, `⚠ ✗ ${path.basename(i.out)}`, false); }
+  /** Кнопка ✖: отменить у обоих. */
+  cancel(key) {
+    const o = this.outs[key], i = this.ins[key], x = o || i; if (!x) return; this.host.sure(x.addr, { t: 'fx', f: x.f });
+    if (o) delete this.outs[key]; else this._drop(key); this.note(x.addr, `✗ ${x.name}`, !!o); this.store.save(); this.change();
+  }
+  _done(key) { const d = this.store.data.fd; if (!d.includes(key)) { d.push(key); if (d.length > 300) d.shift(); } }
+  _rm(x) { try { fs.unlinkSync(x.out + '.part'); } catch (e) { /* уже нет */ } }
+  _close(key) { const h = this.fds.get(key); if (h !== undefined) { this.fds.delete(key); try { fs.closeSync(h); } catch (e) { /* ignore */ } } }
+  _drop(key) { const x = this.ins[key]; this._close(key); delete this.ins[key]; if (x) this._rm(x); this._done(key); }
+
+  _ask(key, now) {
+    const x = this.ins[key], t = Date.now(); if (!x || (!now && t - (x.asked || 0) < this.askMs)) return;
+    const w = this.host.way(x.addr); if (!w) { this._st(x, 'wait'); return; }
+    if (w === 'wan' && x.size - x.got > SLOW_MAX) { this._st(x, 'big'); return; }        // общедоступный узел не для больших файлов: ждём прямого пути
+    x.asked = t; x.way = w; this.host.send(x.addr, { t: 'fy', f: x.f, o: x.got });
+  }
+  _tick() {
+    const t = Date.now();
+    for (const key of Object.keys(this.ins)) {
+      const x = this.ins[key], w = this.host.way(x.addr);
+      if (!w) { this._st(x, 'wait'); x.way = null; } else if (w !== x.way) this._ask(key, true);                       // связь вернулась или нашёлся путь лучше — сразу продолжаем
+      else if (t - (x.last || 0) > this.askMs) { if (x.st === 'go') this._st(x, 'wait'); this._ask(key); }
+    }
+    for (const [key, x] of Object.entries(this.outs)) if (x.ok && x.ack >= x.size && !this.jobs.has(key) && t - (x.fin || 0) > this.askMs) { x.fin = t; this.host.send(x.addr, { t: 'fe', f: x.f }); }   // не дождались «получено»
+  }
+  handle(a, m) {
+    const f = String(m.f || '').slice(0, 16), key = `${a}|${f}`, o = this.outs[key], i = this.ins[key];
+    if (m.t === 'fy') { if (!o) this.host.send(a, { t: 'fx', f }); else if (!Number.isInteger(m.o) || m.o < 0 || m.o > o.size) { if (m.o === undefined) this.note(a, `⚠ ${o.name}: у собеседника старая версия программы, ему нужно обновиться`, true); } else { o.ok = true; this._start(key, m.o); } }
+    else if (m.t === 'fa') { const j = this.jobs.get(key); if (o && m.n > (o.ack || 0) && m.n <= o.size) { o.ack = m.n; this._pct(o, o.ack); } if (j) j.tick = Date.now(); }
+    else if (m.t === 'fd') { if (o) { delete this.outs[key]; this.note(a, `✅ → ${o.name}`, true); this.store.save(); this.change(); } }
+    else if (m.t === 'fn' || m.t === 'fx') { const x = o || i; if (!x) return; if (o) delete this.outs[key]; else this._drop(key); this.note(a, `✗ ${x.name}`, !!o); this.store.save(); this.change(); }
+    else if (m.t === 'fc' || m.t === 'fe') {
+      if (!i) { this.host.send(a, { t: this.store.data.fd.includes(key) ? 'fd' : 'fx', f }); return; } if (m.t === 'fe') { this._ask(key); return; }
+      const t = Date.now(); if (m.o !== i.got) { if (m.o > i.got && t - (i.asked || 0) > 1000) this._ask(key, true); return; }          // дырка или повтор
+      const b = Buffer.from(String(m.d), 'base64'); if (!b.length || i.got + b.length > i.size) return;
+      try { if (!this.fds.has(key)) { const h = fs.openSync(i.out + '.part', 'r+'); this.fds.set(key, h); fs.ftruncateSync(h, i.got); } fs.writeSync(this.fds.get(key), b, 0, b.length, i.got); }
+      catch (e) { this._close(key); this.note(a, `⚠ ${i.name}: ${e.code === 'ENOSPC' ? 'нет места на диске' : e.code || e.message}`, false); this._drop(key); this.host.sure(a, { t: 'fx', f }); this.store.save(); this.change(); return; }
+      i.got += b.length; i.last = t; this._st(i, 'go'); this._pct(i, i.got);
+      if (i.got === i.size) { this._finish(a, key, i); return; }
+      if (i.got - (i.sentAck || 0) >= 131072) this._ack(a, i); else if (!i.ackT) i.ackT = setTimeout(() => this._ack(a, i), 120);
     }
   }
-  async _send(id, f, key) {
-    const o = this.outs.get(f); this.acked.set(key, 0); let fh = null;
+  _ack(a, i) { clearTimeout(i.ackT); delete i.ackT; i.sentAck = i.got; this.host.send(a, { t: 'fa', f: i.f, n: i.got }); }
+  _pct(x, n) { const p = Math.floor(n * 100 / x.size); if (p !== x.p) { x.p = p; this.change(); } }
+  _finish(a, key, i) {
+    clearTimeout(i.ackT); try { fs.fsyncSync(this.fds.get(key)); } catch (e) { /* ignore */ } this._close(key); delete this.ins[key]; this._done(key);
+    try { let out = i.out; const { dir, name, ext } = path.parse(out); for (let n = 1; fs.existsSync(out); n++) out = path.join(dir, `${name} (${n})${ext}`); fs.renameSync(i.out + '.part', out); this.note(a, `✅ ${path.basename(out)} → Downloads/TalkWifi`, false); this.host.send(a, { t: 'fd', f: i.f }); }
+    catch (e) { this.note(a, `⚠ ✗ ${i.name}`, false); }
+    this.store.save(); this.change();
+  }
+  _start(key, off) {
+    const o = this.outs[key], j = this.jobs.get(key); o.ack = off;
+    if (j) { j.off = off; j.tick = Date.now(); } else { this.jobs.set(key, { off, tick: Date.now() }); this._send(key).catch(() => {}); } this.store.save();
+  }
+  async _send(key) {
+    const o = this.outs[key], j = this.jobs.get(key); let fh = null, n = 0;
     try {
-      fh = await fs.promises.open(o.file, 'r'); const buf = Buffer.alloc(CHUNK); let n = 0, sent = 0;
-      for (;;) {
-        const { bytesRead } = await fh.read(buf, 0, CHUNK, null); if (!bytesRead) break;
-        for (let w = 0; n - this.acked.get(key) > WINDOW; w++) { if (w > 3000 || !this.net.connected.has(id)) throw new Error('stall'); await sleep(TICK); }
-        if (!this.net.connected.has(id)) throw new Error('down');
-        this.net.send(id, { t: 'fc', f, d: buf.toString('base64', 0, bytesRead) }); sent += bytesRead;
-        this._prog(key, o.name, Math.min(99, Math.floor(sent * 100 / o.size)));
-        if (++n % PER_TICK === 0) await sleep(TICK);
+      const s = await fs.promises.stat(o.file).catch(() => null);
+      if (!s || s.size !== o.size || Math.floor(s.mtimeMs) !== o.mt) { delete this.outs[key]; this.host.sure(o.addr, { t: 'fx', f: o.f }); this.note(o.addr, `⚠ ✗ ${o.name}: файл изменён или удалён`, true); this.store.save(); return; }
+      fh = await fs.promises.open(o.file, 'r'); const buf = Buffer.alloc(16384);
+      while (this.outs[key] === o) {
+        const w = this.host.way(o.addr), W = WAY[w]; if (!W) break; const at = j.off;
+        if (at >= o.size || at - o.ack > W[1]) { if (at >= o.size && o.ack >= o.size) break; if (Date.now() - j.tick > 3 * this.askMs) break; await sleep(5); continue; }
+        const { bytesRead } = await fh.read(buf, 0, Math.min(W[0], o.size - at), at); if (!bytesRead) break;
+        if (j.off !== at) continue;                                            // пока читали, получатель попросил с другого места
+        if (this.host.send(o.addr, { t: 'fc', f: o.f, o: at, d: buf.toString('base64', 0, bytesRead) }) === false) break;
+        j.off = at + bytesRead; this._st(o, 'go'); if (++n % W[2] === 0) await sleep(W[3]);
       }
-      this.net.send(id, { t: 'fe', f }); this.note(id, `✅ → ${o.name}`, true);
-    } catch (e) { this.note(id, `⚠ ✗ ${o.name}`, true); }
-    finally { if (fh) await fh.close().catch(() => {}); this.acked.delete(key); this._prog(key, '', null); }
+    } finally { if (fh) await fh.close().catch(() => {}); this.jobs.delete(key); this._st(o, 'wait'); this.change(); }
   }
-  _abort(id, key) {
-    const i = this.ins.get(key); if (!i) return; this.ins.delete(key); this._prog(key, '', null);
-    try { fs.closeSync(i.fd); fs.unlinkSync(i.out + '.part'); } catch (e) { /* ignore */ }
-    this.note(id, `⚠ ✗ ${path.basename(i.out)}`, false);
-  }
-  /** Связь оборвалась: недокачанные файлы удаляются. */
-  down(id) { for (const k of [...this.ins.keys()]) if (k.startsWith(id + '|')) this._abort(id, k); }
+  /** Есть ли что передавать этому человеку прямо сейчас. */
+  busy(a) { return Object.values(this.ins).some((x) => x.addr === a) || Object.values(this.outs).some((x) => x.addr === a && x.ok); }
+  stop() { clearInterval(this.timer); for (const x of Object.values(this.ins)) { clearTimeout(x.ackT); delete x.ackT; } for (const k of [...this.fds.keys()]) this._close(k); for (const x of Object.values(this.ins)) x.clean = true; this.outsStop = true; }
 }
 module.exports = { Files, safe };

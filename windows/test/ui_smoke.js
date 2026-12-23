@@ -13,19 +13,19 @@ const doc = { createElement: el, createTextNode: (s) => ({ nodeType: 3, text: St
 const sandbox = { document: doc, console, setInterval: () => 0, clearInterval() {}, setTimeout: () => 0, clearTimeout() {}, Uint8Array, Int16Array, MediaStream: function () {}, navigator: {}, RTCPeerConnection: function () {} };
 sandbox.window = { addEventListener() {}, document: doc, api: { cmd: async (n, a) => { calls.push([n, a]); return n === 'state' ? S : n === 'photos' ? {} : true; }, onState: (f) => { stateCb = f; }, onSignal: (f) => { signalCb = f; } } };
 vm.createContext(sandbox);
-const S = { lang: 'ru', nick: 'Алиса', started: true, encrypted: true, fp: 'AAAA BBBB CCCC DDDD', myId: 'tw1:xyz', qr: 'data:image/gif;base64,AA', photoVer: 0, unread: { a1: 2 }, offer: null, progress: [{ name: 'f', pct: 5 }], relay: true, relayKb: 7, autostart: false,
+const S = { lang: 'ru', nick: 'Алиса', started: true, encrypted: true, fp: 'AAAA BBBB CCCC DDDD', myId: 'tw1:xyz', qr: 'data:image/gif;base64,AA', photoVer: 0, unread: { a1: 2 }, offer: null, request: null, inet: true, inetUp: true, progress: [{ key: 'k', addr: 'a1', name: 'f', pct: 5, st: 'wait', mine: true }], relay: true, relayKb: 7, autostart: false,
   peers: [{ id: 'L:1', name: 'Боб <script>', connected: true, addr: 'a1', isContact: true }, { id: 'L:2', name: 'Вера', connected: false, addr: null, isContact: false }, { id: 'L:3', name: 'Гена', connected: true, addr: 'a3', isContact: false }],
   contacts: [{ addr: 'a1', name: 'Боб', id: 'L:1', online: true, reach: 0, later: true }, { addr: 'a9', name: 'Ян', id: null, online: false, reach: -1, later: true }, { addr: 'a8', name: 'Дальний', id: 'm:a8', online: true, reach: 2, later: true }],
   groups: [{ id: 'g1', name: 'Семья', members: [{ addr: 'me', name: 'Алиса', me: true, reach: 0 }, { addr: 'a1', name: 'Боб', reach: 0 }] }],
   calls: [{ key: 'a1', name: 'Боб', dir: 'miss', mode: 'v', t: 1, dur: 0 }, { key: 'g:g1', name: 'Семья', dir: 'out', mode: 'a', t: 2, dur: 65 }],
   chats: { a1: [{ m: true, x: 'Привет', t: 1 }, { m: false, x: '<b>hi</b>', t: 2 }], a9: [{ m: true, x: 'потом', t: 3, mid: 'z', s: 'wait' }] }, verify: null, alert: null, version: '0.15.1', update: { s: 'idle', version: '0.15.1', newVersion: '', pct: 0, err: '' }, trusted: [{ nick: 'Боб', fp: 'AAAA BBBB CCCC DDDD' }] };
-for (const f of ['voice.js', 'calls.js', 'app.js']) vm.runInContext(fs.readFileSync(path.join(__dirname, '../renderer', f), 'utf8'), sandbox);
+for (const f of ['voice.js', 'pipe.js', 'calls.js', 'app.js']) vm.runInContext(fs.readFileSync(path.join(__dirname, '../renderer', f), 'utf8'), sandbox);
 const texts = () => { const o = []; (function w(x) { if (!x) return; if (x.text) o.push(x.text); (x.children || []).forEach(w); })(byId.app); return o; };
 const need = (s, where) => { if (!texts().some((x) => x.includes(s))) throw new Error(`«${where}»: нет текста «${s}»`); };
 const run = (c) => vm.runInContext(c, sandbox);
 (async () => {
   await new Promise((r) => setTimeout(r, 0)); stateCb({ ...S, nick: 'я' }); stateCb(S);
-  need('Чат, звонки и рация', 'шапка'); need('Боб <script>', 'Рядом'); need('Семья', 'Рядом');
+  need('Чат, звонки и файлы', 'шапка'); need('Боб <script>', 'Рядом'); need('Семья', 'Рядом');
   for (const lang of ['ru', 'en']) {
     stateCb({ ...S, lang });
     for (const [tab, s] of [[0, 'Гена'], [1, 'Дальний'], [2, '1:05'], [3, 'AAAA BBBB']]) { run(`ui.tab = ${tab}; render();`); need(s, 'вкладка ' + tab); }
@@ -37,7 +37,7 @@ const run = (c) => vm.runInContext(c, sandbox);
   const T = run('T'), a = Object.keys(T.ru), b = Object.keys(T.en); const miss = a.filter((k) => !b.includes(k)).concat(b.filter((k) => !a.includes(k))); if (miss.length) throw new Error('нет перевода: ' + miss);
   const src = ['calls.js', 'app.js'].map((f) => fs.readFileSync(path.join(__dirname, '../renderer', f), 'utf8')).join('\n'); for (const m of src.matchAll(/\bt\('(\w+)'\)/g)) if (!T.ru[m[1]]) throw new Error('нет текста для ключа ' + m[1]);
   console.log('OK вкладки, чаты, диалоги, переводы RU/EN');
-  for (const v of [{ verify: { id: 'L:1', name: 'Боб', digits: '1234' } }, { alert: 'Мошенник' }, { offer: { id: 'L:1', f: 'x', name: 'f.pdf', size: 5e6, from: 'Боб' } }, { started: false }]) stateCb({ ...S, ...v });
+  for (const v of [{ verify: { id: 'L:1', name: 'Боб', digits: '1234' } }, { alert: 'Мошенник' }, { offer: { id: 'L:1', f: 'x', name: 'f.pdf', size: 5e6, from: 'Боб' } }, { request: { a: 'x', n: 'Гость', fp: 'AAAA' } }, { started: false }]) stateCb({ ...S, ...v });
   run('ui.tab = 3; render();');
   for (const st of ['checking', 'none', 'downloading', 'ready', 'portable', 'dev', 'error']) stateCb({ ...S, update: { s: st, version: '0.15.1', newVersion: '0.15.2', pct: 40, err: 'x' } });
   run('Ringer.play = () => {}; Ringer.stop = () => {};'); const tickq = () => new Promise((r) => setTimeout(r, 5));

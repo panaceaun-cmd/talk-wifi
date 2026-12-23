@@ -35,6 +35,15 @@ object Sealed {
         return byteArrayOf(ephPub.size.toByte()) + ephPub + byteArrayOf(sig.size.toByte()) + sig + iv + ct
     }
 
+    /** Запрос в контакты: отправитель ещё не знаком, его ключ — внутри «конверта», и подпись проверяется этим ключом. */
+    fun openNew(p: ByteArray): JSONObject? = try {
+        val el = p[0].toInt() and 0xff; val eph = p.copyOfRange(1, 1 + el); val sl = p[1 + el].toInt() and 0xff; val sig = p.copyOfRange(2 + el, 2 + el + sl); val o = 2 + el + sl
+        val iv = p.copyOfRange(o, o + 12); val ct = p.copyOfRange(o + 12, p.size)
+        val ka = KeyAgreement.getInstance("ECDH").apply { init(Ident.enc().private); doPhase(pub(eph), true) }
+        val j = JSONObject(String(Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.DECRYPT_MODE, key(ka.generateSecret(), "tw-seal|" + b64(eph) + "|" + Ident.encPubB64()), GCMParameterSpec(128, iv)) }.doFinal(ct)))
+        val pub = Base64.decode(j.getString("k"), Base64.NO_WRAP); if (pub.size <= 200 && Ident.verify(pub, eph + iv + ct, sig)) j else null
+    } catch (e: Exception) { null }
+
     /** Проверяет подпись отправителя (его ключ известен из контактов) и расшифровывает. null — подделка или повреждение. */
     fun open(p: ByteArray, senderPubB64: String): JSONObject? = try {
         var o = 0

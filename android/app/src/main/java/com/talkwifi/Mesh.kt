@@ -13,10 +13,15 @@ import java.security.SecureRandom
  *   Телефоны-ретрансляторы видят только адреса (хэш ключа), размер и время пакетов, но не содержимое.
  * Все методы вызываются в главном потоке.
  */
+/** «Число переходов» для связи через интернет. */
+const val WAN = 99
 class Mesh(private val net: Net, private val main: Handler, private val contacts: () -> Map<String, Contact>) {
     val me: String = Ident.addr(Ident.pub())
     private val mePub: ByteArray = Ident.pub()
     var relay = true
+    // связь через интернет: адрес -> до какого времени считаем контакт в сети
+    var wan: Wan? = null
+    private val wr = HashMap<String, Long>(); private val wrqAt = HashMap<String, Long>(); private val left = HashMap<String, Long>()
     var relayedBytes = 0L
     var onJson: (String, JSONObject) -> Unit = { _, _ -> }
     var onAudio: (String, ByteArray) -> Unit = { _, _ -> }
@@ -45,7 +50,26 @@ class Mesh(private val net: Net, private val main: Handler, private val contacts
     private fun unhex(s: String) = ByteArray(16) { s.substring(it * 2, it * 2 + 2).toInt(16).toByte() }
     private fun b64(b: ByteArray) = Base64.encodeToString(b, Base64.NO_WRAP)
     private fun neighbors() = net.connected.filter { !it.startsWith("m:") }
-    private fun route(a: String): Route? = routes[a]?.takeIf { it.exp > now() }
+    /** Путь к контакту: рядом → через цепочку устройств → через интернет. */
+    private fun near(a: String): Route? = routes[a]?.takeIf { it.exp > now() }
+    private fun route(a: String): Route? = near(a) ?: (wr[a] ?: 0L).takeIf { it > now() && wan?.up == true }?.let { Route("W", WAN, it) }
+    private fun tx(r: Route, dst: String, b: ByteArray, bulk: Boolean = false) { if (r.via == "W") wan?.send(dst, b, bulk = bulk) else net.sendBin(r.via, b) }
+    // ---- интернет ----
+    private fun pidOf(b: ByteArray) = ByteBuffer.wrap(b, 34, 8).long
+    private fun wrq(a: String) { val w = wan ?: return; if (!w.up) return; wrqAt[a] = now(); val p = pkt(1, 1, me, a, 0, ByteArray(0)); seen[pidOf(p)] = true; w.send(a, p) }
+    /** Интернет появился или пропал. */
+    fun onWan() { if (wan?.up == true) contacts().keys.toList().forEach { wrq(it) }; refresh() }
+    fun bye() { wr.keys.toList().forEach { wan?.send(it, pkt(5, 1, me, it, 0, ByteArray(0))) }; wr.clear() }
+    fun handleWan(a: String, b: ByteArray, live: Boolean) {
+        if (b.size < 43 || hex(b, 2) != a || hex(b, 18) != me || seen.put(pidOf(b), true) != null) return
+        val kind = b[0].toInt(); if (kind == 4) { openSealed(a, b.copyOfRange(43, b.size)); return }
+        if (!live) return                                                          // лежало на узле, пока нас не было: устарело
+        val t = now(); if (kind == 5) { wr.remove(a); left[a] = t; refresh(); return }
+        if (t - (left[a] ?: 0L) < 1500) { if (kind == 1) main.postDelayed({ wrq(a) }, 1600); return }      // запоздалое по второму узлу не должно «оживить» ушедшего
+        val fresh = !wr.containsKey(a); wr[a] = t + 75000
+        when (kind) { 1 -> { wan?.send(a, pkt(2, 1, me, a, 0, ByteArray(0))); if (fresh) pump(a) }; 2 -> pump(a); 3 -> data(a, b.copyOfRange(43, b.size)) }
+        refresh()
+    }
     fun hops(a: String): Int? = route(a)?.hops
 
     private fun pkt(kind: Int, ttl: Int, src: String, dst: String, hops: Int, payload: ByteArray): ByteArray {
@@ -73,15 +97,16 @@ class Mesh(private val net: Net, private val main: Handler, private val contacts
         pending.keys.toList().forEach { if (until[it] == null) pending.remove(it) else pump(it) }
         // Сами ищем контактов: нет маршрута или он скоро устареет — раз в 15 секунд спрашиваем сеть; путь есть, но проверка не завершена — продолжаем.
         contacts().keys.forEach { a ->
-            val r = route(a); val st = sess[a]
+            val r = near(a); val st = sess[a]; val alive = (wr[a] ?: 0L) > t; if (!alive) wr.remove(a)
+            if (t - (wrqAt[a] ?: 0L) > (if (alive) 30000 else 90000)) wrq(a)
             val stale = r == null || (r.exp != Long.MAX_VALUE && r.exp - t < 60000)
             if (stale && t - (probeAt[a] ?: 0) > 15000) { probeAt[a] = t; sendRq(a) }
-            if (r != null && st?.authed != true) pump(a)
+            if (route(a) != null && st?.authed != true) pump(a)
         }
         carried.entries.removeAll { it.value.exp < t }
         carried.entries.toList().forEach { (k, c) ->
             val dst = hex(c.b, 18)
-            if (route(dst) != null) { forward(c.b, dst, c.b[1].toInt() and 0xff, c.b[42].toInt() and 0xff); carried.remove(k) }
+            if (near(dst) != null) { forward(c.b, dst, c.b[1].toInt() and 0xff, c.b[42].toInt() and 0xff); carried.remove(k) }
         }
         refresh(); onTick()
     }
@@ -93,16 +118,17 @@ class Mesh(private val net: Net, private val main: Handler, private val contacts
         }
         refresh()
     }
-    fun onLinkDown(id: String) { routes.entries.removeAll { it.value.via == id }; refresh() }
+    /** Связь рядом пропала — сразу ищем другой путь. */
+    fun onLinkDown(id: String) { val l = routes.filter { it.value.via == id }.keys.toList(); routes.keys.removeAll(l.toSet()); l.filter { contacts().containsKey(it) }.forEach { sendRq(it); wrq(it); pump(it) }; refresh() }
     /** «Обновить связь»: забыть выученные пути, сбросить паузы между запросами и сразу заново искать всех контактов. */
     fun refreshAll() {
         routes.entries.removeAll { it.value.exp != Long.MAX_VALUE }
-        rqAt.clear(); probeAt.clear()
+        rqAt.clear(); probeAt.clear(); onWan()
         contacts().keys.forEach { a -> val st = sess[a]; if (st != null && !st.authed) sess.remove(a) }   // незавершённую проверку начнём заново
         contacts().keys.forEach { pump(it) }
         refresh()
     }
-    fun forget(a: String) { sess.remove(a); pending.remove(a); until.remove(a); refresh() }
+    fun forget(a: String) { wr.remove(a); wrqAt.remove(a); sess.remove(a); pending.remove(a); until.remove(a); refresh() }
 
     // ---- приём ----
     fun handle(from: String, b: ByteArray) {
@@ -114,7 +140,7 @@ class Mesh(private val net: Net, private val main: Handler, private val contacts
         val old = routes[src]
         if (old == null || (old.exp != Long.MAX_VALUE && (old.exp < now() || hops + 1 <= old.hops))) routes[src] = Route(from, hops + 1, now() + 120000)
         when (kind) {
-            1 -> if (dst == me) { if (contacts().containsKey(src)) route(src)?.let { net.sendBin(it.via, pkt(2, 12, me, src, 0, ByteArray(0))) } }   // отвечаем только контактам
+            1 -> if (dst == me) { if (contacts().containsKey(src)) near(src)?.let { net.sendBin(it.via, pkt(2, 12, me, src, 0, ByteArray(0))) } }   // отвечаем только контактам
                  else if (ttl > 1 && canRelay(b.size)) neighbors().filter { it != from }.forEach { net.sendBin(it, b.copyOf().also { c -> c[1] = (ttl - 1).toByte(); c[42] = (hops + 1).toByte() }) }
             2 -> if (dst == me) { pump(src); refresh() } else forward(b, dst, ttl, hops)
             3 -> if (dst == me) data(src, b.copyOfRange(43, b.size)) else forward(b, dst, ttl, hops)
@@ -123,13 +149,13 @@ class Mesh(private val net: Net, private val main: Handler, private val contacts
     }
     private fun forward(b: ByteArray, dst: String, ttl: Int, hops: Int) {
         if (ttl <= 1 || !canRelay(b.size)) return
-        val r = route(dst) ?: return
+        val r = near(dst) ?: return
         net.sendBin(r.via, b.copyOf().also { it[1] = (ttl - 1).toByte(); it[42] = (hops + 1).toByte() })
     }
     /** Чужое запечатанное сообщение: есть путь — передаём дальше, нет — носим с собой и отдаём, когда получатель или путь к нему появится. */
     private fun relayOrCarry(b: ByteArray, dst: String, ttl: Int, hops: Int, from: String, pid: Long) {
         if (!relay || ttl <= 1) return
-        val r = route(dst)
+        val r = near(dst)
         if (r != null && r.via != from) { forward(b, dst, ttl, hops); return }
         if (carried.size >= 100) carried.remove(carried.keys.first())
         carried[pid] = Carried(b.copyOf(), now() + 24 * 3600 * 1000L)
@@ -137,14 +163,15 @@ class Mesh(private val net: Net, private val main: Handler, private val contacts
     private fun openSealed(src: String, payload: ByteArray) {
         val c = contacts()[src] ?: return                      // от незнакомых адресов ничего не принимаем
         val j = Sealed.open(payload, c.pub) ?: return           // подпись не сошлась или повреждено
-        if (j.optString("t") !in listOf("chat", "gm", "g", "ack")) return
+        if (j.optString("t") !in listOf("chat", "gm", "g", "ack", "fo", "fn", "fx")) return
         onJson(src, j)
     }
     /** Отправить запечатанное сообщение: есть путь — по нему, нет — всем соседям (они понесут дальше). */
     fun sendSealed(dst: String, payload: ByteArray) {
         val p = pkt(4, 30, me, dst, 0, payload); seen[ByteBuffer.wrap(p, 34, 8).long] = true
-        val r = route(dst)
+        val r = near(dst)
         if (r != null) net.sendBin(r.via, p) else neighbors().forEach { net.sendBin(it, p) }
+        if (r == null || r.exp != Long.MAX_VALUE) wan?.send(dst, p, keep = true)      // и через интернет: узел сохранит, если получателя пока нет; повтор он отбросит
     }
     private fun data(src: String, p: ByteArray) {
         val c = contacts()[src] ?: return                       // от незнакомых адресов ничего не принимаем
@@ -179,12 +206,12 @@ class Mesh(private val net: Net, private val main: Handler, private val contacts
     }
 
     // ---- отправка ----
-    private fun sendData(dst: String, payload: ByteArray): Boolean {
+    private fun sendData(dst: String, payload: ByteArray, bulk: Boolean = false): Boolean {
         val r = route(dst) ?: return false
-        net.sendBin(r.via, pkt(3, 12, me, dst, 0, payload)); return true
+        tx(r, dst, pkt(3, 12, me, dst, 0, payload), bulk); return true
     }
     private fun sendHk(dst: String, st: Sess) { st.hkSent = true; sendData(dst, byteArrayOf(0) + Base64.decode(st.s.publicKey(), Base64.NO_WRAP)) }
-    private fun sendEnc(dst: String, st: Sess, plain: ByteArray) { sendData(dst, byteArrayOf(1) + st.s.encrypt(plain)) }
+    private fun sendEnc(dst: String, st: Sess, plain: ByteArray, bulk: Boolean = false) { sendData(dst, byteArrayOf(1) + st.s.encrypt(plain), bulk) }
     private fun sendId(dst: String, st: Sess, re: Boolean = false) {
         st.idSent = true
         val j = JSONObject().put("t", "id").put("k", b64(mePub)).put("sig", b64(Ident.sign(st.s.signData()))); if (re) j.put("re", 1)
@@ -200,7 +227,7 @@ class Mesh(private val net: Net, private val main: Handler, private val contacts
     fun pump(dst: String) {
         if (!contacts().containsKey(dst)) return
         if (net.linkAddr.any { it.value == dst && it.key in net.connected }) return      // подключены напрямую — сеть не нужна
-        if (route(dst) == null) { sendRq(dst); return }
+        if (route(dst) == null) { sendRq(dst); if (now() - (wrqAt[dst] ?: 0L) > 5000) wrq(dst); return }
         var st = sess[dst]; if (st == null) { st = Sess(Secure()); sess[dst] = st }
         if (!st.s.ready) { sendHk(dst, st); return }
         if (!st.authed) sendId(dst, st)
@@ -211,13 +238,13 @@ class Mesh(private val net: Net, private val main: Handler, private val contacts
         if (!contacts().containsKey(dst)) return
         val plain = byteArrayOf('J'.code.toByte()) + j.toString().toByteArray()
         val st = sess[dst]
-        if (st != null && st.authed && route(dst) != null) { sendEnc(dst, st, plain); return }
+        if (st != null && st.authed && route(dst) != null) { sendEnc(dst, st, plain, j.optString("t") == "fc"); return }
         if (j.optString("t") in listOf("chat", "wipe")) { pending.getOrPut(dst) { ArrayDeque() }.let { if (it.size < 50) it.add(plain) }; until[dst] = now() + 90000 }
         pump(dst)
     }
     fun sendAudio(dst: String, frame: ByteArray) {
         val st = sess[dst] ?: return
-        if (st.authed && route(dst) != null) sendEnc(dst, st, byteArrayOf('A'.code.toByte()) + frame)
+        if (st.authed && route(dst) != null) sendEnc(dst, st, byteArrayOf('A'.code.toByte()) + frame, true)
     }
 
     /** Показать контактов, до которых есть защищённый путь, в общем списке устройств как «m:адрес». */

@@ -6,13 +6,15 @@ const { EventEmitter } = require('events');
 const { Store } = require('./store');
 const { Ident, Trust } = require('./ident');
 const { Net } = require('./net');
-const { Mesh } = require('./mesh');
+const { Mesh, WAN } = require('./mesh');
+const { Wan } = require('./wan');
 const { Files } = require('./files');
 const sealed = require('./sealed');
 
-const SIGNAL = new Set(['ring', 'yes', 'no', 'bye', 'offer', 'answer', 'ice', 'gj', 'gl', 'cam', 'up']);
-const IMPLICIT_OK = new Set(['gm', 'gj', 'gl', 'ring', 'ack', 'yes', 'no', 'bye', 'offer', 'answer', 'ice', 'cam', 'up']);
-const FILE = new Set(['fy', 'fn', 'fa', 'fc', 'fe']);
+const SIGNAL = new Set(['ring', 'yes', 'no', 'bye', 'offer', 'answer', 'ice', 'gj', 'gl', 'cam', 'up', 'far', 'ri']);
+const PIPE = new Set(['po', 'pa', 'pi', 'pq']);                                // прямой канал для файлов через интернет
+const IMPLICIT_OK = new Set(['gm', 'gj', 'gl', 'ring', 'ack', 'yes', 'no', 'bye', 'offer', 'answer', 'ice', 'cam', 'up', 'far', 'ri', 'po', 'pa', 'pi', 'pq', 'fo', 'fy', 'fn', 'fa', 'fc', 'fe', 'fd', 'fx']);
+const FILE = new Set(['fy', 'fn', 'fa', 'fc', 'fe', 'fd', 'fx']);
 const WEEK = 7 * 24 * 3600 * 1000;
 const clean = (s, n) => String(s || '').replace(/[\u0000-\u001f\u007f|]/g, '').trim().slice(0, n);
 const cleanNick = (s) => clean(s, 20);
@@ -30,20 +32,22 @@ class Controller extends EventEmitter {
     const d = this.store.data;
     d.lang = d.lang || 'ru'; d.nick = d.nick || ''; d.contacts = d.contacts || {}; d.chats = d.chats || {};
     d.groups = d.groups || {}; d.photos = d.photos || {}; d.calls = d.calls || []; d.outbox = d.outbox || [];
-    d.acked = d.acked || []; d.seen = d.seen || []; d.wipes = d.wipes || []; if (d.relay === undefined) d.relay = true; if (d.autostart === undefined) d.autostart = true; if (d.noSleep === undefined) d.noSleep = true;
+    d.acked = d.acked || []; d.seen = d.seen || []; d.wipes = d.wipes || []; if (d.relay === undefined) d.relay = true; if (d.autostart === undefined) d.autostart = true; if (d.noSleep === undefined) d.noSleep = true; if (d.inet === undefined) d.inet = true;
+    d.offers = d.offers || []; d.reqs = d.reqs || []; d.noreq = d.noreq || []; d.wanId = d.wanId || 'tw' + crypto.randomBytes(10).toString('hex');
     for (const g of Object.values(d.groups)) if (g.tmp) delete d.groups[g.id];          // временные группы звонков прошлого запуска
     this.ident = new Ident(this.store); this.trust = new Trust(this.store); this.me = Ident.addr(this.ident.pub());
     this.net = null; this.mesh = null; this.files = null;
-    this.verifyQ = []; this.offers = []; this.alertNick = null; this.unread = {}; this.photoVer = 0; this.timer = null;
+    this.wan = null; this.pipes = new Map(); this.verifyQ = []; this.alertNick = null; this.unread = {}; this.photoVer = 0; this.timer = null;
   }
   get d() { return this.store.data; }
+  get offers() { return this.d.offers; }
   ru(a, b) { return this.d.lang === 'ru' ? a : b; }
 
   // ---- адреса ----
   directId(addr) { if (!this.net) return null; for (const [id, a] of this.net.linkAddr) if (a === addr && this.net.connected.has(id)) return id; return null; }
   addrOf(id) { return id.startsWith('m:') ? id.slice(2) : (this.net && this.net.linkAddr.get(id)) || null; }
   targetFor(addr) { return this.directId(addr) || (this.net && this.net.connected.has('m:' + addr) ? 'm:' + addr : null); }
-  /** -1 не в сети, 0 рядом, N — через N переходов. */
+  /** -1 не в сети, 0 рядом, N — через N переходов, 99 — через интернет. */
   reach(addr) { if (this.directId(addr)) return 0; return this.net && this.net.connected.has('m:' + addr) ? this.mesh.hops(addr) || 1 : -1; }
   others(g) { return g.members.map((m) => m.a).filter((a) => a !== this.me); }
   isMember(g, addr) { return !!g && g.members.some((m) => m.a === addr); }
@@ -81,8 +85,8 @@ class Controller extends EventEmitter {
       lang: this.d.lang, nick: this.d.nick, started: !!n, encrypted: this.store.encrypted,
       fp: Ident.short(Ident.fpFull(this.ident.pub())), myId: this.d.nick ? this.myId() : '', qr: this.d.nick ? this._qr() : '',
       peers, contacts, groups, chats, calls: this.d.calls.slice(0, 200), unread: { ...this.unread }, photoVer: this.photoVer,
-      verify: this.verifyQ[0] || null, alert: this.alertNick, offer: this.offers[0] || null,
-      progress: this.files ? [...this.files.progress.values()].map((x) => ({ ...x })) : [],
+      verify: this.verifyQ[0] || null, alert: this.alertNick, offer: this.offers[0] ? { ...this.offers[0], from: this.title(this.offers[0].addr) } : null, request: this.d.reqs[0] || null,
+      progress: this.files ? this.files.list() : [], inet: !!this.d.inet, inetUp: !!(this.wan && this.wan.up),
       relay: this.d.relay, relayKb: this.mesh ? Math.floor(this.mesh.relayedBytes / 1024) : 0, autostart: !!this.d.autostart, noSleep: !!this.d.noSleep,
       version: this.version, update: this.updater ? { ...this.updater.state } : null,
       trusted: Object.entries(this.trust.all()).map(([nick, fp]) => ({ nick, fp: Ident.short(fp) })),
@@ -95,14 +99,14 @@ class Controller extends EventEmitter {
     nick = cleanNick(nick); if (!nick || this.net) return;
     this.d.nick = nick; this.d.auto = true; this.store.save(); if (this.host.setAutostart) this.host.setAutostart(this.d.autostart);
     const n = this.net = new Net(this.ident, this.trust, nick, this.netOpts);
-    const m = this.mesh = new Mesh(n, this.ident, () => this.d.contacts, this.netOpts);
+    const m = this.mesh = new Mesh(n, this.ident, () => this.d.contacts, this.netOpts); this._wanStart();
     m.relay = this.d.relay; n.relay = this.d.relay;
     m.onJson = (addr, j) => this._safe(() => this._onMsg('m:' + addr, j));
     m.onAudio = (addr, b) => this.host.signal({ voice: true, addr, data: b });
     m.onChange = () => this.push();
-    m.onTick = () => { this._retryWipes(); this._pumpOutbox(); };
-    this.files = new Files(n, { dir: this.downloads, note: (id, x, mine) => { const a = this.addrOf(id) || this.lastAddr.get(id); if (a) { this._add(a, mine, x); if (!mine) this._notify(a, x); this.push(); } }, change: () => this.push() });
-    this.lastAddr = new Map();                                        // чтобы записать «файл не дошёл» после обрыва
+    m.onTick = () => { this._retryWipes(); this._pumpOutbox(); for (const [a, p] of this.pipes) if (p.on && !this.files.busy(a) && Date.now() - (p.t || 0) > 120000) this._pipeEnd(a); };
+    this.files = new Files({ send: (a, j) => this._fsend(a, j), sure: (a, j) => this._deliver(a, j), way: (a) => this._way(a) },
+      { dir: this.downloads, store: this.store, askMs: this.netOpts.askMs, note: (a, x, mine) => { this._add(a, mine, x); if (!mine) this._notify(a, x); this.push(); }, change: () => this.push() });
     n.routeJson = (addr, j) => m.sendJson(addr, j);
     n.on('change', () => this.push());
     n.on('verify', (v) => { this.verifyQ = this.verifyQ.filter((x) => x.id !== v.id); this.verifyQ.push(v); this.host.notify('Talk Wi-Fi', '🔒 ' + v.name); this.push(); });
@@ -110,19 +114,59 @@ class Controller extends EventEmitter {
     n.on('intro', (pub, ek, nm) => { const a = Ident.addr(pub), old = this.d.contacts[a]; this.addContact(pub.toString('base64'), old && !old.implicit ? old.name : nm, ek); m.pump(a); this.push(); });
     n.on('alert', (nk) => { this.alertNick = nk; this.push(); });
     n.on('authed', (id, pub) => {
-      const a = Ident.addr(pub), c = this.d.contacts[a], e = n.encPubs.get(id); this.lastAddr.set(id, a);
-      if (c && e && c.ek !== e) { c.ek = e; this.store.save(); }
-      m.onLink(id, pub); this._retryWipes(); this._pumpOutbox();
+      const a = Ident.addr(pub), c = this.d.contacts[a], e = n.encPubs.get(id);
+      if (c && e && c.ek !== e) { c.ek = e; this.store.save(); if (this.wan) this.wan.sync(); }
+      m.onLink(id, pub); this._retryWipes(); this._pumpOutbox(); this.files.again(a);
     });
-    n.on('down', (id) => { m.onLinkDown(id); this.files.down(id); this.offers = this.offers.filter((o) => o.id !== id); this.host.signal({ id, obj: { t: 'down' } }); this.push(); });
+    n.on('down', (id) => { m.onLinkDown(id); this.host.signal({ net: true }); this.push(); });
     n.on('bin', (id, b) => this._safe(() => {
       if (b[0] === 0x41) { const a = this.addrOf(id); if (a) this.host.signal({ voice: true, addr: a, data: b.subarray(1) }); } else m.handle(id, b);
     }));
     n.on('msg', (id, o) => this._safe(() => this._onMsg(id, o)));
     n.start(); m.start(); if (this.host.power) this.host.power(); this.push();
   }
-  _safe(f) { try { f(); } catch (e) { /* некорректное сообщение от другого устройства не должно останавливать приложение */ } }
-  stopNet() { if (this.net) { this.mesh.stop(); this.net.stop(); this.net = null; this.mesh = null; this.files = null; this.verifyQ = []; this.offers = []; } }
+  _safe(f) { try { f(); } catch (e) { if (process.env.TW_DEBUG) console.error(e); /* некорректное сообщение от другого устройства не должно останавливать приложение */ } }
+  stopNet() {
+    if (!this.net) return; this.files.stop(); this.mesh.bye(); this.mesh.stop(); for (const a of [...this.pipes.keys()]) this._pipeEnd(a);
+    const w = this.wan; if (w) { this.wan = null; w.stop(); } this.net.stop(); this.net = null; this.mesh = null; this.files = null; this.verifyQ = [];
+  }
+
+  // ---- интернет: те же контакты, когда рядом их нет ----
+  _wanStart() {
+    if (!this.d.inet || this.netOpts.wan === false || this.wan || !this.mesh) return; const m = this.mesh;
+    const w = this.wan = m.wan = new Wan({ encPriv: this.ident.encPriv, me: this.me, contacts: () => this.d.contacts, id: this.d.wanId, servers: this.netOpts.wan });
+    w.on('packet', (a, b, live) => this._safe(() => { const c = this.d.contacts[a]; if (c && !c.w) { c.w = true; this.store.save(); } m.handleWan(a, b, live); }));
+    w.on('request', (b) => this._safe(() => this._onRequest(b)));
+    w.on('state', () => { m.onWan(); this._requests(); if (w.up) this._pumpOutbox(); this.push(); });
+    w.start();
+  }
+  _wanStop() { const w = this.wan; if (!w) return; this.mesh.bye(); this.wan = null; this.mesh.wan = null; this.mesh.wr.clear(); w.stop(); this.mesh.refresh(); }
+  /** Познакомиться через интернет: попросить тех, от кого мы ещё ни разу ничего не получали, добавить нас в контакты. */
+  _requests(only) {
+    if (!this.wan || !this.wan.up) return; const t = Date.now();
+    for (const c of Object.values(this.d.contacts)) if (!c.implicit && c.ek && !c.w && (only === c.addr || t - (c.rq || 0) > 6 * 3600 * 1000)) {
+      try { if (this.wan.request(c.addr, sealed.seal(Buffer.from(JSON.stringify({ t: 'cr', k: this.ident.pub().toString('base64'), e: this.ident.encPubB64(), n: this.d.nick })), c.ek, this.ident))) c.rq = t; } catch (e) { /* негодный ключ */ }
+    }
+    this.store.save();
+  }
+  _onRequest(b) {
+    const j = b.length < 3000 ? sealed.openNew(b, this.ident) : null; if (!j || j.t !== 'cr') return;
+    const pub = Buffer.from(String(j.k), 'base64'), a = Ident.addr(pub), c = this.d.contacts[a];
+    if (a === this.me || (c && !c.implicit) || this.d.noreq.includes(a) || this.d.reqs.some((x) => x.a === a) || this.d.reqs.length >= 20) return;
+    const n = cleanName(j.n) || '?'; this.d.reqs.push({ a, k: pub.toString('base64'), e: String(j.e || '').slice(0, 200), n, fp: Ident.short(Ident.fpFull(pub)) }); this.store.save();
+    this.host.notify('Talk Wi-Fi', '👤 ' + n + this.ru(' хочет добавить вас в контакты', ' wants to add you to contacts')); this.push();
+  }
+  // ---- путь для файлов ----
+  _way(a) {
+    const r = this.reach(a); if (r < 0) return null; if (r === 0) return 'lan'; const p = this.pipes.get(a); if (p && p.on) { p.t = Date.now(); return 'pipe'; } if (r !== WAN) return 'chain';
+    // Сначала 12 секунд пробуем соединиться напрямую через интернет; не вышло — медленно через узел, а раз в минуту пробуем снова.
+    if (!p || (p.at && Date.now() - p.at > 60000)) { this.pipes.set(a, { at: Date.now(), on: false }); if (this.me < a) this.host.signal({ pipe: a, open: true }); else this._sendTo(a, { t: 'pq' }); return null; }
+    return Date.now() - p.at > (this.netOpts.pipeMs || 12000) ? 'wan' : null;
+  }
+  _fsend(a, j) { const p = this.pipes.get(a); if (p && p.on && this.reach(a) !== 0) { this.host.signal({ pipe: a, data: JSON.stringify(j) }); return true; } return this._sendTo(a, j); }
+  _pipeEnd(a) { this.pipes.delete(a); this.host.signal({ pipe: a, close: true }); }
+  /** Сеть компьютера изменилась или он проснулся: ничего не ждём, проверяем и восстанавливаем всё сразу. */
+  netChanged() { if (!this.net) return; this.net.check(); if (this.wan) this.wan.kick(); this.mesh.refreshAll(); this.host.signal({ net: true }); }
   shutdown() { this.stopNet(); this.store.flush(); }
 
   // ---- переписка ----
@@ -169,7 +213,7 @@ class Controller extends EventEmitter {
     if (!n || !o || typeof o.t !== 'string' || !addr) return;
     const c = this.d.contacts[addr], t = o.t, relay = id.startsWith('m:');
     if (c && c.implicit && relay && (!IMPLICIT_OK.has(t) || (t === 'ring' && !o.g))) return;   // «участник группы» издалека: только групповое общение
-    const mid = typeof o.mid === 'string' ? o.mid.slice(0, 32) : '', tracked = mid && ['chat', 'gm', 'g'].includes(t);
+    const mid = typeof o.mid === 'string' ? o.mid.slice(0, 32) : '', tracked = mid && ['chat', 'gm', 'g', 'fo', 'fn', 'fx'].includes(t);
     if (tracked) {
       if (this.d.seen.includes(mid)) { this._ackTo(addr, mid); return; }
       this.d.seen.push(mid); if (this.d.seen.length > 1000) this.d.seen.shift();
@@ -184,14 +228,18 @@ class Controller extends EventEmitter {
       if ((c && !c.implicit) || (!relay && this.trust.get(n.names.get(id) || ''))) { this._wipeLocal(addr); n.send(id, { t: 'wok' }); this.host.notify('Talk Wi-Fi', this.ru('Собеседник удалил переписку с вами', 'Your contact deleted the conversation')); }
     } else if (t === 'wok') { this.d.wipes = this.d.wipes.filter((a) => a !== addr); this.store.save(); }
     else if (SIGNAL.has(t)) {
-      if (t === 'gj' || t === 'gl' || t === 'up' || (t === 'ring' && o.g)) { if (!this.isMember(g, addr) || (t === 'ring' && !o.r && relay && !g.tmp)) return; }
+      if (t === 'gj' || t === 'gl' || t === 'up' || (t === 'ring' && o.g)) { if (!this.isMember(g, addr) || (t === 'ring' && !o.r && !o.w && relay && !g.tmp)) return; }
       this.host.signal({ id, addr, name: this.title(addr, g), gid: g ? g.id : null, gname: g ? this.gtitle(g) : '', tmp: !!(g && g.tmp), key: g ? gkey(g.id) : addr, obj: o });
       if (t === 'ring') this.host.notify(g ? '👥 ' + this.gtitle(g) : this.title(addr), this.ru('Входящий звонок', 'Incoming call'), true);
-    } else if (t === 'fo' && !relay) {
+    } else if (t === 'fo') {
       const f = String(o.f || '').slice(0, 16), size = Number(o.s);
-      if (!f || !(size > 0 && size <= 200 * 1024 * 1024) || this.offers.length >= 5) n.send(id, { t: 'fn', f });
-      else { this.offers.push({ id, f, name: String(o.n || 'file').slice(0, 80), size, from: this.title(addr) }); this.host.notify(this.title(addr), '📎 ' + String(o.n || '').slice(0, 80)); }
-    } else if (FILE.has(t) && !relay) { this.files.handle(id, o); if (t === 'fc' || t === 'fa') return; }
+      if (!f || this.offers.some((x) => x.addr === addr && x.f === f) || this.files.known(addr, f)) { /* повтор */ }
+      else if (o.v !== 2) { n.send(id, { t: 'fn', f }); this._add(addr, false, '⚠ 📎 ' + String(o.n || '').slice(0, 80) + this.ru(': у собеседника старая версия программы, ему нужно обновиться', ': the sender must update the app')); }
+      else if (!(size > 0 && size <= 4 * 1024 ** 3) || this.offers.length >= 20) this.files.reject(addr, f);
+      else { this.offers.push({ addr, f, name: String(o.n || 'file').slice(0, 80), size }); this.host.notify(this.title(addr), '📎 ' + String(o.n || '').slice(0, 80)); }
+    } else if (FILE.has(t)) { if (t === 'fx') this.d.offers = this.offers.filter((x) => !(x.addr === addr && x.f === o.f)); this.files.handle(addr, o); if (t === 'fc' || t === 'fa') return; }
+    else if (t === 'pq') { const p = this.pipes.get(addr); if (this.me < addr && !(p && (p.on || Date.now() - p.at < 8000))) { this.pipes.set(addr, { at: Date.now(), on: false }); this.host.signal({ pipe: addr, open: true }); } return; }
+    else if (PIPE.has(t)) { if (!this.pipes.has(addr)) this.pipes.set(addr, { at: Date.now(), on: false }); this.host.signal({ pipe: addr, obj: o }); return; }
     if (tracked) { this.store.save(); this._ackTo(addr, mid); }
     this.push();
   }
@@ -255,7 +303,8 @@ class Controller extends EventEmitter {
     const addr = Ident.addr(pub); if (addr === this.me) return false;
     const old = this.d.contacts[addr]; if (implicit && old) return true;
     this.d.contacts[addr] = { addr, pub: pub.toString('base64'), ek: String(ek || '').slice(0, 200) || (old && old.ek) || '', name: cleanName(name) || (old && old.name) || '?', implicit };
-    this.store.save(); if (this.mesh) { this.mesh.pump(addr); this.mesh.refresh(); } return true;
+    this.d.reqs = this.d.reqs.filter((x) => implicit || x.a !== addr); if (old) { this.d.contacts[addr].w = old.w; this.d.contacts[addr].rq = old.rq; }
+    this.store.save(); if (this.mesh) { if (this.wan) this.wan.sync(); this.mesh.pump(addr); this.mesh.refresh(); if (!implicit) this._requests(addr); } return true;
   }
   _text(key, text) {
     const x = String(text || '').trim().slice(0, 2000); if (!this.net || !x) return false;
@@ -274,7 +323,7 @@ class Controller extends EventEmitter {
       case 'start': this.start(a.nick); return true;
       case 'stop': this.d.auto = false; this.stopNet(); if (this.host.power) this.host.power(); this.store.save(); this.push(); return true;
       case 'lang': this.d.lang = a.lang === 'en' ? 'en' : 'ru'; this.store.save(); this.push(); return true;
-      case 'refresh': if (n) { n.refresh(); this.mesh.refreshAll(); this.d.outbox.forEach((o) => this._attempt(o)); this._retryWipes(); } return true;
+      case 'refresh': if (n) { n.refresh(); if (this.wan) this.wan.kick(); this.host.signal({ net: true }); this.mesh.refreshAll(); this.d.outbox.forEach((o) => this._attempt(o)); this._retryWipes(); } return true;
       case 'verify': { const v = this.verifyQ.shift(); if (v && n) { if (a.accept) n.accept(v.id, !!a.remember); else n.reject(v.id); } this.push(); return true; }
       case 'retrust': { const nk = this.alertNick; this.alertNick = null; if (nk) this.trust.forget(nk); if (n) n.refresh(); this.push(); return true; }      // «он переустановил программу»: забыть старый ключ и сверить код заново
       case 'dismissAlert': this.alertNick = null; this.push(); return true;
@@ -291,11 +340,18 @@ class Controller extends EventEmitter {
       case 'deleteCall': this.d.calls = this.d.calls.filter((c) => c.t !== a.t); this.store.save(); this.push(); return true;
       case 'clearCalls': this.d.calls = []; this.store.save(); this.push(); return true;
       case 'pickFile': {
-        const key = String(a.key), ids = key.startsWith('g:') ? (this.d.groups[key.slice(2)] ? this.others(this.d.groups[key.slice(2)]).map((x) => this.directId(x)).filter(Boolean) : []) : [this.directId(key)].filter(Boolean);
-        if (!n || !ids.length || !this.host.pickFile) return false;
-        return Promise.resolve(this.host.pickFile()).then((f) => (f && this.files ? this.files.offer(f, ids) : false));
+        const key = String(a.key), g = key.startsWith('g:') ? this.d.groups[key.slice(2)] : null, to = (g ? this.others(g) : [key]).filter((x) => this.reach(x) >= 0 || (this.d.contacts[x] || {}).ek);
+        if (!n || !to.length || !this.host.pickFile) return false;
+        return Promise.resolve(this.host.pickFile()).then((f) => (f && this.files ? this.files.offer(f, to) : false));
       }
-      case 'offer': { const o = this.offers.shift(); if (o && this.files) { if (a.accept) this.files.accept(o.id, o.f, o.name, o.size); else this.files.reject(o.id, o.f); } this.push(); return true; }
+      case 'offer': { const o = this.offers.shift(); if (o && this.files) { if (a.accept) this.files.accept(o.addr, o.f, o.name, o.size); else this.files.reject(o.addr, o.f); } this.store.save(); this.push(); return true; }
+      case 'fileCancel': if (this.files) this.files.cancel(String(a.key)); return true;
+      case 'request': { const r = this.d.reqs.shift(); if (r) { if (a.accept) this.addContact(r.k, r.n, r.e); else { this.d.noreq.push(r.a); if (this.d.noreq.length > 200) this.d.noreq.shift(); } } this.store.save(); this.push(); return true; }
+      case 'inet': this.d.inet = !!a.on; if (n) { if (a.on) this._wanStart(); else this._wanStop(); } this.store.save(); this.push(); return true;
+      case 'netChanged': this.netChanged(); return true;
+      case 'pipe': { const x = String(a.addr), p = this.pipes.get(x); if (!n || !p) return false;                      // окно сообщает о прямом канале
+        if (a.obj && PIPE.has(a.obj.t)) return this._sendTo(x, a.obj); if (typeof a.data === 'string') { this._safe(() => { const o = JSON.parse(a.data); if (FILE.has(o.t)) this._onMsg('m:' + x, o); }); return true; }
+        if (!a.on && p.on) this.pipes.delete(x); else { p.on = !!a.on; if (!a.on) p.at = Date.now() - 30000; } return true; }      // работал и оборвался — прокладываем заново сразу
       case 'inCall': if (this.host.power) this.host.power(!!a.on); return true;
       case 'noSleep': this.d.noSleep = !!a.on; if (this.host.power) this.host.power(); this.store.save(); this.push(); return true;
       case 'ringEnd': if (this.host.ringEnd) this.host.ringEnd(); return true;
@@ -308,7 +364,7 @@ class Controller extends EventEmitter {
       case 'renameContact': { const c = this.d.contacts[a.addr]; if (c) { c.name = cleanName(a.name) || c.name; this.store.save(); this.push(); } return true; }
       case 'deleteContact':
         delete this.d.contacts[a.addr]; delete this.d.photos[a.addr]; this.photoVer++; this.d.outbox = this.d.outbox.filter((o) => o.d !== a.addr); this.d.wipes = this.d.wipes.filter((x) => x !== a.addr);
-        if (this.mesh) this.mesh.forget(a.addr); this.store.save(); this.push(); return true;
+        this.d.noreq.push(a.addr); if (this.mesh) this.mesh.forget(a.addr); if (this.wan) this.wan.sync(); this.store.save(); this.push(); return true;
       case 'photos': return { ...this.d.photos };
       case 'setPhoto':
         if (!this.d.contacts[a.addr]) return false;

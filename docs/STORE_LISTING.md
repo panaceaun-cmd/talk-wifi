@@ -4,12 +4,12 @@
 Talk Wi-Fi
 
 ## Краткое описание (до 80 символов)
-RU: Чат, звонки и рация с людьми рядом — без интернета
-EN: Chat, calls and walkie-talkie with people nearby — no internet
+RU: Чат, звонки и файлы: рядом без интернета, далеко — через интернет
+EN: Chat, calls, files: offline nearby, over the internet far away
 
 ## Полное описание
 RU:
-Talk Wi-Fi — мессенджер для общения с теми, кто рядом, даже без интернета и мобильной связи.
+Talk Wi-Fi — мессенджер, который рядом работает даже без интернета и мобильной связи, а далеко — через интернет.
 
 • Автоматически находит других пользователей поблизости
 • Личные и групповые чаты
@@ -19,12 +19,12 @@ Talk Wi-Fi — мессенджер для общения с теми, кто р
 • Сквозное шифрование и проверка подлинности устройств
 • Работает в фоне, уведомления о сообщениях и звонках
 • Русский и английский языки
-• Нет регистрации, нет серверов, нет сбора данных
+• Нет регистрации, нет сбора данных, сквозное шифрование
 
 Для лучшего качества видео подключите телефоны к одной Wi-Fi сети или к точке доступа одного из них.
 
 EN:
-Talk Wi-Fi lets you chat with people nearby even without internet or mobile coverage.
+Talk Wi-Fi lets you chat with people nearby even without internet or mobile coverage, and over the internet when they are far away.
 
 • Finds other users around you automatically
 • Private and group chats
@@ -34,7 +34,7 @@ Talk Wi-Fi lets you chat with people nearby even without internet or mobile cove
 • End-to-end encryption and device authentication
 • Runs in the background with message and call notifications
 • Russian and English
-• No sign-up, no servers, no data collection
+• No sign-up, no data collection, end-to-end encryption
 
 For best video quality put phones on the same Wi-Fi network or on one phone's hotspot.
 

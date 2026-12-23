@@ -6,25 +6,32 @@ import org.webrtc.*
 
 /** Одно WebRTC-соединение с одним собеседником (DTLS-SRTP). Сигнализация — по зашифрованной связи Nearby. */
 class Call(
-    ctx: Context, private val net: Net, private val peer: String,
-    private val isCaller: Boolean, media: LocalMedia,
+    ctx: Context, private val send: (JSONObject) -> Unit,
+    val caller: Boolean, media: LocalMedia,
     private val cam: () -> VideoTrack?,                        // моя камера, если включена
     private val onVideo: (VideoTrack) -> Unit
 ) {
     private val f = Rtc.factory(ctx)
+    @Volatile var bad = System.currentTimeMillis()              // с какого времени нет прямого пути (0 — есть)
+    @Volatile var ok = false                                   // путь уже был
+    @Volatile private var triedAt = 0L
+    @Volatile private var num = 0                              // номер предложения: ответ на прежнее не нужен
+    private fun conf() = PeerConnection.RTCConfiguration(Ice.servers()).apply {
+        sdpSemantics = PeerConnection.SdpSemantics.UNIFIED_PLAN
+        continualGatheringPolicy = PeerConnection.ContinualGatheringPolicy.GATHER_CONTINUALLY
+    }
     private val early = ArrayList<IceCandidate>()              // адреса, пришедшие раньше описания собеседника
     private var remoteSet = false
     private fun remoteReady() { synchronized(early) { remoteSet = true; early.forEach { pc.addIceCandidate(it) }; early.clear() } }
     private var gotRemote: VideoTrack? = null
     private fun remote(t: MediaStreamTrack?) { (t as? VideoTrack)?.let { if (it !== gotRemote) { gotRemote = it; onVideo(it) } } }
 
-    private val pc: PeerConnection = f.createPeerConnection(PeerConnection.RTCConfiguration(emptyList()).apply {
-        sdpSemantics = PeerConnection.SdpSemantics.UNIFIED_PLAN
-        continualGatheringPolicy = PeerConnection.ContinualGatheringPolicy.GATHER_CONTINUALLY
-    }, object : PeerConnection.Observer {
-        override fun onIceCandidate(c: IceCandidate) = net.send(peer, JSONObject().put("t", "ice").put("m", c.sdpMid).put("i", c.sdpMLineIndex).put("s", c.sdp))
+    private val pc: PeerConnection = f.createPeerConnection(conf(), object : PeerConnection.Observer {
+        override fun onIceCandidate(c: IceCandidate) = send(JSONObject().put("t", "ice").put("m", c.sdpMid).put("i", c.sdpMLineIndex).put("s", c.sdp))
         override fun onIceConnectionChange(s: PeerConnection.IceConnectionState) {
-            if ((s == PeerConnection.IceConnectionState.FAILED || s == PeerConnection.IceConnectionState.DISCONNECTED) && isCaller) offer(true)   // автовосстановление
+            val now = System.currentTimeMillis()                               // за восстановлением следит Core.watchCall
+            if (s == PeerConnection.IceConnectionState.CONNECTED || s == PeerConnection.IceConnectionState.COMPLETED) { bad = 0; ok = true } else if (bad == 0L) bad = now
+            if (s == PeerConnection.IceConnectionState.FAILED) restartIce()
         }
         override fun onTrack(t: RtpTransceiver) = remote(t.receiver.track())
         override fun onAddTrack(r: RtpReceiver, s: Array<out MediaStream>) = remote(r.track())
@@ -62,12 +69,12 @@ class Call(
         if (track == null) { v?.sender?.setTrack(null, false); return }
         val had = sends(v?.currentDirection)
         if (v != null) { v.sender.setTrack(track, false); v.setDirection(RtpTransceiver.RtpTransceiverDirection.SEND_RECV) }
-        else if (isCaller) pc.addTrack(track, listOf("s"))
-        if (isCaller && !had) offer()
+        else if (caller) pc.addTrack(track, listOf("s"))
+        if (caller && !had) offer()
     }
     /** Собеседник включил камеру: если канала для видео ещё нет, «звонящий» предлагает его. */
     fun peerCam() {
-        if (!isCaller) return
+        if (!caller) return
         val v = video()
         if (v == null) { pc.addTransceiver(MediaStreamTrack.MediaType.MEDIA_TYPE_VIDEO, RtpTransceiver.RtpTransceiverInit(RtpTransceiver.RtpTransceiverDirection.RECV_ONLY)); offer() }
         else if (!receives(v.currentDirection)) { v.setDirection(if (cam() != null) RtpTransceiver.RtpTransceiverDirection.SEND_RECV else RtpTransceiver.RtpTransceiverDirection.RECV_ONLY); offer() }
@@ -79,7 +86,7 @@ class Call(
         val c = MediaConstraints().apply { if (restart) mandatory.add(MediaConstraints.KeyValuePair("IceRestart", "true")) }
         pc.createOffer(object : Sdp() {
             override fun onCreateSuccess(d: SessionDescription) {
-                pc.setLocalDescription(Sdp(), d); net.send(peer, JSONObject().put("t", "offer").put("s", d.description))
+                if (closed) return; pc.setLocalDescription(Sdp(), d); send(JSONObject().put("t", "offer").put("s", d.description).put("n", ++num))
             }
         }, c)
     }
@@ -91,16 +98,23 @@ class Call(
                     cam()?.let { t -> video()?.let { v -> v.sender.setTrack(t, false); v.setDirection(RtpTransceiver.RtpTransceiverDirection.SEND_RECV) } }
                     pc.createAnswer(object : Sdp() {
                     override fun onCreateSuccess(d: SessionDescription) {
-                        pc.setLocalDescription(Sdp(), d); net.send(peer, JSONObject().put("t", "answer").put("s", d.description))
+                        if (closed) return; pc.setLocalDescription(Sdp(), d); send(JSONObject().put("t", "answer").put("s", d.description).apply { if (m.has("n")) put("n", m.getInt("n")) })
                     }
                 }, MediaConstraints()) }
             }, SessionDescription(SessionDescription.Type.OFFER, m.getString("s")))
-            "answer" -> pc.setRemoteDescription(object : Sdp() { override fun onSetSuccess() { remoteReady(); waiting = false; if (again) { again = false; offer() } } }, SessionDescription(SessionDescription.Type.ANSWER, m.getString("s")))
+            "answer" -> if (!m.has("n") || m.getInt("n") == num) pc.setRemoteDescription(object : Sdp() { override fun onSetSuccess() { remoteReady(); waiting = false; if (again) { again = false; offer() } } }, SessionDescription(SessionDescription.Type.ANSWER, m.getString("s")))
             "ice" -> { val c = IceCandidate(m.getString("m"), m.getInt("i"), m.getString("s"))
                 synchronized(early) { if (remoteSet) pc.addIceCandidate(c) else early.add(c) } }
         }
     }
-    fun restartIce() { if (isCaller) offer(true) }
+    /** Проложить путь заново. Предложения делает только «звонящий» пары, второй просит его об этом (ri). */
+    fun restartIce() {
+        val t = System.currentTimeMillis(); if (closed || t - triedAt < 1000) return; triedAt = t
+        if (!caller) { send(JSONObject().put("t", "ri")); return }
+        try { pc.setConfiguration(conf()) } catch (e: Exception) { }; offer(true)
+    }
+    /** Раз в секунду: пути нет дольше 1,5 с — прокладываем, не вышло — ещё раз через 4 с. */
+    fun heal() { val t = System.currentTimeMillis(); if (bad > 0 && t - bad > (if (ok) 1500 else 4000) && t - triedAt > 4000) restartIce() }
     /** Разговор завершается: больше ничего не предлагать собеседнику. */
     fun quiet() { closed = true }
     fun close() { closed = true; pc.close(); pc.dispose() }

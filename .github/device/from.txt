@@ -1,2 +1,2 @@
-windows=0.15.9
-android=0.15.9
+windows=0.15.10
+android=0.15.10

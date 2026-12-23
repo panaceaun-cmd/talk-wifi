@@ -16,6 +16,19 @@ function seal(plain, ekB64, ident) {
   const sig = ident.sign(Buffer.concat([eph, iv, ct]));
   return Buffer.concat([Buffer.from([eph.length]), eph, Buffer.from([sig.length]), sig, iv, ct]);
 }
+/** Запрос в контакты: отправитель ещё не знаком, его ключ — внутри «конверта», и подпись проверяется этим ключом. */
+function openNew(p, ident) {
+  try {
+    const el = p[0], sl = p[1 + el], j = _decrypt(p, el, sl, ident); const pub = Buffer.from(String(j.k), 'base64');
+    return pub.length <= 200 && Ident.verify(pub, Buffer.concat([p.subarray(1, 1 + el), p.subarray(2 + el + sl)]), p.subarray(2 + el, 2 + el + sl)) ? j : null;
+  } catch (e) { return null; }
+}
+function _decrypt(p, el, sl, ident) {
+  const eph = Buffer.from(p.subarray(1, 1 + el)), o = 2 + el + sl, iv = p.subarray(o, o + 12), ct = p.subarray(o + 12); if (ct.length < 16) throw new Error('size');
+  const key = derive(crypto.diffieHellman({ privateKey: ident.encPriv, publicKey: pubKey(eph) }), `tw-seal|${b64(eph)}|${ident.encPubB64()}`);
+  const d = crypto.createDecipheriv('aes-256-gcm', key, iv); d.setAuthTag(ct.subarray(ct.length - 16));
+  return JSON.parse(Buffer.concat([d.update(ct.subarray(0, ct.length - 16)), d.final()]).toString('utf8'));
+}
 /** Проверяет подпись отправителя и расшифровывает. null — подделка или повреждение. */
 function open(p, senderPub, ident) {
   try {
@@ -27,4 +40,4 @@ function open(p, senderPub, ident) {
     return JSON.parse(Buffer.concat([d.update(ct.subarray(0, ct.length - 16)), d.final()]).toString('utf8'));
   } catch (e) { return null; }
 }
-module.exports = { seal, open };
+module.exports = { seal, open, openNew };

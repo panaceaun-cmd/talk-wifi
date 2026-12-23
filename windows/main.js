@@ -1,6 +1,7 @@
 'use strict';
 const { app, BrowserWindow, ipcMain, safeStorage, clipboard, Notification, session, Tray, Menu, nativeImage, dialog, shell, powerMonitor, powerSaveBlocker } = require('electron');
 const path = require('path');
+const os = require('os');
 const { Controller } = require('./src/controller');
 const { Updater } = require('./src/updater');
 
@@ -67,7 +68,7 @@ else app.whenReady().then(() => {
     busy: () => inCall, openPage: () => shell.openExternal('https://github.com/panaceaun-cmd/talk-wifi/releases/latest') });
   let menu = () => {};
   ctl = new Controller({
-    dir: app.getPath('userData'), safeStorage, updater, version: app.getVersion(), downloads: path.join(app.getPath('downloads'), 'TalkWifi'),
+    dir: app.getPath('userData'), safeStorage, updater, ...(process.env.TALKWIFI_WAN && !app.isPackaged ? { netOpts: { wan: process.env.TALKWIFI_WAN === 'off' ? false : process.env.TALKWIFI_WAN.split(','), udp: !process.env.TALKWIFI_NOLAN } } : {}), version: app.getVersion(), downloads: path.join(app.getPath('downloads'), 'TalkWifi'),
     host: {
       push: (s) => { if (alive()) win.webContents.send('state', s); lastState = s;
         const key = JSON.stringify([s.lang, s.started, s.contacts.map((c) => [c.name, c.online]), s.peers.map((p) => [p.name, p.connected])]); if (key !== menuKey) { menuKey = key; menu(); }
@@ -89,7 +90,10 @@ else app.whenReady().then(() => {
   });
   ipcMain.handle('cmd', (e, name, args) => ctl.cmd(String(name), args && typeof args === 'object' ? args : {}));
   menu = createTray();
-  powerMonitor.on('resume', () => ctl.cmd('refresh', {}));                       // компьютер проснулся — сразу ищем всех заново
+  powerMonitor.on('resume', () => { ctl.cmd('refresh', {}); ctl.netChanged(); });    // компьютер проснулся — сразу ищем всех заново
+  // Wi-Fi, кабель или мобильная точка сменились — восстанавливаем связь сразу, не дожидаясь, пока старые соединения «умрут».
+  const nets = () => Object.entries(os.networkInterfaces()).flatMap(([n, l]) => (l || []).filter((i) => !i.internal && i.family === 'IPv4').map((i) => n + i.address)).sort().join(); let was = nets();
+  setInterval(() => { const x = nets(); if (x !== was) { was = x; ctl.netChanged(); setTimeout(() => ctl.netChanged(), 3000); } }, 2000);
   powerMonitor.on('unlock-screen', () => ctl.cmd('refresh', {}));
   powerMonitor.on('on-ac', power); powerMonitor.on('on-battery', power); power();
   if (ctl.d.auto && ctl.d.nick) ctl.start(ctl.d.nick);                            // ник уже введён раньше — сразу в сеть

@@ -9,7 +9,7 @@ const until = async (f, ms = 5000) => { const t = Date.now(); while (!f()) { if 
 const mk = (nick, myId) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tw-'));
   const log = { notes: [], signals: [] };
-  const c = new Controller({ dir, safeStorage: null, host: { push() {}, signal: (m) => log.signals.push(m), notify: (t, b) => log.notes.push([t, b]), copy() {} }, netOpts: { udp: false, myId } });
+  const c = new Controller({ dir, safeStorage: null, host: { push() {}, signal: (m) => log.signals.push(m), notify: (t, b) => log.notes.push([t, b]), copy() {} }, netOpts: { wan: false, udp: false, myId } });
   return { c, log };
 };
 

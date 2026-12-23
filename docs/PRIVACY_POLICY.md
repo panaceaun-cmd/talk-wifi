@@ -3,7 +3,7 @@
 Последнее обновление / Last updated: ____ (впишите дату / insert date)
 
 ## Русский
-Talk Wi-Fi — мессенджер для общения с устройствами рядом, который работает без интернета.
+Talk Wi-Fi — мессенджер: рядом работает без интернета, а когда собеседник далеко — через интернет (это можно выключить).
 
 **Мы не собираем ваши данные.** У приложения нет сервера и аналитики. Мы не получаем и не храним ваши сообщения, файлы, контакты, ник или местоположение.
 
@@ -21,7 +21,11 @@ Talk Wi-Fi — мессенджер для общения с устройств�
 
 **Группы:** при создании группы участникам отправляются открытые ключи остальных участников. Участники группы, которых нет в ваших контактах, могут только писать в группу и участвовать в групповых звонках.
 
-**Версия для Windows и сеть Wi-Fi:** для связи с компьютерами и между телефонами в одной сети приложение использует локальную сеть (UDP-маячки и TCP-соединения между устройствами). Поэтому Android-версия запрашивает системное разрешение INTERNET. Приложение не обращается к нашим серверам (их нет) и выходит в интернет только по вашему нажатию кнопки «Обновить приложение»: тогда оно запрашивает у GitHub последний релиз и скачивает файл обновления; GitHub видит ваш IP-адрес, как при любом скачивании. Никакие данные о вас, переписке и контактах не передаются. Компьютер с Windows-версией тоже работает как ретранслятор и может носить чужие запечатанные сообщения; это отключается в разделе «Ещё». В Windows-версии данные (контакты, фото, группы, переписка, журнал звонков, ключи) хранятся в зашифрованном виде средствами Windows (DPAPI) в папке профиля пользователя.
+**Версия для Windows и сеть Wi-Fi:** для связи с компьютерами и между телефонами в одной сети приложение использует локальную сеть (UDP-маячки и TCP-соединения между устройствами). Поэтому Android-версия запрашивает системное разрешение INTERNET. Наших серверов нет. В интернет приложение выходит в двух случаях: для связи через интернет (см. ниже) и по нажатию «Обновить приложение» — тогда оно запрашивает у GitHub последний релиз и скачивает файл обновления; GitHub видит ваш IP-адрес, как при любом скачивании. Никакие данные о вас, переписке и контактах не передаются. Компьютер с Windows-версией тоже работает как ретранслятор и может носить чужие запечатанные сообщения; это отключается в разделе «Ещё». В Windows-версии данные (контакты, фото, группы, переписка, журнал звонков, ключи) хранятся в зашифрованном виде средствами Windows (DPAPI) в папке профиля пользователя.
+
+**Связь через интернет (включена по умолчанию; выключается в разделе «Ещё»):** своего сервера у нас нет. Зашифрованные пакеты между вашими контактами передают общедоступные узлы связи других компаний: HiveMQ (broker.hivemq.com) и EMQX (broker.emqx.io). Соединение с ними защищено TLS, а содержимое дополнительно закрыто сквозным шифрованием: текст, голос, файлы, ники и адреса узлы прочитать не могут. Они видят ваш IP-адрес, случайные на вид номера ящиков, размер и время пакетов и могут временно хранить зашифрованное сообщение, пока получателя нет в сети. Звонки и файлы по возможности идут напрямую между устройствами; при этом собеседник (только человек из ваших контактов) узнаёт ваш IP-адрес, а чтобы узнать внешний адрес устройства, программа обращается к узлам STUN компаний Cloudflare и Google. Если напрямую соединиться нельзя, зашифрованный голос и файлы до 25 МБ идут через узлы связи.
+
+**Запрос в контакты:** тот, у кого есть ваш ID, может прислать вам запрос. Без вашего согласия он не сможет писать и звонить.
 
 **QR-код:** для добавления контакта приложение использует сканер QR-кодов Google Play services. Кадры обрабатываются на устройстве и не передаются нам; при первом использовании Google может один раз скачать модуль сканера через интернет.
 
@@ -32,7 +36,7 @@ Talk Wi-Fi — мессенджер для общения с устройств�
 Контакты: ____ (e-mail разработчика)
 
 ## English
-Talk Wi-Fi is a messenger for nearby devices that works without internet.
+Talk Wi-Fi is a messenger: nearby it works without internet, and when the other person is far away it uses the internet (this can be turned off).
 
 **We do not collect your data.** The app has no server and no analytics. We never receive or store your messages, files, contacts, nickname or location.
 
@@ -49,7 +53,11 @@ Talk Wi-Fi is a messenger for nearby devices that works without internet.
 
 **Groups:** when a group is created, members receive the public keys of the other members. Group members who are not in your contacts can only post to the group and join group calls.
 
-**Windows version and Wi-Fi networks:** to talk to computers, and between phones on the same network, the app uses the local network (UDP beacons and TCP connections between devices). The Android version therefore requests the INTERNET permission. The app does not contact any server of ours (there are none) and goes to the internet only when you press "Update the app": it then asks GitHub for the latest release and downloads the update file; GitHub sees your IP address, as with any download. No data about you, your chats or contacts is sent. A computer running the Windows version also works as a relay and may carry other people's sealed messages; you can turn this off under "More". In the Windows version, data (contacts, photos, groups, chats, call log, keys) is stored encrypted with Windows (DPAPI) in the user profile folder.
+**Windows version and Wi-Fi networks:** to talk to computers, and between phones on the same network, the app uses the local network (UDP beacons and TCP connections between devices). The Android version therefore requests the INTERNET permission. The app does not contact any server of ours (there are none). It goes to the internet for the internet connection described below and when you press "Update the app": it then asks GitHub for the latest release and downloads the update file; GitHub sees your IP address, as with any download. No data about you, your chats or contacts is sent. A computer running the Windows version also works as a relay and may carry other people's sealed messages; you can turn this off under "More". In the Windows version, data (contacts, photos, groups, chats, call log, keys) is stored encrypted with Windows (DPAPI) in the user profile folder.
+
+**Internet connection (on by default; can be turned off under "More"):** we have no server of our own. Encrypted packets between your contacts travel through public relay nodes run by other companies: HiveMQ (broker.hivemq.com) and EMQX (broker.emqx.io). The connection to them uses TLS and the content is additionally end-to-end encrypted: they cannot read text, voice, files, nicknames or addresses. They see your IP address, random-looking mailbox numbers, packet sizes and times, and may temporarily keep an encrypted message while the recipient is offline. Calls and files go directly between devices when possible; the other person (only someone in your contacts) then learns your IP address, and to find the device's external address the app contacts STUN nodes of Cloudflare and Google. If a direct connection is impossible, encrypted voice and files up to 25 MB go through the relay nodes.
+
+**Contact requests:** anyone who has your ID can send you a request. Without your consent they cannot write or call.
 
 **QR code:** to add a contact the app uses the Google Play services code scanner. Frames are processed on the device and are not sent to us; on first use Google may download the scanner module once over the internet.
 
