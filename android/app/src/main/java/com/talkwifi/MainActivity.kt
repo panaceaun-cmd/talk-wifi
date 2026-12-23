@@ -61,6 +61,7 @@ import org.webrtc.VideoTrack
 
 internal val S = mapOf(
     "ru" to mapOf(
+        "askQ" to "звонит вам. Взять в общий разговор?", "bzwait" to "Собеседник сейчас разговаривает. Ждём, пока он возьмёт вас в общий разговор…",
         "place" to "Местоположение", "attPlace" to "📍 Моё местоположение", "plWait" to "Определяем, где вы…", "plAcc" to "точность, м:", "plOpen" to "🗺 Открыть в Google Картах", "plSet" to "⚙ Открыть настройки", "plHint" to "Под крышей это может занять до минуты. Подойдите к окну или выйдите на улицу.", "plOff" to "Определение места в телефоне выключено.", "plNoPerm" to "Нет разрешения на местоположение. Разрешите его в настройках приложения.", "plRough" to "Точность пока низкая. Подождите: она станет лучше.",
         "t_near" to "Чаты", "chats" to "Чаты и группы", "nochats" to "Переписки пока нет. Нажмите на контакт, чтобы написать.", "conOn" to "Контакты: в сети", "of" to "из", "nearNew" to "Рядом, не в контактах", "today" to "Сегодня", "yday" to "Вчера", "you" to "Вы", "attShot" to "📷 Сфотографировать", "attMedia" to "🖼 Фото и видео", "attFile" to "📄 Выбрать файл", "camNo" to "Камера недоступна", "noopen" to "Файл не открывается: он удалён или для него нет программы",
         "viaGw" to "🌐 через интернет соседа", "dialT" to "Позвонить по номеру", "dialH" to "+34 612 345 678", "dialGo" to "Найти и позвонить", "dbad" to "Непонятный номер. Введите его целиком, например +34 612 345 678.", "dcc" to "Введите номер с кодом страны (+34…) или укажите свой номер в «Ещё»: код возьмём из него.", "dself" to "Это ваш собственный номер.", "doff" to "Этот человек есть в контактах, но сейчас не в сети.", "dwait" to "Ищем человека с номером", "dwait2" to "Когда он ответит, предложим позвонить. Найдётся, только если у него есть Talk Wi-Fi и он указал в программе этот номер.", "myph" to "Мой номер телефона", "myphinfo" to "Чтобы вас могли найти и вызвать по номеру, введите его с кодом страны. Контакты увидят его. СМС-проверки нет: номер каждый пишет сам, поэтому при первом знакомстве сверяйте человека голосом. Это звонки между программами Talk Wi-Fi: на обычные телефоны и в службу 112 позвонить нельзя.", "phone" to "Номер телефона", "foundQ" to "ответил на поиск по номеру. Номер он указал сам, проверки по СМС нет: убедитесь, что это нужный человек.", "byQ" to "ищет вас по номеру телефона. Добавить в контакты и разрешить звонки?", "callnow" to "📞 Добавить и позвонить", "book" to "Из телефонной книги",
@@ -112,6 +113,7 @@ internal val S = mapOf(
         "rem" to "Запомнить устройство (потом без кода)", "trusted" to "Доверенные устройства", "myfp" to "Ваш отпечаток", "none" to "—",
         "alertT" to "⚠ Проверка подлинности не пройдена", "alertQ" to "не смог подтвердить личность. Возможна подмена, соединение разорвано. Если на том устройстве переустановили программу, нажмите зелёную кнопку и сверьте код ещё раз.", "retrust" to "Он переустановил — сверить код", "ok" to "OK"),
     "en" to mapOf(
+        "askQ" to "is calling you. Add to this conversation?", "bzwait" to "They are in a call now. Waiting to be added to the conversation…",
         "place" to "Location", "attPlace" to "📍 My location", "plWait" to "Finding where you are…", "plAcc" to "accuracy, m:", "plOpen" to "🗺 Open in Google Maps", "plSet" to "⚙ Open settings", "plHint" to "Indoors this can take up to a minute. Go near a window or outside.", "plOff" to "Location is turned off on this phone.", "plNoPerm" to "No location permission. Allow it in the app settings.", "plRough" to "Accuracy is still low. Wait: it will improve.",
         "t_near" to "Chats", "chats" to "Chats and groups", "nochats" to "No conversations yet. Tap a contact to write.", "conOn" to "Contacts online:", "of" to "of", "nearNew" to "Nearby, not in contacts", "today" to "Today", "yday" to "Yesterday", "you" to "You", "attShot" to "📷 Take a photo", "attMedia" to "🖼 Photos and videos", "attFile" to "📄 Choose a file", "camNo" to "Camera is unavailable", "noopen" to "Cannot open the file: it was deleted or no app can open it",
         "viaGw" to "🌐 via a neighbor's internet", "dialT" to "Call by number", "dialH" to "+34 612 345 678", "dialGo" to "Find and call", "dbad" to "Unclear number. Enter it in full, for example +34 612 345 678.", "dcc" to "Enter the number with the country code (+34…) or set your own number under More: the code will be taken from it.", "dself" to "This is your own number.", "doff" to "This person is in your contacts but is offline now.", "dwait" to "Looking for the person with number", "dwait2" to "When they answer, we will offer to call. They are found only if they have Talk Wi-Fi and entered this number in it.", "myph" to "My phone number", "myphinfo" to "To let people find and call you by number, enter it with the country code. Your contacts will see it. There is no SMS check: everyone types their own number, so verify a new person by voice. These are calls between Talk Wi-Fi apps: regular phones and emergency services (112) cannot be called.", "phone" to "Phone number", "foundQ" to "answered your search by number. They typed the number themselves, there is no SMS check: make sure this is the right person.", "byQ" to "is looking for you by phone number. Add to contacts and allow calls?", "callnow" to "📞 Add and call", "book" to "From phone book",
@@ -164,7 +166,7 @@ internal val S = mapOf(
         "alertT" to "⚠ Authentication failed", "alertQ" to "could not prove its identity. It may be an impostor; the connection was dropped. If the app was reinstalled on that device, press the green button and compare the code again.", "retrust" to "Reinstalled — compare code", "ok" to "OK"))
 
 @Composable
-fun VideoView(track: VideoTrack?, mirror: Boolean, overlay: Boolean, modifier: Modifier) {
+fun VideoView(track: VideoTrack?, mirror: Boolean, overlay: Boolean, modifier: Modifier, fill: Boolean = false) {
     val ctx = LocalContext.current
     val view = remember {
         SurfaceViewRenderer(ctx).apply {
@@ -174,7 +176,7 @@ fun VideoView(track: VideoTrack?, mirror: Boolean, overlay: Boolean, modifier: M
     }
     DisposableEffect(track) { try { track?.addSink(view) } catch (e: Exception) { }; onDispose { try { track?.removeSink(view) } catch (e: Exception) { } } }     // поток мог уже закрыться вместе со звонком
     DisposableEffect(Unit) { onDispose { view.release() } }
-    AndroidView({ view }, modifier)
+    AndroidView({ view }, modifier) { it.setScalingType(if (fill) RendererCommon.ScalingType.SCALE_ASPECT_FILL else RendererCommon.ScalingType.SCALE_ASPECT_FIT) }
 }
 
 @Composable
@@ -195,6 +197,22 @@ fun Avatar(addr: String?, name: String, size: Dp) {
     else Box(Modifier.size(size).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) { Text(name.take(1).uppercase()) }
 }
 
+/** Окна участников: один — весь экран, двое и трое — друг под другом (первый сверху), четверо — четыре окна. */
+@Composable
+fun VideoGrid() {
+    val c = Core; val l = c.people(); val g = c.gcall?.let { c.groups[it] }
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val n = l.size; val cols = if (n > 3) 2 else 1; val rows = (n + cols - 1) / cols
+        l.forEachIndexed { i, a -> key(a) {
+            val h = maxHeight / rows; val w = if (cols == 2 && n % 2 == 1 && i == n - 1) maxWidth else maxWidth / cols; val nm = c.nameOf(a, g); val tr = c.remoteVideos["m:$a"]
+            Box(Modifier.offset(if (i % cols == 1) w else 0.dp, h * (i / cols)).size(w, h).padding(1.dp)) {
+                if (tr != null) key(tr) { VideoView(tr, false, false, Modifier.fillMaxSize(), n > 1) }
+                else Box(Modifier.fillMaxSize().background(Color(0xFF16324A)), contentAlignment = Alignment.Center) { Avatar(a, nm, 72.dp) }
+                if (n > 1) Text(nm, Modifier.align(Alignment.BottomStart).padding(6.dp).clip(CircleShape).background(Color(0x99000000)).padding(horizontal = 8.dp, vertical = 2.dp), color = Color.White, fontSize = 12.sp, maxLines = 1)
+            }
+        } }
+    }
+}
 /** Аватар с точкой «в сети» и числом непрочитанных. */
 @Composable
 fun Face(addr: String?, name: String, on: Boolean, size: Dp, unread: Int) {
@@ -337,11 +355,7 @@ class MainActivity : ComponentActivity() {
         // ---- видеоразговор: на весь экран, кнопки всегда на виду; «Свернуть» возвращает к переписке ----
         if (video && !callMin) Column(Modifier.background(Color.Black).safeDrawingPadding().fillMaxSize()) {
             Box(Modifier.weight(1f).fillMaxWidth()) {
-                Column(Modifier.fillMaxSize()) {
-                    c.remoteVideos.entries.toList().chunked(2).forEach { row ->
-                        Row(Modifier.weight(1f).fillMaxWidth()) { row.forEach { (vid, tr) -> key(vid) { VideoView(tr, false, false, Modifier.weight(1f).fillMaxHeight()) } } }
-                    }
-                }
+                VideoGrid()
                 c.localVideo?.let { lv -> key(lv) { VideoView(lv, true, true, Modifier.padding(6.dp).size(84.dp, 112.dp).align(Alignment.TopEnd)) } }
             }
             Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).padding(horizontal = 10.dp, vertical = 6.dp)) { CallPanel(t, true, true) { callMin = true } }
@@ -753,7 +767,7 @@ fun CallPanel(t: Map<String, String>, video: Boolean, full: Boolean, onSize: () 
     val c = Core
     val gn = c.gcall?.let { c.groups[it] }?.let { c.gtitle(it) }
     val who = if (gn != null) "👥 $gn · " else c.peer?.let { c.titleFor(it) + " · " } ?: ""
-    Text(who + (if (c.state == "ringing") t["ring"]!! else if (c.relink) t["relink"]!! else t["talk"]!!) + (if (gn != null) " · ${t["gin"]} ${c.peersIn + 1}" else ""), style = MaterialTheme.typography.titleSmall, maxLines = 2)
+    Text(who + (if (c.state == "ringing") t[if (c.peerBusy) "bzwait" else "ring"]!! else if (c.relink) t["relink"]!! else t["talk"]!!) + (if (gn != null) " · ${t["gin"]} ${c.peersIn + 1}" else ""), style = MaterialTheme.typography.titleSmall, maxLines = 3)
     Spacer(Modifier.height(4.dp))
     if (c.state == "talk" && c.mode == "w") {
         Text(t["wmode"]!!, style = MaterialTheme.typography.bodySmall)
@@ -782,6 +796,10 @@ fun CallButtons(t: Map<String, String>) {
     val pad = PaddingValues(10.dp, 9.dp)
     @Composable fun Tool(on: Boolean, label: String, mod: Modifier, f: () -> Unit) = GButton(f, mod, kind = if (on) GKind.Orange else GKind.Light, contentPadding = pad) { Text(label, maxLines = 1, fontSize = 13.sp) }
     Column(Modifier.fillMaxWidth().padding(bottom = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        c.asks.firstOrNull()?.let { k -> Column(Modifier.fillMaxWidth().card().padding(8.dp)) {
+            Text("📞 ${k.name} ${t["askQ"]}", style = MaterialTheme.typography.titleSmall)
+            Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) { GButton({ c.answerAsk(k.addr, true) }, Modifier.weight(1.4f)) { Text("👤＋ " + t["add"]!!, maxLines = 1) }; GButton({ c.answerAsk(k.addr, false) }, Modifier.weight(1f), kind = GKind.Red) { Text(t["no"]!!, maxLines = 1) } }
+        } }
         if (c.invited.isNotEmpty()) Text("📞 ${t["calling"]}: " + c.invited.keys.joinToString(", ") { a -> c.nameOf(a, c.gcall?.let { c.groups[it] }) }, style = MaterialTheme.typography.bodySmall)
         else if (c.callNote.isNotEmpty()) Text(c.callNote, style = MaterialTheme.typography.bodySmall)
         if (c.camErr) Text(t["camerr"]!!, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)

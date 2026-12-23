@@ -16,11 +16,11 @@ const place = require('./place');
 const { Files } = require('./files');
 const sealed = require('./sealed');
 
-const SIGNAL = new Set(['ring', 'yes', 'no', 'bye', 'offer', 'answer', 'ice', 'gj', 'gl', 'cam', 'up', 'far', 'ri']);
+const SIGNAL = new Set(['ring', 'yes', 'no', 'bye', 'offer', 'answer', 'ice', 'gj', 'gl', 'cam', 'up', 'far', 'ri', 'bz']);
 const NEAR = new Set(['fl', 'gi', 'gs', 'gp', 'gr']);                          // между соседями: поиск людей и мост в интернет
 const HISTORY = 10000, IMG = /\.(jpe?g|png|gif|webp|bmp)$/i;             // сколько сообщений хранить в каждом чате
 const PIPE = new Set(['po', 'pa', 'pi', 'pq']);                                // прямой канал для файлов через интернет
-const IMPLICIT_OK = new Set(['gm', 'gj', 'gl', 'ring', 'ack', 'yes', 'no', 'bye', 'offer', 'answer', 'ice', 'cam', 'up', 'far', 'ri', 'po', 'pa', 'pi', 'pq', 'fo', 'fy', 'fn', 'fa', 'fc', 'fe', 'fd', 'fx']);
+const IMPLICIT_OK = new Set(['gm', 'gj', 'gl', 'ring', 'ack', 'yes', 'no', 'bye', 'offer', 'answer', 'ice', 'cam', 'up', 'far', 'ri', 'bz', 'po', 'pa', 'pi', 'pq', 'fo', 'fy', 'fn', 'fa', 'fc', 'fe', 'fd', 'fx']);
 const FILE = new Set(['fy', 'fn', 'fa', 'fc', 'fe', 'fd', 'fx']);
 const WEEK = 7 * 24 * 3600 * 1000;
 const clean = (s, n) => String(s || '').replace(/[\u0000-\u001f\u007f|]/g, '').trim().slice(0, n);

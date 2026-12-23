@@ -3,6 +3,7 @@
    не пускает напрямую — свой голосовой канал (voice.js). Собеседник определяется адресом, а не соединением: Wi-Fi ↔ интернет меняются на ходу.
    Сигналы идут через зашифрованную связь, формат совместим с Android (Core.kt, Call.kt). */
 let call = null, incoming = null;
+let asks = [];                                       // звонят нам, пока мы разговариваем: их можно взять в общий разговор
 const joins = new Map();                             // группа -> (адрес -> номер входа): кто кому звонит, решает больший номер
 const sendAddr = (addr, obj) => cmd('sendAddr', { addr, obj });
 const WAN = 99;                                      // reach = 99: контакт на связи через интернет
@@ -108,6 +109,16 @@ function dropPeer(c, addr, keep) { const p = c.peers.get(addr); if (!p) return; 
 /** Временный групповой звонок: все вышли — завершаем. */
 function alone(c) { if (call === c && c.tmp && c.had && !c.peers.size && !c.vparts.size && !c.invited.size) endCall(true); }
 
+/* ---------- нам звонят во время разговора ---------- */
+function dropAsk(addr) { const a = asks.find((x) => x.m.addr === addr); if (!a) return null; clearTimeout(a.timer); asks = asks.filter((x) => x !== a); if (!asks.length) cmd('ringEnd'); renderCall(); return a; }
+function onAsk(m) {
+  dropAsk(m.addr); const miss = () => { if (dropAsk(m.addr)) logCall({ key: m.addr, name: m.name, dir: 'miss', mode: ['w', 'v'].includes(m.obj.m) ? m.obj.m : 'a', at: Date.now(), started: 0 }); };
+  asks.push({ m, miss, timer: setTimeout(miss, 45000) }); sendAddr(m.addr, { t: 'bz' }); Ringer.play('in'); setTimeout(() => { if (call && call.state === 'talk') Ringer.stop(); }, 1500); renderCall();
+}
+function answerAsk(addr, yes) { if (!dropAsk(addr)) return; if (yes) addToCall(addr); else sendAddr(addr, { t: 'no' }); }
+/** Участники по порядку: кто раньше в разговоре — тот выше. */
+function people(c) { const g = c.gid && groupOf(c.gid), i = (a) => (g ? g.members.findIndex((m) => m.addr === a) : 0); return [...c.peers.keys(), ...c.vparts].filter((a, k, l) => l.indexOf(a) === k).sort((a, b) => i(a) - i(b)); }
+
 /* ---------- личный и групповой звонок ---------- */
 function ring(addr, id, name, mode) {
   if (call || incoming || !id) return;
@@ -172,6 +183,7 @@ function endCall(notify) {
   for (const id of [...c.peers.keys()]) dropPeer(c, id);
   if (c.voice) c.voice.stop(); if (c.stream) c.stream.getTracks().forEach((x) => x.stop());
   if (c.gid) joins.delete(c.gid); if (c.tmp) cmd('tmpEnd', { gid: c.gid }); logCall(c); renderCall(); render();
+  for (const a of asks.slice()) { dropAsk(a.m.addr); setTimeout(() => window.dispatchEvent(new CustomEvent('ask', { detail: a.m })), 0); }      // разговор кончился — теперь это обычный входящий звонок
 }
 function setTalking(on) { if (!call || call.mode !== 'w' || call.talking === on) return; call.talking = on; applyMic(call); const b = document.getElementById('ptt'); if (b) { b.textContent = on ? t('speak') : t('hold'); b.className = 'btn ptt ' + (on ? 'red' : 'green'); } }
 function toggleMute() { if (!call) return; call.muted = !call.muted; applyMic(call); renderCall(); }
@@ -183,6 +195,10 @@ async function onSignal(m) {
   if (m.voice) { if (call && call.voice && call.vparts.has(m.addr)) call.voice.play(m.addr, m.data); return; }
   const o = m.obj || {}; const c = call;
   if (o.t === 'ring') {
+    if (c && c.state === 'ringing' && !c.gid && c.addr === m.addr && m.gid && m.tmp) {                 // мы звонили занятому, и он взял нас в общий разговор
+      if (await waitState(() => groupOf(m.gid)) && call === c) { Ringer.stop(); joinGroup(groupOf(m.gid), o.r && c.mode === 'v' ? 'a' : c.mode, !!o.r, 'out'); } return;
+    }
+    if (c && c.state === 'talk' && !m.gid && !inCall(c, m.addr) && !c.invited.has(m.addr) && (c.gid || c.addr !== m.addr)) { onAsk(m); return; }
     if (c || incoming) { if ((!m.gid || m.tmp) && !(c && c.gid === m.gid)) sendAddr(m.addr, { t: 'no', ...(m.gid ? { g: m.gid } : {}) }); return; }
     incoming = { far: (!!m.id && m.id.startsWith('m:') && !o.w) || isFar(m.addr), addr: m.addr, name: m.name, gid: m.gid, gname: m.gname, key: m.key, tmp: m.tmp, relay: !!o.r, mode: ['a', 'w', 'v'].includes(o.m) ? o.m : 'a', at: Date.now() };
     if (m.gid) { incoming.from = m.name; incoming.name = '👥 ' + m.gname; }
@@ -213,7 +229,9 @@ async function onSignal(m) {
   if (o.t === 'no' && m.gid) { if (c && c.gid === m.gid && c.invited.delete(m.addr)) { c.note = m.name + ' — ' + t('declined'); renderCall(); alone(c); } return; }
   if (o.t === 'cam') { const p = c && c.peers.get(m.addr); if (p) onCam(c, p, !!o.on); return; }
   if (o.t === 'ri' || o.t === 'far') { const p = c && c.peers.get(m.addr); if (p) { if (o.t === 'ri') restart(p); else goFar(c, p, false); } return; }
+  if (o.t === 'bz') { if (c && c.state === 'ringing' && c.addr === m.addr) { c.busy = true; renderCall(); } return; }
   if (o.t === 'no' || o.t === 'bye') {
+    const k = !m.gid && asks.find((x) => x.m.addr === m.addr); if (k) { k.miss(); return; }
     if (incoming && incoming.addr === m.addr && !incoming.gid) missIncoming(false);
     else if (c && !c.gid && c.addr === m.addr) endCall(false);
     return;
@@ -240,6 +258,7 @@ async function onSignal(m) {
       await p.pc.setRemoteDescription({ type: 'answer', sdp: String(o.s) }); await flushIce(p); if (p.again) { p.again = false; offer(p, false); } } }
   else { const x = { candidate: String(o.s), sdpMid: o.m, sdpMLineIndex: o.i }; if (p.pc.remoteDescription) await p.pc.addIceCandidate(x).catch(() => {}); else p.pending.push(x); }
 }
+window.addEventListener('ask', (e) => { chain = chain.then(() => onSignal(e.detail)).catch(() => {}); });
 const strayIce = [];
 let chain = Promise.resolve();                                                 // сигналы обрабатываются строго по порядку
 let pchain = Promise.resolve();
@@ -298,19 +317,22 @@ function renderCall() {
   if (!c) { layer.replaceChildren(); return; }
   const tiles = [...c.peers.values()].filter((p) => p.vt && p.camOn), video = c.state === 'talk' && (tiles.length > 0 || !!c.cam);
   const kids = [h('div', { class: 'callname' }, (video ? '🎥 ' : c.mode === 'w' ? '🎙 ' : '📞 ') + c.name),
-    h('div', { id: 'ctimer' }, c.state === 'ringing' ? t('ringing') : t('talk')),
+    h('div', { id: 'ctimer' }, c.state === 'ringing' ? t(c.busy ? 'bzwait' : 'ringing') : t('talk')),
     c.gid ? h('div', { class: 'note' }, t('incall') + ': ' + (1 + c.peers.size + c.vparts.size)) : null, c.relay ? h('div', { class: 'note' }, t('viaNet')) : c.vparts.size ? h('div', { class: 'note' }, t('viaNode')) : null,
     c.noCam || c.camErr ? h('div', { class: 'note' }, t('nocam')) : null, c.invited.size ? h('div', { class: 'note' }, '📞 ' + t('calling') + ': ' + [...c.invited.keys()].map((a) => nameIn(c, a)).join(', ')) : c.note ? h('div', { class: 'note' }, c.note) : null];
   if (video) {
-    const vids = tiles.map((p) => { p.v = p.v || {}; return h('div', { class: 'tile' }, videoEl(p.v, p.remote, true), h('span', null, p.name)); });   // звук — отдельным <audio>
+    // Окна участников: один — весь экран, двое и трое — друг под другом, четверо — четыре окна.
+    const ppl = people(c), vids = ppl.map((a, i) => { const p = c.peers.get(a), on = p && p.vt && p.camOn, n = p ? p.name : c.gid ? nameIn(c, a) : c.name; if (on) p.v = p.v || {};
+      return h('div', { class: 'tile' + (ppl.length > 1 ? ' fill' : ''), style: ppl.length > 4 && ppl.length % 2 && i === ppl.length - 1 ? 'grid-column: 1 / -1' : null }, on ? videoEl(p.v, p.remote, true) : h('div', { class: 'noVideo' }, avatar(a, n, 'large')), h('span', null, n)); });   // звук — отдельным <audio>
     c.self = c.self || {};
-    kids.push(h('div', { class: 'vids', style: '--n:' + Math.ceil(Math.sqrt(vids.length || 1)) }, vids, c.cam ? videoEl(c.self, c.stream, true, 'localVideo') : null));
+    kids.push(h('div', { class: 'vids', style: '--n:' + (vids.length > 3 ? 2 : 1) }, vids, c.cam ? videoEl(c.self, c.stream, true, 'localVideo') : null));
   } else kids.push(h('div', { style: 'flex:1' }));
   if (c.mode === 'w' && c.state === 'talk') {
     const b = h('button', { id: 'ptt', class: 'btn ptt ' + (c.talking ? 'red' : 'green') }, c.talking ? t('speak') : t('hold'));
     b.addEventListener('pointerdown', () => setTalking(true)); ['pointerup', 'pointerleave', 'pointercancel'].forEach((e) => b.addEventListener(e, () => setTalking(false)));
     kids.push(h('div', { class: 'note' }, t('wmode')), b);
   }
+  if (asks.length && c.state === 'talk') { const a = asks[0].m; kids.push(h('div', { class: 'cpanel', id: 'askPanel' }, h('b', null, '📞 ' + a.name + ' ' + t('askQ')), h('div', { class: 'row' }, btn('👤＋ ' + t('addb'), 'green', () => answerAsk(a.addr, true)), btn(t('no'), 'red', () => answerAsk(a.addr, false))))); }
   const talk = c.state === 'talk', tool = (ico, label, kind, f, id) => h('button', { class: 'btn tool ' + kind, id, onclick: f }, h('span', null, ico), label);
   kids.push(callPanel(c), h('div', { class: 'tools' },
     talk && c.mode !== 'w' ? tool(c.muted ? '🔇' : '🎤', c.muted ? t('unmute') : t('mute'), c.muted ? 'orange' : 'light', toggleMute, 'bMic') : null,

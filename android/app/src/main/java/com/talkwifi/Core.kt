@@ -66,6 +66,9 @@ object Core {
     var camOn by mutableStateOf(false)                        // моя камера включена
     var camErr by mutableStateOf(false)
     val invited = mutableStateMapOf<String, Long>()           // кого зовём в идущий разговор: адрес -> когда
+    data class Ask(val addr: String, val name: String, val id: String, val m: JSONObject)
+    val asks = mutableStateListOf<Ask>()                      // звонят нам, пока мы разговариваем: их можно взять в общий разговор
+    var peerBusy by mutableStateOf(false)                     // тот, кому звоним, уже разговаривает
     var callNote by mutableStateOf("")                        // «Вера — не отвечает»
     private var had = false                                   // в групповом разговоре уже кто-то был
     private val rtracks = mutableMapOf<String, VideoTrack>()  // видео собеседников, в том числе временно выключенное
@@ -710,6 +713,21 @@ object Core {
     /** Участник без прямой связи: голос с ним идёт через цепочку устройств, остальные остаются на обычном звонке. */
     private fun addFar(a: String) { vparts.add(a); had = true; invited.remove(a); if (voice == null) startVoice(); peersIn = calls.size + vparts.size }
     private fun dropCall(id: String) { calls.remove(id)?.close(); rtracks.remove(id); remoteVideos.remove(id); lost.remove(id); peersIn = calls.size + vparts.size }
+    /** Участники по порядку: кто раньше в разговоре — тот выше. */
+    fun people(): List<String> {
+        val l = if (peersIn < 0) emptyList() else (calls.keys.map { it.removePrefix("m:") } + vparts).distinct(); val m = gcall?.let { groups[it] }?.members?.map { it.addr } ?: return l
+        return l.sortedBy { m.indexOf(it) }
+    }
+    // ---- нам звонят во время разговора ----
+    private fun onAsk(a: String, id: String, m: JSONObject) {
+        dropAsk(a); val k = Ask(a, titleFor(id), id, m); asks.add(k); sendToAddr(a, JSONObject().put("t", "bz"))
+        try { android.media.ToneGenerator(android.media.AudioManager.STREAM_VOICE_CALL, 70).let { t -> t.startTone(android.media.ToneGenerator.TONE_SUP_CALL_WAITING, 3000); main.postDelayed({ t.release() }, 3500) } } catch (e: Exception) { }
+        if (!appVisible) Notifs.post(app, 7, Notifs.simple(app, "📞 " + k.name, Notifs.s("ask")))
+        main.postDelayed({ if (asks.any { it === k }) missAsk(k) }, 45000)
+    }
+    private fun dropAsk(a: String): Boolean { val had = asks.removeAll { it.addr == a }; if (asks.isEmpty()) Notifs.cancel(app, 7); return had }
+    private fun missAsk(k: Ask) { if (dropAsk(k.addr)) { callLog.add(0, CallRec("c:${k.addr}", k.name, "miss", k.m.optString("m", "a"), now())); persist() } }
+    fun answerAsk(a: String, yes: Boolean) { if (!dropAsk(a)) return; if (yes) addToCall(a) else sendToAddr(a, JSONObject().put("t", "no")) }
     /** Все вышли из разговора, к которому добавляли людей, — завершаем. */
     private fun alone() { val g = gcall?.let { groups[it] } ?: return; if (g.tmp && had && calls.isEmpty() && vparts.isEmpty() && invited.isEmpty()) endCall(true) }
     private fun hello(re: Boolean = false) = JSONObject().put("t", "gj").put("gid", gcall).put("ts", myTs).apply { if (re) put("re", 1) }
@@ -752,6 +770,7 @@ object Core {
         remoteVideos.clear(); localVideo = null; peersIn = 0
         relink = false; main.removeCallbacks(callLoop); state = "idle"; peer = null; ringFrom = null; ringGid = null; gcall = null; mode = "a"; talking = false
         Notifs.cancel(app, 2); stopRing(); wake(false); TalkService.instance?.refresh()
+        asks.toList().forEach { k -> dropAsk(k.addr); ui { try { handle(k.id, k.m) } catch (e: Exception) { } } }       // разговор кончился — теперь это обычный входящий звонок
     }
     private fun link(gid: String) {
         gj[gid]?.toMap()?.forEach { (id, ts) -> val a = id.removePrefix("m:")
@@ -809,7 +828,7 @@ object Core {
     }
     fun ring(id0: String, m0: String) {
         val id = cid(id0); val a = id.removePrefix("m:"); callRelay = isFar(a); val m = if (callRelay && m0 == "v") "a" else m0
-        peer = id; mode = m; state = "ringing"; lost.clear(); main.removeCallbacks(callLoop); main.postDelayed(callLoop, 1000)
+        peer = id; mode = m; state = "ringing"; peerBusy = false; lost.clear(); main.removeCallbacks(callLoop); main.postDelayed(callLoop, 1000)
         curRec = CallRec(keyFor(id) ?: titleFor(id), titleFor(id), "out", m, now())
         csend(id, JSONObject().put("t", "ring").put("m", m).apply { if (!callRelay) put("w", 1) })
         val at = curRec!!.t
@@ -906,7 +925,10 @@ object Core {
         }
         if ((t == "ring" || t == "up") && m.has("mem") && a != null) onTmpGroup(a, m)             // разговор превращают в групповой
         when (t) {
-            "ring" -> if (state == "idle" && ringFrom == null) {
+            "ring" -> if (state == "ringing" && gcall == null && peer == cid && m.has("g") && groups[m.getString("g")]?.tmp == true) {      // мы звонили занятому, и он взял нас в общий разговор
+                peer = null; joinGroup(m.getString("g"), mode, m.optBoolean("r"))
+            } else if (state == "talk" && !m.has("g") && a != null && cid !in calls && a !in vparts && a !in invited && peer != cid) onAsk(a, id, m)
+            else if (state == "idle" && ringFrom == null) {
                 val mm = m.optString("m", "a").takeIf { it in listOf("a", "w", "v") } ?: "a"
                 val gid = m.optString("g").takeIf { it.isNotEmpty() }
                 var title: String? = null; var text = ""
@@ -928,7 +950,9 @@ object Core {
             } else if (!m.has("g")) n.send(id, JSONObject().put("t", "no"))
             else if (groups[m.getString("g")]?.tmp == true && gcall != m.getString("g") && ringGid != m.getString("g")) n.send(id, JSONObject().put("t", "no").put("g", m.getString("g")))   // занят
             "yes" -> if (gcall == null && peer == cid && state == "ringing") { startMedia(mode, callRelay); newCall(cid, true, callRelay) }
-            "no", "bye" -> if (m.has("g")) { if (gcall == m.getString("g") && a != null && invited.remove(a) != null) { callNote = nameOf(a, groups[gcall!!]) + " — " + Notifs.s("decl"); alone() } }
+            "bz" -> if (state == "ringing" && peer == cid) peerBusy = true
+            "no", "bye" -> if (!m.has("g") && asks.any { it.addr == a }) missAsk(asks.first { it.addr == a })
+                else if (m.has("g")) { if (gcall == m.getString("g") && a != null && invited.remove(a) != null) { callNote = nameOf(a, groups[gcall!!]) + " — " + Notifs.s("decl"); alone() } }
                 else if (gcall == null && peer == cid) endCall(false)
             "up" -> { val gid = m.getString("g"); val g = groups[gid]      // собеседник добавил кого-то: разговор стал групповым
                 if (g != null && g.tmp && a != null && g.members.any { it.addr == a }) {

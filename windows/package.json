@@ -11,7 +11,7 @@
     "test": "node test/selftest.js && node test/controller_test.js && node test/features_test.js && node test/wan_test.js && node test/phone_test.js && node test/history_test.js && node test/updater_test.js && node test/ui_smoke.js",
     "test:interop": "node test/interop.js",
     "dist": "electron-builder --win --publish never",
-    "test:e2e": "node test/e2e.js",
+    "test:e2e": "node test/e2e.js && node test/e2e_group.js",
     "test:e2e:wan": "node test/e2e_wan.js"
   },
   "dependencies": {
