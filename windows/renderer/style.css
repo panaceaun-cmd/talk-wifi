@@ -49,7 +49,7 @@ h3 { margin: 6px 0; }
 .m { max-width: 80%; padding: 7px 11px; border-radius: 14px; background: #fff; word-wrap: break-word; white-space: pre-wrap; }
 .m.me { align-self: flex-end; background: #cfe8ff; }
 .m small { display: block; font-size: 10px; color: #555; text-align: right; }
-input[type=text], textarea { font: inherit; padding: 8px 10px; border-radius: 10px; border: 2px solid #86bfea; background: #fff; color: #111; min-width: 0; }
+input[type=text], input[type=tel], textarea { font: inherit; padding: 8px 10px; border-radius: 10px; border: 2px solid #86bfea; background: #fff; color: #111; min-width: 0; }
 input.grow, textarea.grow { flex: 1; }
 
 /* окна */
