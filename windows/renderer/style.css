@@ -102,5 +102,5 @@ input.grow, textarea.grow { flex: 1; }
 /* кнопки-картинки */
 .pic { border: 0; background: none; padding: 0; margin: 0; cursor: pointer; flex: none; line-height: 0; border-radius: 12px; } .pic img { height: 40px; width: auto; display: block; }
 .pic:hover:not(:disabled) img { filter: brightness(1.1); } .pic:active:not(:disabled) img { transform: scale(.96); } .pic:disabled { opacity: .4; cursor: default; } .pic:focus-visible { outline: 3px solid #1654c0; }
-.pic.mid img { height: 54px; } .pic.wide { align-self: center; max-width: 100%; } .pic.wide img { width: min(560px, 100%); height: auto; } h3 + .pic img { height: 52px; } .dlg .pic img { height: 66px; } .card img.dev { height: 44px; flex: none; }
+.pic.mid img { height: 54px; } .pic.wide { align-self: center; width: min(560px, 100%); } .pic.wide img { width: 100%; height: auto; } h3 + .pic img { height: 60px; } .dlg .pic img { height: 66px; } .card img.dev { height: 44px; flex: none; }
 .tool span img { height: 34px; display: block; }
