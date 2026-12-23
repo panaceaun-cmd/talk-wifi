@@ -810,8 +810,8 @@ fun CallButtons(t: Map<String, String>) {
     var add by remember { mutableStateOf(false) }
     val askCam = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { if (it) c.toggleCamera() }
     val pad = PaddingValues(10.dp, 9.dp)
-    @Composable fun Tool(on: Boolean, label: String, mod: Modifier, pic: Int = 0, f: () -> Unit) = GButton(f, mod, kind = if (on) GKind.Orange else GKind.Light, contentPadding = if (pic != 0) PaddingValues(8.dp, 5.dp) else pad) {
-        if (pic != 0) { Image(painterResource(pic), null, Modifier.height(26.dp)); Spacer(Modifier.width(5.dp)) }; Text(if (pic != 0) label.substringAfter(' ') else label, maxLines = 1, fontSize = 13.sp) }
+    @Composable fun Tool(on: Boolean, label: String, mod: Modifier, pic: Int = 0, f: () -> Unit) = GButton(f, mod, kind = if (on) GKind.Orange else GKind.Light, contentPadding = if (pic != 0) PaddingValues(6.dp, 7.dp) else pad) {
+        if (pic != 0) { Image(painterResource(pic), null, Modifier.height(22.dp)); Spacer(Modifier.width(4.dp)) }; Text(if (pic != 0) label.substringAfter(' ') else label, maxLines = 1, softWrap = false, fontSize = if (pic != 0) 12.sp else 13.sp) }
     Column(Modifier.fillMaxWidth().padding(bottom = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         c.asks.firstOrNull()?.let { k -> Column(Modifier.fillMaxWidth().card().padding(8.dp)) {
             Text("📞 ${k.name} ${t["askQ"]}", style = MaterialTheme.typography.titleSmall)
