@@ -19,7 +19,11 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.Dp
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -37,9 +41,6 @@ enum class GKind(val top: Color, val bottom: Color, val border: Color, val text:
     Light(Color.White, Color(0xFFD4E9FA), Color(0xFF86BFEA), Color(0xFF111111)),       // обычные кнопки
     Yellow(Color(0xFFFFEB6B), Color(0xFFFFC800), Color(0xFFE59A00), Color(0xFF111111)) // выбранная закладка
 }
-
-/** Цвет кнопки вызова по режиму: звонок — зелёная, рация — фиолетовая, видео — синяя. */
-fun kindOf(m: String) = when (m) { "w" -> GKind.Purple; "v" -> GKind.Navy; else -> GKind.Green }
 
 /** Глянцевая кнопка. Параметры совпадают с обычной Button, поэтому её можно ставить на то же место. */
 @Composable
@@ -60,21 +61,25 @@ fun GButton(
     }
 }
 
-/** Закладка: выбранная — жёлтая с золотой рамкой, остальные — светло-голубые. Значок сверху, подпись снизу. */
+/** Кнопка-картинка. */
 @Composable
-fun GTab(icon: String, label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val shape = RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp, bottomStart = 6.dp, bottomEnd = 6.dp)
-    val brush = if (selected) Brush.verticalGradient(listOf(Color(0xFFFFE860), Color(0xFFFFC800)))
-                else Brush.verticalGradient(listOf(Color(0xFFE9F2FB), Color(0xFFB4C9DF)))
-    Column(
-        modifier.clip(shape).background(brush, shape).border(if (selected) 3.dp else 2.dp, if (selected) Color(0xFFE59A00) else Color(0xFF8DB4DC), shape)
-            .clickable(onClick = onClick).padding(vertical = 6.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Text(icon, fontSize = 22.sp)
-        Text(label, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFF111111), maxLines = 1)
-    }
+fun PicButton(res: Int, label: String, onClick: () -> Unit, modifier: Modifier = Modifier, height: Dp = 38.dp, enabled: Boolean = true) =
+    Image(painterResource(res), label, modifier.height(height).alpha(if (enabled) 1f else 0.4f).clip(RoundedCornerShape(10.dp)).clickable(enabled = enabled, role = Role.Button, onClick = onClick), contentScale = ContentScale.FillHeight)
+
+/** Закладка: выбранная — золотая, остальные — серебристые. */
+@Composable
+fun PicTab(res: Int, label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) =
+    Image(painterResource(res), label, modifier.clip(RoundedCornerShape(12.dp)).selectable(selected, role = Role.Tab, onClick = onClick), contentScale = ContentScale.FillWidth)
+
+/** Звонок, рация и видеозвонок. */
+@Composable
+fun CallPic(m: String, t: Map<String, String>, onClick: () -> Unit, height: Dp = 38.dp, enabled: Boolean = true) = when (m) {
+    "w" -> PicButton(R.drawable.btn_mic, t["pmic"]!!, onClick, height = height, enabled = enabled)
+    "v" -> PicButton(R.drawable.btn_cam, t["pcam"]!!, onClick, height = height, enabled = enabled)
+    else -> PicButton(R.drawable.btn_call_s, t["pcall"]!!, onClick, height = height, enabled = enabled)
 }
+/** Картинка с надписью на языке программы. */
+fun byLang(lang: String, ru: Int, en: Int) = if (lang == "ru") ru else en
 
 /** Шапка: на чёрном фоне слева торговая марка Panacea Universal, баннер — по центру места между ней и правым краем; ниже полоса с девизом и кнопкой языка. */
 @Composable

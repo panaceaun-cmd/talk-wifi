@@ -339,8 +339,8 @@ function renderCall() {
   if (asks.length && c.state === 'talk') { const a = asks[0].m; kids.push(h('div', { class: 'cpanel', id: 'askPanel' }, h('b', null, '📞 ' + a.name + ' ' + t('askQ')), h('div', { class: 'row' }, btn('👤＋ ' + t('addb'), 'green', () => answerAsk(a.addr, true)), btn(t('no'), 'red', () => answerAsk(a.addr, false))))); }
   const talk = c.state === 'talk', tool = (ico, label, kind, f, id) => h('button', { class: 'btn tool ' + kind, id, onclick: f }, h('span', null, ico), label);
   kids.push(callPanel(c), h('div', { class: 'tools' },
-    talk && c.mode !== 'w' ? tool(c.muted ? '🔇' : '🎤', c.muted ? t('unmute') : t('mute'), c.muted ? 'orange' : 'light', toggleMute, 'bMic') : null,
-    canCam(c) ? tool(c.cam ? '📹' : '📷', c.cam ? t('camoff') : t('camon'), c.cam ? 'orange' : 'light', () => setCam(!c.cam), 'bCam') : null,
+    talk && c.mode !== 'w' ? tool(c.muted ? '🔇' : art('mic', ''), c.muted ? t('unmute') : t('mute'), c.muted ? 'orange' : 'light', toggleMute, 'bMic') : null,
+    canCam(c) ? tool(art('cam', ''), c.cam ? t('camoff') : t('camon'), c.cam ? 'orange' : 'light', () => setCam(!c.cam), 'bCam') : null,
     talk ? tool('🔊', t('snd'), c.panel === 'sound' ? 'orange' : 'light', openSound, 'bSnd') : null,
     talk ? tool('👤＋', t('addp'), c.panel === 'add' ? 'orange' : 'light', () => { c.panel = c.panel === 'add' ? '' : 'add'; renderCall(); }, 'bAdd') : null,
     tool('📵', t('hang'), 'red', () => endCall(true), 'bEnd')));

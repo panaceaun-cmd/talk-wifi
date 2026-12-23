@@ -43,6 +43,10 @@ place: "Местоположение",
     plNo: "Определить место не удалось. На компьютере без GPS это бывает: отправьте место с телефона.",
 askQ: "звонит вам. Взять в общий разговор?",
     bzwait: "Собеседник сейчас разговаривает. Ждём, пока он возьмёт вас в общий разговор…",
+pcall: "Позвонить",
+    pmic: "Рация",
+    pcam: "Видеозвонок",
+    pdel: "Удалить",
     viaInet: "через интернет",
     viaNode: "Соединиться напрямую через интернет не удалось: голос идёт через узел связи, без видео",
     inet: "Связь через интернет",
@@ -114,6 +118,10 @@ place: "Location",
     plNo: "Could not find the location. This happens on computers without GPS: send it from your phone.",
 askQ: "is calling you. Add to this conversation?",
     bzwait: "They are in a call now. Waiting to be added to the conversation…",
+pcall: "Call",
+    pmic: "Walkie-talkie",
+    pcam: "Video call",
+    pdel: "Delete",
     viaInet: "via the internet",
     viaNode: "A direct internet connection failed: voice goes through a relay node, no video",
     inet: "Internet connection",
@@ -148,7 +156,6 @@ askQ: "is calling you. Add to this conversation?",
 let S = null, lastJson = '', photos = {}, photoVer = -1;
 const ui = { tab: 0, chat: null, draft: '', add: false, paste: '', addErr: false, edit: null, editName: '', wipe: null, menu: false, refreshing: false, remember: true, confirmClear: false, newg: false, gname: '', att: false, sel: new Set(), micErr: false, dial: '', dialMsg: '', myph: null, myphErr: false, editPh: '', phErr: false };
 const t = (k) => (T[S ? S.lang : 'ru'][k]) || k;
-const kindOf = (m) => (m === 'w' ? 'purple' : m === 'v' ? 'navy' : 'green');
 
 function h(tag, props, ...kids) {
   const e = document.createElement(tag);
@@ -163,6 +170,11 @@ function h(tag, props, ...kids) {
   return e;
 }
 const btn = (label, kind, onclick, o = {}) => h('button', { class: 'btn ' + kind + (o.cls ? ' ' + o.cls : ''), onclick, disabled: o.disabled, title: o.title }, label);
+/** Кнопка-картинка. Имя с «*» — надпись на картинке, берётся по языку. */
+const art = (name, label, cls) => h('img', { class: cls, src: 'btn/' + name.replace('*', '_' + (S ? S.lang : 'ru')) + '.webp', alt: label, decoding: 'sync', draggable: 'false' });
+const pic = (name, label, onclick, o = {}) => h('button', { class: 'pic ' + (o.cls || ''), onclick, disabled: o.disabled, title: label, 'aria-label': label }, art(name, label));
+const CALLPIC = { a: ['call_s', 'pcall'], w: ['mic', 'pmic'], v: ['cam', 'pcam'] };
+const callPic = (m, onclick, o) => pic(CALLPIC[m][0], t(CALLPIC[m][1]), onclick, o);
 const cmd = (n, a) => window.api.cmd(n, a || {});
 const isG = (key) => key.startsWith('g:');
 const groupBy = (key) => S.groups.find((g) => 'g:' + g.id === key) || null;
@@ -191,12 +203,12 @@ function loginView() {
 }
 const ICONS = { a: '📞', w: '🎙', v: '🎥' };
 function callButtons(addr, link, name) {
-  return ['a', 'w', 'v'].map((m) => btn(ICONS[m], kindOf(m), (e) => { e.stopPropagation(); if (link) ring(addr, link.id, name, m); }, { disabled: !link || !!call || (m === 'v' && isFar(addr)), cls: 'small' }));
+  return ['a', 'w', 'v'].map((m) => callPic(m, (e) => { e.stopPropagation(); if (link) ring(addr, link.id, name, m); }, { disabled: !link || !!call || (m === 'v' && isFar(addr)) }));
 }
 function tabsBar() {
   const un = Object.keys(S.unread).length;
-  return h('div', { class: 'tabs' }, [['💬', 'tab_near'], ['👤', 'tab_con'], ['📞', 'tab_calls'], ['⚙️', 'tab_more']].map(([ic, k], i) =>
-    h('div', { class: 'tab' + (ui.tab === i ? ' sel' : ''), onclick: () => { ui.tab = i; render(); } }, h('span', { class: 'ico' }, ic), t(k), i === 0 && un ? h('span', { class: 'badge' }, un) : null)));
+  return h('div', { class: 'tabs' }, [['chats', 'tab_near'], ['contacts', 'tab_con'], ['calls', 'tab_calls'], ['more', 'tab_more']].map(([ic, k], i) =>
+    h('div', { class: 'tab' }, pic(ic + '*' + (ui.tab === i ? '_on' : ''), t(k), () => { ui.tab = i; render(); }), i === 0 && un ? h('span', { class: 'badge' }, un) : null)));
 }
 const dayOf = (ts) => new Date(ts).toDateString();
 const dayName = (ts) => (dayOf(ts) === dayOf(Date.now()) ? t('today') : dayOf(ts) === dayOf(Date.now() - 864e5) ? t('yday') : new Date(ts).toLocaleDateString([], { day: '2-digit', month: '2-digit', year: 'numeric' }));
@@ -211,16 +223,16 @@ function nearTab() {
     return h('div', { class: 'card click chatrow', onclick: () => openChat(k) }, g ? h('div', { class: 'face' }, h('div', { class: 'avatar' }, '👥'), h('i', { class: 'dot' + (on ? ' on' : '') })) : face(k, nameOf(k), on),
       h('div', { class: 'grow', style: 'min-width:0' }, h('div', { class: 'nm' }, g ? g.name : nameOf(k)), h('div', { class: 'sub last' }, m ? (m.m ? (m.s ? MARK[m.s].trim() + ' ' : '') + t('you') + ': ' : '') + plain(m) : g ? g.members.map((x) => x.name).join(', ') : '')),
       h('div', { class: 'when' }, m ? (dayOf(m.t) === dayOf(Date.now()) ? fmtTime(m.t) : dayName(m.t)) : '', badge(k)),
-      g ? btn('📞', 'green', (e) => { e.stopPropagation(); ringGroup(g.id, 'a'); }, { disabled: !on || !!call, cls: 'small' }) : btn('📞', 'green', (e) => { e.stopPropagation(); const l = linkTo(k); if (l) ring(k, l.id, nameOf(k), 'a'); }, { disabled: !link || !!call, cls: 'small' }));
+      g ? callPic('a', (e) => { e.stopPropagation(); ringGroup(g.id, 'a'); }, { disabled: !on || !!call }) : callPic('a', (e) => { e.stopPropagation(); const l = linkTo(k); if (l) ring(k, l.id, nameOf(k), 'a'); }, { disabled: !link || !!call }));
   };
   return h('div', { class: 'scroll', id: 'scroll' },
     S.contacts.length ? [h('h3', null, `👤 ${t('conOn')} ${S.contacts.filter((c) => c.online).length} ${t('of')} ${S.contacts.length}`),
       h('div', { class: 'strip2', id: 'strip2' }, S.contacts.slice().sort(byOnline).map((c) => h('div', { class: 'who' + (c.online ? '' : ' away'), title: c.name + ' · ' + reachText(c), onclick: () => openChat(c.addr) }, face(c.addr, c.name, c.online, 'mid'), h('span', null, c.name), badge(c.addr))))] : h('p', null, t('nocon')),
-    news.length ? [h('h3', null, '📡 ' + t('nearNew')), news.map((p) => h('div', { class: 'card' },
+    news.length ? [h('h3', null, '📡 ' + t('nearNew')), news.map((p) => h('div', { class: 'card' }, art('device*', '', 'dev'),
       h('div', { class: 'grow click', onclick: () => { if (p.connected && p.addr) openChat(p.addr); } }, h('div', { class: 'nm' }, p.name), h('div', { class: 'sub' }, p.connected ? t('on') : t('search'))), badge(p.addr),
-      p.connected && p.addr ? btn('👤＋', 'orange', () => cmd('addContactNearby', { id: p.id }), { cls: 'small', title: t('tocon') }) : null,
+      p.connected && p.addr ? pic('addc_s', t('tocon'), () => cmd('addContactNearby', { id: p.id })) : null,
       callButtons(p.addr, p.connected ? { id: p.id, reach: p.reach || 0 } : null, p.name)))] : null,
-    h('div', { class: 'row', style: 'margin-top:8px' }, h('h3', { class: 'grow' }, '💬 ' + t('chats')), btn(t('newg'), 'orange', () => { ui.newg = true; ui.gname = ''; ui.sel = new Set(); render(); })),
+    h('div', { class: 'row', style: 'margin-top:8px' }, h('h3', { class: 'grow' }, '💬 ' + t('chats')), pic('neww*', t('newg'), () => { ui.newg = true; ui.gname = ''; ui.sel = new Set(); render(); })),
     rows.length ? rows.map(row) : h('p', { class: 'note' }, t('nochats')));
 }
 /** Текст без длинной ссылки — для списка чатов и самой переписки. */
@@ -249,7 +261,7 @@ async function takeShot(key) {
 const reachText = (c) => (c.reach === 0 ? t('direct') : c.reach === WAN ? '🌐 ' + t('viaInet') : c.reach === WAN - 1 ? '🌐 ' + t('viaGw') : c.reach > 0 ? t('via') + ' ' + c.reach : t('offl'));
 function contactsTab() {
   return h('div', { class: 'scroll', id: 'scroll' },
-    h('div', { class: 'row' }, h('h3', { class: 'grow' }, `${t('conOn')} ${S.contacts.filter((c) => c.online).length} ${t('of')} ${S.contacts.length}`), btn(t('addc'), 'orange', () => { ui.add = true; ui.paste = ''; ui.addErr = false; render(); })),
+    h('div', { class: 'row' }, h('h3', { class: 'grow' }, `${t('conOn')} ${S.contacts.filter((c) => c.online).length} ${t('of')} ${S.contacts.length}`), pic('addc*', t('addc'), () => { ui.add = true; ui.paste = ''; ui.addErr = false; render(); })),
     S.contacts.length ? S.contacts.slice().sort(byOnline).map((c) => h('div', { class: 'card click', onclick: () => openChat(c.addr) },
       face(c.addr, c.name, c.online), h('div', { class: 'grow' }, h('div', { class: 'nm' }, c.name), h('div', { class: 'sub' }, (c.phone ? c.phone + ' · ' : '') + reachText(c))), badge(c.addr),
       callButtons(c.addr, linkTo(c.addr), c.name), btn('✏', 'light', (e) => { e.stopPropagation(); ui.edit = c.addr; ui.editName = c.name; ui.editPh = c.phone; ui.phErr = false; render(); }, { cls: 'small' }))) : h('p', null, t('nocon')));
@@ -262,14 +274,14 @@ async function dialNumber(mode) {
 }
 function dialBox() {
   return h('div', { class: 'card', style: 'display:block' }, h('h3', null, '🔢 ' + t('dialT')), h('div', { class: 'row' }, h('input', { type: 'tel', id: 'dial', class: 'grow', maxlength: 24, placeholder: t('dialH'), value: ui.dial, oninput: (e) => { ui.dial = e.target.value; }, onkeydown: (e) => { if (e.key === 'Enter') dialNumber('a'); } }),
-    ['a', 'w', 'v'].map((m) => btn(ICONS[m], kindOf(m), () => dialNumber(m), { disabled: !!call, cls: 'small' }))), ui.dialMsg ? h('p', { class: 'note', style: 'color:#b00020;font-weight:700' }, ui.dialMsg) : null,
+    ['a', 'w', 'v'].map((m) => (m === 'a' ? pic('call*', t('pcall'), () => dialNumber(m), { disabled: !!call, cls: 'mid' }) : callPic(m, () => dialNumber(m), { disabled: !!call, cls: 'mid' })))), ui.dialMsg ? h('p', { class: 'note', style: 'color:#b00020;font-weight:700' }, ui.dialMsg) : null,
     S.look.map((p) => h('div', { class: 'row' }, h('span', { class: 'grow note' }, '🔎 ' + t('dwait') + ' ' + p), btn('✖', 'light', () => cmd('lookEnd', { ph: p }), { cls: 'small' }))), S.look.length ? h('p', { class: 'note' }, t('dwait2')) : null);
 }
 function callsTab() {
   const arrow = { out: '↗', in: '↙', miss: '✖' };
   return h('div', { class: 'scroll', id: 'scroll' }, dialBox(), S.calls.length ? S.calls.map((r) => h('div', { class: 'card' },
     h('div', { class: 'arrow ' + r.dir }, arrow[r.dir] || ''), h('div', { class: 'grow' }, h('div', { class: 'nm' }, (contact(r.key) ? contact(r.key).name : r.name) + (r.mode === 'a' ? '' : ' ' + ICONS[r.mode])),
-      h('div', { class: 'sub' }, fmtDate(r.t) + (r.dur ? ' · ' + Math.floor(r.dur / 60) + ':' + String(r.dur % 60).padStart(2, '0') : ''))), btn('✖', 'light', () => cmd('deleteCall', { t: r.t }), { cls: 'small' }))) : h('p', null, t('nocalls')),
+      h('div', { class: 'sub' }, fmtDate(r.t) + (r.dur ? ' · ' + Math.floor(r.dur / 60) + ':' + String(r.dur % 60).padStart(2, '0') : ''))), pic('delete_s', t('pdel'), () => cmd('deleteCall', { t: r.t })))) : h('p', null, t('nocalls')),
   S.calls.length ? btn(t('clearcalls'), 'light', () => cmd('clearCalls')) : null);
 }
 const check = (label, on, f) => h('label', { class: 'row' }, h('input', { type: 'checkbox', checked: on, onchange: (e) => f(e.target.checked) }), h('b', null, label));
@@ -285,7 +297,7 @@ function moreTab() {
     check(t('relay'), S.relay, (on) => cmd('relay', { on })), h('p', { class: 'note' }, t('relayinfo') + ' ' + t('relayed') + ': ' + S.relayKb), btn(t('openf'), 'light', () => cmd('openFolder')),
     h('hr'), h('p', { class: 'note' }, t('privnote')), h('p', { class: 'note' }, S.encrypted ? t('encOn') : t('encOff')),
     h('p', { class: 'note' }, t('fp') + ': ' + S.fp), h('h3', null, t('trusted')),
-    S.trusted.length ? S.trusted.map((x) => h('div', { class: 'row' }, h('span', { class: 'grow note' }, x.nick + ' · ' + x.fp), btn('✖', 'light', () => cmd('forgetTrust', { nick: x.nick }), { cls: 'small' }))) : h('p', { class: 'note' }, t('none')),
+    S.trusted.length ? S.trusted.map((x) => h('div', { class: 'row' }, h('span', { class: 'grow note' }, x.nick + ' · ' + x.fp), pic('delete_s', t('pdel'), () => cmd('forgetTrust', { nick: x.nick })))) : h('p', { class: 'note' }, t('none')),
     h('div', { class: 'row', style: 'margin-top:10px' }, btn(t('clear'), 'light', () => { ui.confirmClear = true; render(); }), btn(t('quit'), 'red', () => { if (call) endCall(true); cmd('stop'); }))));
 }
 const MARK = { ok: ' ✓', wait: ' ⏳', fail: ' ✗' };
@@ -297,7 +309,7 @@ function chatView() {
   const item = (label, kind, f) => btn(label, kind, () => { ui.menu = false; f(); render(); });
   return h('div', { class: 'body' },
     h('div', { class: 'row' }, btn('←', 'light', () => { ui.chat = null; ui.menu = false; render(); }, { cls: 'small' }), c ? avatar(key, c.name) : null, h('div', { class: 'grow', style: 'min-width:0' }, h('h3', { class: 'nm' }, nameOf(key)), grp ? h('div', { class: 'note' }, grp.members.map((m) => m.name + (m.me || m.reach >= 0 ? ' 🟢' : '')).join(', ')) : null),
-      grp ? ['a', 'w', 'v'].map((m) => btn(ICONS[m], kindOf(m), () => ringGroup(grp.id, m), { disabled: !online || !!call, cls: 'small' })) : callButtons(key, link, nameOf(key)),
+      grp ? ['a', 'w', 'v'].map((m) => callPic(m, () => ringGroup(grp.id, m), { disabled: !online || !!call })) : callButtons(key, link, nameOf(key)),
       h('div', { style: 'position:relative' }, btn('⋮', 'light', () => { ui.menu = !ui.menu; render(); }, { cls: 'small' }),
         ui.menu ? h('div', { class: 'menu' },
           !c && link ? item(t('tocon'), 'orange', () => cmd('addContactNearby', { id: link.id })) : null,
@@ -330,7 +342,7 @@ function dialogs() {
     const c = S.contacts.map((x) => [x.addr, x.name]).concat(S.peers.filter((p) => p.connected && p.addr && !p.isContact).map((p) => [p.addr, p.name]));
     out.push(dialog(t('newg'), h('div', null, h('input', { type: 'text', id: 'gname', style: 'width:100%', maxlength: 30, placeholder: t('gname'), value: ui.gname, oninput: (e) => { ui.gname = e.target.value; } }), h('p', null, c.length ? t('pick') : t('nopick')),
       c.map(([a, n]) => h('label', { class: 'row' }, h('input', { type: 'checkbox', checked: ui.sel.has(a), onchange: (e) => { if (e.target.checked) ui.sel.add(a); else ui.sel.delete(a); } }), n))),
-    [btn(t('cancel'), 'light', close('newg', false)), btn(t('create'), 'green', async () => { if (!ui.gname.trim() || !ui.sel.size) return; const id = await cmd('createGroup', { name: ui.gname, sel: [...ui.sel] }); if (id) { ui.newg = false; render(); } })]));
+    [btn(t('cancel'), 'light', close('newg', false)), pic('news*', t('create'), async () => { if (!ui.gname.trim() || !ui.sel.size) return; const id = await cmd('createGroup', { name: ui.gname, sel: [...ui.sel] }); if (id) { ui.newg = false; render(); } })]));
   }
   if (ui.add) {
     const near = S.peers.filter((p) => p.connected && p.addr && !p.isContact);
@@ -349,7 +361,7 @@ function dialogs() {
       out.push(dialog(t('edit'), h('div', null, h('div', { class: 'row' }, avatar(c.addr, c.name, 'large'), pick, btn(t('photo'), 'light', () => pick.click()), c.photo ? btn(t('rmphoto'), 'light', () => cmd('setPhoto', { addr: c.addr })) : null),
         h('p', null, t('name')), h('input', { type: 'text', id: 'ename', style: 'width:100%', maxlength: 30, value: ui.editName, oninput: (e) => { ui.editName = e.target.value; } }),
         h('p', null, t('phone')), h('input', { type: 'tel', id: 'eph', style: 'width:100%', maxlength: 24, placeholder: t('dialH'), value: ui.editPh, oninput: (e) => { ui.editPh = e.target.value; } }), ui.phErr ? h('p', { style: 'color:#b00020' }, t('dbad')) : null,
-        h('p', { class: 'note' }, 'ID: ' + c.addr.slice(0, 16)), btn(t('delc'), 'red', () => { cmd('deleteContact', { addr: c.addr }); ui.edit = null; if (ui.chat === c.addr) ui.chat = null; render(); })),
+        h('p', { class: 'note' }, 'ID: ' + c.addr.slice(0, 16)), pic('delete*', t('delc'), () => { cmd('deleteContact', { addr: c.addr }); ui.edit = null; if (ui.chat === c.addr) ui.chat = null; render(); })),
       [btn(t('cancel'), 'light', close('edit', null)), btn(t('save'), 'green', async () => { ui.phErr = !(await cmd('renameContact', { addr: c.addr, name: ui.editName, phone: ui.editPh || '' })); if (!ui.phErr) ui.edit = null; render(); })]));
     }
   }
@@ -374,7 +386,7 @@ function render() {
   else if (ui.chat) kids.push(chatView());
   else {
     const body = h('div', { class: 'body' }, tabsBar());
-    if (ui.tab < 2) body.append(btn(ui.refreshing ? t('refreshing') : '🔄 ' + t('refresh'), 'green', doRefresh, { cls: 'big', disabled: ui.refreshing }));
+    if (ui.tab < 2) body.append(pic('refresh*', t('refresh'), doRefresh, { cls: 'wide', disabled: ui.refreshing }), ui.refreshing ? h('div', { class: 'note', style: 'text-align:center' }, t('refreshing')) : '');
     body.append([nearTab, contactsTab, callsTab, moreTab][ui.tab]());
     kids.push(body);
   }

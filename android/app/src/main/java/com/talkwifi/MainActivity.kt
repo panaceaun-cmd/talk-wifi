@@ -27,7 +27,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
@@ -61,6 +63,7 @@ import org.webrtc.VideoTrack
 
 internal val S = mapOf(
     "ru" to mapOf(
+        "pcall" to "Позвонить", "pmic" to "Рация", "pcam" to "Видеозвонок", "pdel" to "Удалить",
         "askQ" to "звонит вам. Взять в общий разговор?", "bzwait" to "Собеседник сейчас разговаривает. Ждём, пока он возьмёт вас в общий разговор…",
         "place" to "Местоположение", "attPlace" to "📍 Моё местоположение", "plWait" to "Определяем, где вы…", "plAcc" to "точность, м:", "plOpen" to "🗺 Открыть в Google Картах", "plSet" to "⚙ Открыть настройки", "plHint" to "Под крышей это может занять до минуты. Подойдите к окну или выйдите на улицу.", "plOff" to "Определение места в телефоне выключено.", "plNoPerm" to "Нет разрешения на местоположение. Разрешите его в настройках приложения.", "plRough" to "Точность пока низкая. Подождите: она станет лучше.",
         "t_near" to "Чаты", "chats" to "Чаты и группы", "nochats" to "Переписки пока нет. Нажмите на контакт, чтобы написать.", "conOn" to "Контакты: в сети", "of" to "из", "nearNew" to "Рядом, не в контактах", "today" to "Сегодня", "yday" to "Вчера", "you" to "Вы", "attShot" to "📷 Сфотографировать", "attMedia" to "🖼 Фото и видео", "attFile" to "📄 Выбрать файл", "camNo" to "Камера недоступна", "noopen" to "Файл не открывается: он удалён или для него нет программы",
@@ -113,6 +116,7 @@ internal val S = mapOf(
         "rem" to "Запомнить устройство (потом без кода)", "trusted" to "Доверенные устройства", "myfp" to "Ваш отпечаток", "none" to "—",
         "alertT" to "⚠ Проверка подлинности не пройдена", "alertQ" to "не смог подтвердить личность. Возможна подмена, соединение разорвано. Если на том устройстве переустановили программу, нажмите зелёную кнопку и сверьте код ещё раз.", "retrust" to "Он переустановил — сверить код", "ok" to "OK"),
     "en" to mapOf(
+        "pcall" to "Call", "pmic" to "Walkie-talkie", "pcam" to "Video call", "pdel" to "Delete",
         "askQ" to "is calling you. Add to this conversation?", "bzwait" to "They are in a call now. Waiting to be added to the conversation…",
         "place" to "Location", "attPlace" to "📍 My location", "plWait" to "Finding where you are…", "plAcc" to "accuracy, m:", "plOpen" to "🗺 Open in Google Maps", "plSet" to "⚙ Open settings", "plHint" to "Indoors this can take up to a minute. Go near a window or outside.", "plOff" to "Location is turned off on this phone.", "plNoPerm" to "No location permission. Allow it in the app settings.", "plRough" to "Accuracy is still low. Wait: it will improve.",
         "t_near" to "Chats", "chats" to "Chats and groups", "nochats" to "No conversations yet. Tap a contact to write.", "conOn" to "Contacts online:", "of" to "of", "nearNew" to "Nearby, not in contacts", "today" to "Today", "yday" to "Yesterday", "you" to "You", "attShot" to "📷 Take a photo", "attMedia" to "🖼 Photos and videos", "attFile" to "📄 Choose a file", "camNo" to "Camera is unavailable", "noopen" to "Cannot open the file: it was deleted or no app can open it",
@@ -212,6 +216,13 @@ fun VideoGrid() {
             }
         } }
     }
+}
+/** Картинка вкладки: выбранная золотая, остальные серебристые. */
+fun tabPic(lang: String, i: Int, on: Boolean): Int = when (i) {
+    0 -> if (on) byLang(lang, R.drawable.btn_chats_ru_on, R.drawable.btn_chats_en_on) else byLang(lang, R.drawable.btn_chats_ru, R.drawable.btn_chats_en)
+    1 -> if (on) byLang(lang, R.drawable.btn_contacts_ru_on, R.drawable.btn_contacts_en_on) else byLang(lang, R.drawable.btn_contacts_ru, R.drawable.btn_contacts_en)
+    2 -> if (on) byLang(lang, R.drawable.btn_calls_ru_on, R.drawable.btn_calls_en_on) else byLang(lang, R.drawable.btn_calls_ru, R.drawable.btn_calls_en)
+    else -> if (on) byLang(lang, R.drawable.btn_more_ru_on, R.drawable.btn_more_en_on) else byLang(lang, R.drawable.btn_more_ru, R.drawable.btn_more_en)
 }
 /** Аватар с точкой «в сети» и числом непрочитанных. */
 @Composable
@@ -373,11 +384,14 @@ class MainActivity : ComponentActivity() {
                     // ---- вкладки ----
                     Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         listOf("t_near", "t_con", "t_calls", "t_more").forEachIndexed { i, k ->
-                            GTab(listOf("💬", "👤", "📞", "⚙️")[i], t[k]!!, c.tab == i, { c.tab = i }, Modifier.weight(1f))
+                            PicTab(tabPic(c.lang, i, c.tab == i), t[k]!!, c.tab == i, { c.tab = i }, Modifier.weight(1f))
                         }
                     }
-                    if (c.tab == 0 || c.tab == 1) GButton({ c.refreshLinks() }, Modifier.fillMaxWidth().padding(bottom = 6.dp), enabled = !c.refreshing, contentPadding = PaddingValues(12.dp)) {
-                        Text(if (c.refreshing) t["refreshing"]!! else "🔄 " + t["refresh"]!!, fontSize = 17.sp, fontStyle = FontStyle.Italic)
+                    if (c.tab == 0 || c.tab == 1) {
+                        Image(painterResource(byLang(c.lang, R.drawable.btn_refresh_n_ru, R.drawable.btn_refresh_n_en)), t["refresh"]!!, Modifier.widthIn(max = 420.dp).fillMaxWidth().align(Alignment.CenterHorizontally).alpha(if (c.refreshing) 0.45f else 1f)
+                            .clip(CircleShape).clickable(enabled = !c.refreshing) { c.refreshLinks() }, contentScale = ContentScale.FillWidth)
+                        if (c.refreshing) Text(t["refreshing"]!!, Modifier.align(Alignment.CenterHorizontally), style = MaterialTheme.typography.bodySmall)
+                        Spacer(Modifier.height(6.dp))
                     }
                     when (c.tab) {
                         0 -> { // ===== Рядом + группы =====
@@ -412,16 +426,21 @@ class MainActivity : ComponentActivity() {
                                 if (news.isNotEmpty()) item { Text("📡 " + t["nearNew"]!!, style = MaterialTheme.typography.titleMedium) }
                                 items(news) { (pid, name) ->
                                     val ok = pid in conn; val a = c.addrOf(pid)
-                                    Row(Modifier.fillMaxWidth().card().padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                                        TextButton({ draft = ""; c.open = pid }, Modifier.weight(1f)) { Text("$name · ${if (ok) t["on"]!! else t["search"]!!}", fontWeight = FontWeight.Bold, color = Color(0xFF111111)) }
-                                        if (ok && a != null) GButton({ c.addContactNearby(pid) }, kind = GKind.Orange, contentPadding = PaddingValues(8.dp, 6.dp)) { Text("👤＋") }
-                                        for ((icon, m) in listOf("📞" to "a", "🎙" to "w", "🎥" to "v")) { GButton({ c.ring(pid, m) }, enabled = ok && c.state == "idle", kind = kindOf(m), contentPadding = PaddingValues(8.dp)) { Text(icon) }; Spacer(Modifier.width(3.dp)) }
+                                    Column(Modifier.fillMaxWidth().card().clickable { draft = ""; c.open = pid }.padding(8.dp)) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Image(painterResource(byLang(c.lang, R.drawable.btn_device_ru, R.drawable.btn_device_en)), null, Modifier.height(44.dp)); Spacer(Modifier.width(10.dp))
+                                            Text("$name · ${if (ok) t["on"]!! else t["search"]!!}", Modifier.weight(1f), fontWeight = FontWeight.Bold)
+                                        }
+                                        if (ok) Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End), verticalAlignment = Alignment.CenterVertically) {
+                                            if (a != null) PicButton(R.drawable.btn_addc_s, t["tocon"]!!, { c.addContactNearby(pid) }, height = 42.dp)
+                                            for (m in listOf("a", "w", "v")) CallPic(m, t, { c.ring(pid, m) }, 42.dp, c.state == "idle")
+                                        }
                                     }
                                 }
                                 item {
                                     Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                                         Text("💬 " + t["chats"]!!, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                                        GButton({ sel.clear(); gName = ""; newGroup = true }, kind = GKind.Orange, contentPadding = PaddingValues(10.dp, 6.dp)) { Text("＋ ${t["newg"]}") }
+                                        PicButton(byLang(c.lang, R.drawable.btn_neww_ru, R.drawable.btn_neww_en), t["newg"]!!, { sel.clear(); gName = ""; newGroup = true }, height = 42.dp)
                                     }
                                     if (rows.isEmpty()) Text(t["nochats"]!!)
                                 }
@@ -437,7 +456,7 @@ class MainActivity : ComponentActivity() {
                                             if (m != null && m.t > 0) Text(if (dayName(m.t, t) == t["today"]) hhmm(m.t) else dayName(m.t, t), fontSize = 11.sp, color = Color(0xFF555555))
                                             Unread(c.unread[w.key] ?: 0)
                                         }
-                                        GButton({ if (g != null) c.ringGroup(g, "a") else if (w.addr != null) c.targetFor(w.addr)?.let { c.ring(it, "a") } else c.ring(w.id, "a") }, enabled = w.online && c.state == "idle", contentPadding = PaddingValues(8.dp)) { Text("📞") }
+                                        CallPic("a", t, { if (g != null) c.ringGroup(g, "a") else if (w.addr != null) c.targetFor(w.addr)?.let { c.ring(it, "a") } else c.ring(w.id, "a") }, 40.dp, w.online && c.state == "idle")
                                     }
                                 }
                             }
@@ -445,27 +464,24 @@ class MainActivity : ComponentActivity() {
                         1 -> { // ===== Контакты =====
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text("${t["conOn"]} ${c.contacts.values.count { !it.implicit && c.reach(it.addr) >= 0 }} ${t["of"]} ${c.contacts.values.count { !it.implicit }}", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                                GButton({ pasteTxt = ""; addErr = false; addDlg = true }, kind = GKind.Orange) { Text(t["addc"]!!) }
+                                PicButton(byLang(c.lang, R.drawable.btn_addc_ru, R.drawable.btn_addc_en), t["addc"]!!, { pasteTxt = ""; addErr = false; addDlg = true }, height = 60.dp)
                             }
                             if (c.contacts.values.none { !it.implicit }) Text(t["nocon"]!!)
                             LazyColumn(Modifier.weight(1f)) {
                                 items(c.contacts.values.filter { !it.implicit }.sortedWith(compareBy({ c.reach(it.addr) < 0 }, { it.name.lowercase() }))) { ct ->
                                     val r = c.reach(ct.addr)
-                                    Row(Modifier.fillMaxWidth().card().clickable { draft = ""; c.open = "c:${ct.addr}" }.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Column(Modifier.fillMaxWidth().card().clickable { draft = ""; c.open = "c:${ct.addr}" }.padding(8.dp)) { Row(verticalAlignment = Alignment.CenterVertically) {
                                         Face(ct.addr, ct.name, r >= 0, 44.dp, c.unread["c:${ct.addr}"] ?: 0)
                                         Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
                                             Text(ct.name, style = MaterialTheme.typography.titleSmall)
                                             if (ct.phone.isNotEmpty()) Text(ct.phone, style = MaterialTheme.typography.bodySmall)
                                             Text(if (r == 0) t["direct"]!! else if (r == WAN) t["viaInet"]!! else if (r == WAN - 1) t["viaGw"]!! else if (r > 0) "${t["viaMesh"]} $r" else t["offl"]!!, style = MaterialTheme.typography.bodySmall)
                                         }
-                                        if (r >= 0 && c.state == "idle") {
-                                            for ((icon, m) in listOf("📞" to "a", "🎙" to "w", "🎥" to "v")) {
-                                                if (m == "v" && c.isFar(ct.addr)) continue
-                                                GButton({ c.targetFor(ct.addr)?.let { c.ring(it, m) } }, kind = kindOf(m), contentPadding = PaddingValues(8.dp)) { Text(icon) }
-                                                Spacer(Modifier.width(3.dp))
-                                            }
-                                        }
                                         GButton({ editName = ct.name; editPh = ct.phone; phErr = false; editAddr = ct.addr }, kind = GKind.Light, contentPadding = PaddingValues(10.dp, 6.dp)) { Text("✏") }
+                                        }
+                                        if (r >= 0 && c.state == "idle") Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(14.dp, Alignment.End), verticalAlignment = Alignment.CenterVertically) {
+                                            for (m in listOf("a", "w", "v")) if (m != "v" || !c.isFar(ct.addr)) CallPic(m, t, { c.targetFor(ct.addr)?.let { c.ring(it, m) } }, 42.dp)
+                                        }
                                     }
                                 }
                             }
@@ -477,7 +493,9 @@ class MainActivity : ComponentActivity() {
                                 Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                                     GButton({ try { book.launch(Intent(Intent.ACTION_PICK, android.provider.ContactsContract.CommonDataKinds.Phone.CONTENT_URI)) } catch (e: Exception) { } }, kind = GKind.Light, contentPadding = PaddingValues(10.dp, 8.dp)) { Text("📒") }
                                     Spacer(Modifier.weight(1f))
-                                    for ((icon, m) in listOf("📞" to "a", "🎙" to "w", "🎥" to "v")) GButton({ dial(m) }, enabled = dialNo.isNotBlank() && c.state == "idle", kind = kindOf(m), contentPadding = PaddingValues(14.dp, 8.dp)) { Text(icon) }
+                                    val dOk = dialNo.isNotBlank() && c.state == "idle"
+                                    PicButton(byLang(c.lang, R.drawable.btn_call_ru, R.drawable.btn_call_en), t["pcall"]!!, { dial("a") }, height = 54.dp, enabled = dOk)
+                                    for (m in listOf("w", "v")) { Spacer(Modifier.width(4.dp)); CallPic(m, t, { dial(m) }, 48.dp, dOk) }
                                 }
                                 if (dialMsg.isNotEmpty()) Text(dialMsg, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                                 c.look.toList().forEach { l -> Row(verticalAlignment = Alignment.CenterVertically) { Text("🔎 ${t["dwait"]} ${l.ph}", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall); TextButton({ c.lookEnd(l) }) { Text("✖") } } }
@@ -494,7 +512,7 @@ class MainActivity : ComponentActivity() {
                                             Text(nm + when (r.mode) { "w" -> " 🎙"; "v" -> " 🎥"; else -> "" }, style = MaterialTheme.typography.titleSmall)
                                             Text(df.format(Date(r.t)) + if (r.dur > 0) " · %d:%02d".format(r.dur / 60, r.dur % 60) else "", style = MaterialTheme.typography.bodySmall)
                                         }
-                                        GButton({ c.deleteCallRec(r) }, kind = GKind.Light, contentPadding = PaddingValues(10.dp, 6.dp)) { Text("✖", color = Color(0xFFD32F2F)) }
+                                        PicButton(R.drawable.btn_delete_s, t["pdel"]!!, { c.deleteCallRec(r) }, height = 34.dp)
                                     }
                                 }
                             }
@@ -555,7 +573,7 @@ class MainActivity : ComponentActivity() {
                                     if (tr.isEmpty()) Text(t["none"]!!)
                                     tr.forEach { (n, fp) -> Row(verticalAlignment = Alignment.CenterVertically) {
                                         Text("$n · ${Ident.short(fp)}", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
-                                        GButton({ c.forgetTrust(n) }, kind = GKind.Light, contentPadding = PaddingValues(10.dp, 4.dp)) { Text("✖", color = Color(0xFFD32F2F)) } } }
+                                        PicButton(R.drawable.btn_delete_s, t["pdel"]!!, { c.forgetTrust(n) }, height = 32.dp) } }
                                     GButton({ confirmClear = true }, Modifier.padding(top = 6.dp), kind = GKind.Light) { Text(t["clear"]!!) }
                                     GButton({ c.shutdown() }, Modifier.padding(top = 6.dp), kind = GKind.Red) { Text(t["quit"]!!) }
                                 } }
@@ -579,15 +597,6 @@ class MainActivity : ComponentActivity() {
                         GButton({ c.open = null }, kind = GKind.Light, contentPadding = PaddingValues(12.dp, 6.dp)) { Text("←", fontSize = 18.sp) }
                         if (isC) { Avatar(addr, title, 36.dp); Spacer(Modifier.width(6.dp)) }
                         Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, maxLines = 1)
-                        for ((icon, m) in listOf("📞" to "a", "🎙" to "w", "🎥" to "v")) {
-                            if (m == "v" && isC && c.isFar(addr ?: "")) continue
-                            GButton({
-                                if (isG && g != null) c.ringGroup(g, m)
-                                else if (isC) c.targetFor(addr ?: "")?.let { c.ring(it, m) }
-                                else c.ring(id, m)
-                            }, enabled = online && c.state == "idle", kind = kindOf(m), contentPadding = PaddingValues(8.dp)) { Text(icon) }
-                            Spacer(Modifier.width(3.dp))
-                        }
                         Box {
                             GButton({ menu = true }, kind = GKind.Light, contentPadding = PaddingValues(12.dp, 6.dp)) { Text("⋮", fontSize = 18.sp) }
                             DropdownMenu(menu, { menu = false }) {
@@ -597,8 +606,15 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                     }
-                    if (isC && reach > 0) Text(if (reach == WAN) t["viaInet"]!! else if (reach == WAN - 1) t["viaGw"]!! else "${t["viaMesh"]} $reach", style = MaterialTheme.typography.bodySmall)
-                    if (!online) Text(if (ok) t["queued"]!! else t["offline"]!!, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            if (isC && reach > 0) Text(if (reach == WAN) t["viaInet"]!! else if (reach == WAN - 1) t["viaGw"]!! else "${t["viaMesh"]} $reach", style = MaterialTheme.typography.bodySmall)
+                            if (!online) Text(if (ok) t["queued"]!! else t["offline"]!!, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                        }
+                        for (m in listOf("a", "w", "v")) if (m != "v" || !isC || !c.isFar(addr ?: "")) CallPic(m, t, {
+                            if (isG && g != null) c.ringGroup(g, m) else if (isC) c.targetFor(addr ?: "")?.let { c.ring(it, m) } else c.ring(id, m)
+                        }, 40.dp, online && c.state == "idle")
+                    }
                     LazyColumn(Modifier.weight(1f), state = ls) {
                         val all = msgs.toList()
                         items(all.size) { i -> val msg = all[i]
@@ -739,7 +755,7 @@ class MainActivity : ComponentActivity() {
                         keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Phone))
                     if (phErr) Text(t["dbad"]!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                     Text("ID: ${Ident.short(Ident.fpFull(android.util.Base64.decode(ct.pub, android.util.Base64.NO_WRAP)))}", Modifier.padding(top = 6.dp), style = MaterialTheme.typography.bodySmall)
-                    GButton({ c.deleteContact(a); editAddr = null }, kind = GKind.Red) { Text(t["delc"]!!) }
+                    PicButton(byLang(c.lang, R.drawable.btn_delete_ru, R.drawable.btn_delete_en), t["delc"]!!, { c.deleteContact(a); editAddr = null }, Modifier.padding(top = 6.dp), 60.dp)
                 } },
                 confirmButton = { GButton({ if (c.setContactPhone(a, editPh)) { c.renameContact(a, editName); editAddr = null } else phErr = true }) { Text(t["save"]!!) } },
                 dismissButton = { GButton(kind = GKind.Light, onClick = { editAddr = null }) { Text(t["cancel"]!!) } })
@@ -753,9 +769,9 @@ class MainActivity : ComponentActivity() {
                     cands.forEach { (ad, nm) -> Row(verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(ad in sel, { ch -> if (ch) sel.add(ad) else sel.remove(ad) }); Text(nm) } }
                 } },
-                confirmButton = { GButton({
+                confirmButton = { PicButton(byLang(c.lang, R.drawable.btn_news_ru, R.drawable.btn_news_en), t["create"]!!, {
                     if (gName.isNotBlank() && sel.isNotEmpty()) { c.createGroup(gName, sel.toList()); newGroup = false }
-                }) { Text(t["create"]!!) } },
+                }, height = 60.dp) },
                 dismissButton = { GButton(kind = GKind.Light, onClick = { newGroup = false }) { Text(t["cancel"]!!) } })
         }
     }
@@ -794,7 +810,8 @@ fun CallButtons(t: Map<String, String>) {
     var add by remember { mutableStateOf(false) }
     val askCam = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { if (it) c.toggleCamera() }
     val pad = PaddingValues(10.dp, 9.dp)
-    @Composable fun Tool(on: Boolean, label: String, mod: Modifier, f: () -> Unit) = GButton(f, mod, kind = if (on) GKind.Orange else GKind.Light, contentPadding = pad) { Text(label, maxLines = 1, fontSize = 13.sp) }
+    @Composable fun Tool(on: Boolean, label: String, mod: Modifier, pic: Int = 0, f: () -> Unit) = GButton(f, mod, kind = if (on) GKind.Orange else GKind.Light, contentPadding = if (pic != 0) PaddingValues(8.dp, 5.dp) else pad) {
+        if (pic != 0) { Image(painterResource(pic), null, Modifier.height(26.dp)); Spacer(Modifier.width(5.dp)) }; Text(if (pic != 0) label.substringAfter(' ') else label, maxLines = 1, fontSize = 13.sp) }
     Column(Modifier.fillMaxWidth().padding(bottom = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         c.asks.firstOrNull()?.let { k -> Column(Modifier.fillMaxWidth().card().padding(8.dp)) {
             Text("📞 ${k.name} ${t["askQ"]}", style = MaterialTheme.typography.titleSmall)
@@ -805,10 +822,10 @@ fun CallButtons(t: Map<String, String>) {
         if (c.camErr) Text(t["camerr"]!!, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Tool(c.speaker, (if (c.speaker) "🔊 " else "🔈 ") + t["spk"]!!, Modifier.weight(1f)) { c.toggleSpeaker() }
-            if (c.mode != "w") Tool(c.muted, if (c.muted) t["mic_off"]!! else t["mic_on"]!!, Modifier.weight(1f)) { c.toggleMute() }
+            if (c.mode != "w") Tool(c.muted, if (c.muted) t["mic_off"]!! else t["mic_on"]!!, Modifier.weight(1f), if (c.muted) 0 else R.drawable.btn_mic) { c.toggleMute() }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            if (c.canCam()) Tool(c.camOn, if (c.camOn) t["cam_off"]!! else t["cam_on"]!!, Modifier.weight(1f)) {
+            if (c.canCam()) Tool(c.camOn, if (c.camOn) t["cam_off"]!! else t["cam_on"]!!, Modifier.weight(1f), R.drawable.btn_cam) {
                 if (c.camOn || ContextCompat.checkSelfPermission(ctx, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) c.toggleCamera() else askCam.launch(Manifest.permission.CAMERA)
             }
             // на заблокированном экране список контактов не показываем
