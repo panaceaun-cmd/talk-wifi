@@ -57,7 +57,7 @@ class Pipe(ctx: Context, private val main: Handler, opener: Boolean, private val
     })!!
     @Volatile private var state: PeerConnection.IceConnectionState? = null
     init {
-        main.postDelayed({ if (!closed && !open) end() }, 15000)
+        main.postDelayed({ if (!closed && !open) end() }, 9000)
         if (opener) { use(pc.createDataChannel("f", DataChannel.Init())); pc.createOffer(object : Sdp() { override fun onCreateSuccess(d: SessionDescription) { ui { pc.setLocalDescription(Sdp(), d); sig(JSONObject().put("t", "po").put("s", d.description)) } } }, MediaConstraints()) }
     }
     @Volatile var open = false; private set

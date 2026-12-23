@@ -160,8 +160,8 @@ class Controller extends EventEmitter {
   // ---- путь для файлов ----
   _way(a) {
     const r = this.reach(a); if (r < 0) return null; if (r === 0) return 'lan'; const p = this.pipes.get(a); if (p && p.on) { p.t = Date.now(); return 'pipe'; } if (r !== WAN) return 'chain';
-    // Сначала 4 секунды пробуем соединиться напрямую через интернет; не вышло — медленно через узел, а напрямую пробуем снова: через 5, 10, 20, 40, затем 60 с.
-    const t = Date.now(); if (!p || (p.fail && t - p.fail > Math.min(60000, 2500 * 2 ** p.n)) || t - p.at > 30000 && !p.fail) { this.pipes.set(a, { at: t, on: false, n: p ? p.n || 0 : 0 }); if (this.me < a) this.host.signal({ pipe: a, open: true }); else this._sendTo(a, { t: 'pq' }); return null; }
+    // Сначала 4 секунды пробуем соединиться напрямую через интернет; не вышло — медленно через узел, а напрямую пробуем снова: через 2, 4, 8… и до 60 с.
+    const t = Date.now(); if (!p || (p.fail && t - p.fail > Math.min(60000, 1000 * 2 ** p.n)) || t - p.at > 30000 && !p.fail) { this.pipes.set(a, { at: t, on: false, n: p ? p.n || 0 : 0 }); if (this.me < a) this.host.signal({ pipe: a, open: true }); else this._sendTo(a, { t: 'pq' }); return null; }
     return p.n || t - p.at > (this.netOpts.pipeMs || 4000) ? 'wan' : null;
   }
   _fsend(a, j) { const p = this.pipes.get(a); if (p && p.on && this.reach(a) !== 0) { this.host.signal({ pipe: a, data: JSON.stringify(j) }); return true; } return this._sendTo(a, j); }
@@ -169,7 +169,7 @@ class Controller extends EventEmitter {
   _pipeRetry(a, ms) { const p = this.pipes.get(a); if (p && !p.on && Date.now() - p.at > ms) { p.fail = 1; p.n = 1; } }
   _pipeEnd(a) { this.pipes.delete(a); this.host.signal({ pipe: a, close: true }); }
   /** Сеть компьютера изменилась или он проснулся: ничего не ждём, проверяем и восстанавливаем всё сразу. */
-  netChanged() { if (!this.net) return; this.net.check(); if (this.wan) this.wan.kick(); this.mesh.refreshAll(); this.host.signal({ net: true }); }
+  netChanged() { if (!this.net) return; this.net.check(); if (this.wan) this.wan.kick(); for (const a of this.pipes.keys()) this._pipeRetry(a, 1500); this.mesh.refreshAll(); this.host.signal({ net: true }); }
   shutdown() { this.stopNet(); this.store.flush(); }
 
   // ---- переписка ----

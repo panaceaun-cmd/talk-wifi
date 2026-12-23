@@ -425,7 +425,7 @@ object Core {
     }
     fun answerRequest(yes: Boolean) { val q = reqs.firstOrNull() ?: return; reqs.removeAt(0); Notifs.cancel(app, 6); if (yes) addContact(q.pub, q.ek, q.name) else noReq.add(q.addr); persist() }
     /** Wi-Fi или мобильная сеть сменились: ничего не ждём, проверяем и восстанавливаем всё сразу. */
-    fun netChanged() { val n = net ?: return; n.check(); wan?.kick(); mesh?.refreshAll(); calls.values.forEach { it.restartIce() } }
+    fun netChanged() { val n = net ?: return; n.check(); wan?.kick(); pipes.keys.toList().forEach { pipeRetry(it, 1500) }; mesh?.refreshAll(); calls.values.forEach { it.restartIce() } }
 
     // ---- файлы ----
     private fun refreshXfers() { val l = files?.list() ?: emptyList(); if (l != xfers.toList()) { xfers.clear(); xfers.addAll(l) }; xferTick++ }
@@ -436,9 +436,9 @@ object Core {
         override fun way(a: String): String? {
             val r = reach(a); if (r < 0) return null; if (r == 0) return "lan"
             val p = pipes[a]; if (p?.pipe?.open == true) { p.used = now(); return "pipe" }; if (r != WAN) return "chain"
-            // Сначала 4 секунды пробуем соединиться напрямую через интернет; не вышло — медленно через узел, а напрямую пробуем снова: через 5, 10, 20, 40, затем 60 с.
+            // Сначала 4 секунды пробуем соединиться напрямую через интернет; не вышло — медленно через узел, а напрямую пробуем снова: через 2, 4, 8… и до 60 с.
             val t = now()
-            if (p == null || (p.fail > 0 && t - p.fail > minOf(60000L, 2500L shl minOf(p.n, 6))) || (p.fail == 0L && t - p.at > 30000)) {
+            if (p == null || (p.fail > 0 && t - p.fail > minOf(60000L, 1000L shl minOf(p.n, 6))) || (p.fail == 0L && t - p.at > 30000)) {
                 val n = p?.n ?: 0; if (myAddr < a) pipeOpen(a, true).n = n else { pipes[a] = Pp(t, 0, n); sendToAddr(a, JSONObject().put("t", "pq")) }
             }
             return if ((p?.n ?: 0) > 0 || (p != null && t - p.at > 4000)) "wan" else null
