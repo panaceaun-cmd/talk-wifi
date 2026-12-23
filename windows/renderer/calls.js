@@ -14,10 +14,38 @@ const iceCfg = () => ({ iceServers: S && S.inet ? [{ urls: ['stun:stun.cloudflar
 const groupOf = (gid) => S.groups.find((g) => g.id === gid) || null;
 const othersOf = (gid) => { const g = groupOf(gid); return g ? g.members.filter((m) => !m.me) : []; };
 
+/** Камера на полную: самый большой размер, при котором она даёт 30 кадров; если таких нет — самый большой, какой есть. */
+async function openCam(audio) {
+  const size = { width: { ideal: 3840 }, height: { ideal: 2160 } }; let err;
+  for (const video of [{ ...size, frameRate: { min: 28, ideal: 30 } }, { ...size, frameRate: { ideal: 30 } }, { width: 640, height: 480 }]) {
+    try { const s = await navigator.mediaDevices.getUserMedia(audio ? { audio, video } : { video }); try { s.getVideoTracks()[0].contentHint = 'motion'; } catch (e) { /* не страшно */ } return s; } catch (e) { err = e; if (e.name === 'NotAllowedError' || e.name === 'NotFoundError') throw e; }
+  }
+  throw err;
+}
+/** Раз в 2 секунды: сколько кадров уходит и доходит — и какой размер картинки отправлять каждому собеседнику. */
+async function quality(c) {
+  if (c.qBusy) return; c.qBusy = true; let src = 0, h = 0;
+  try {
+    for (const p of [...c.peers.values()]) {
+      const st = await p.pc.getStats(); let out = null, inn = null, ms = null, relay = false; st.forEach((r) => { if (r.type === 'outbound-rtp' && r.kind === 'video') out = r; else if (r.type === 'inbound-rtp' && r.kind === 'video') inn = r; else if (r.type === 'media-source' && r.kind === 'video') ms = r; else if (r.type === 'candidate-pair' && r.nominated && r.state === 'succeeded') { const l = st.get(r.localCandidateId), m = st.get(r.remoteCandidateId); relay = (l && l.candidateType === 'relay') || (m && m.candidateType === 'relay'); } });
+      if (call !== c) return; const now = Date.now();
+      if (inn && p.camOn && !p.bad) {                                                // что видим мы — собеседник должен знать, если до нас доходит меньше 30
+        const f = inn.framesPerSecond || 0; p.inQ = inn.frameHeight ? Math.min(inn.frameHeight, inn.frameWidth) + 'p · ' + Math.round(f) : ''; if (!p.seen) p.seen = now; if (now - p.seen > 6000) { if (f < 27 || p.told) sendAddr(p.addr, { t: 'vq', f: Math.round(f) }); p.told = f < 27; }
+      } else { p.seen = 0; p.inQ = ''; }
+      const el = document.getElementById('q-' + p.addr); if (el) el.textContent = p.inQ;
+      if (!c.cam || !out || !ms || p.bad) { p.q = null; continue; }
+      src = ms.framesPerSecond || 0; h = Math.min(ms.width || 0, ms.height || 0); p.q = p.q || new SendQ(); const rx = p.rx && now - p.rx.t < 7000 ? p.rx.f : null;
+      const set = p.q.tick({ src, out: out.framesPerSecond || 0, rx, h, peers: c.peers.size, relay }); p.outQ = (out.frameHeight ? Math.min(out.frameHeight, out.frameWidth) : h) + 'p · ' + Math.round(out.framesPerSecond || 0);
+      if (set) { const v = vtr(p); if (v) { const a = v.sender.getParameters(); if (a.encodings && a.encodings[0]) { a.degradationPreference = 'maintain-framerate'; Object.assign(a.encodings[0], { scaleResolutionDownBy: set.scale, maxBitrate: set.rate, maxFramerate: 30 }); await v.sender.setParameters(a).catch(() => { p.q = null; }); } } }
+    }
+    if (c.cam && h) { if (c.camFor !== c.cam) { c.camFor = c.cam; c.camQ = new CamQ(h); } const to = c.camQ.tick(src); if (to) await c.cam.applyConstraints({ width: { ideal: Math.round(to * 16 / 9) }, height: { ideal: to }, frameRate: { ideal: 30 } }).catch(() => {}); }
+    const me = document.getElementById('q-me'); if (me) me.textContent = ([...c.peers.values()][0] || {}).outQ || '';
+  } catch (e) { /* соединение закрылось */ } finally { c.qBusy = false; }
+}
 async function getMedia(c) {
   const audio = { echoCancellation: true, noiseSuppression: true, autoGainControl: true };
   let s;
-  try { s = await navigator.mediaDevices.getUserMedia({ audio, video: c.mode === 'v' ? { width: 640, height: 480 } : false }); }
+  try { s = c.mode === 'v' ? await openCam(audio) : await navigator.mediaDevices.getUserMedia({ audio, video: false }); }
   catch (e) { if (c.mode !== 'v') throw e; s = await navigator.mediaDevices.getUserMedia({ audio, video: false }); c.noCam = true; }   // камеры нет — свой звук, чужое видео
   if (call !== c) { s.getTracks().forEach((x) => x.stop()); throw new Error('ended'); }
   c.stream = s; c.cam = s.getVideoTracks()[0] || null; applyMic(c); renderCall(); return s;
@@ -60,7 +88,7 @@ async function setCam(on) {
   const c = call; if (!c || !canCam(c) || c.camBusy || on === !!c.cam) return; c.camBusy = true; c.camErr = false;
   try {
     if (on) {
-      const s = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480 } }), tr = s.getVideoTracks()[0];
+      const s = await openCam(), tr = s.getVideoTracks()[0];
       if (call !== c) { tr.stop(); return; }
       c.cam = tr; c.noCam = false; c.stream.addTrack(tr);
       for (const p of c.peers.values()) {
@@ -227,6 +255,7 @@ async function onSignal(m) {
     if (c && c.gid === m.gid) { c.vparts.delete(m.addr); if (c.voice) c.voice.drop(m.addr); dropPeer(c, m.addr); if (call === c) { renderCall(); alone(c); } } return;
   }
   if (o.t === 'no' && m.gid) { if (c && c.gid === m.gid && c.invited.delete(m.addr)) { c.note = m.name + ' — ' + t('declined'); renderCall(); alone(c); } return; }
+  if (o.t === 'vq') { const p = c && c.peers.get(m.addr); if (p) p.rx = { f: Number(o.f) || 0, t: Date.now() }; return; }
   if (o.t === 'cam') { const p = c && c.peers.get(m.addr); if (p) onCam(c, p, !!o.on); return; }
   if (o.t === 'ri' || o.t === 'far') { const p = c && c.peers.get(m.addr); if (p) { if (o.t === 'ri') restart(p); else goFar(c, p, false); } return; }
   if (o.t === 'bz') { if (c && c.state === 'ringing' && c.addr === m.addr) { c.busy = true; renderCall(); } return; }
@@ -285,6 +314,7 @@ function watch() {
     for (const [a, at] of c.invited) if (Date.now() - at > 50000) { c.invited.delete(a); c.note = nameIn(c, a) + ' — ' + t('noanswer'); renderCall(); }
     alone(c); if (call !== c) return;
   }
+  if (s % 2 === 0 && c.peers.size) quality(c);
   if (el) el.textContent = (c.lost || weak ? t('relink') : t('talk')) + ' · ' + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
 }
 setInterval(watch, 1000);
@@ -327,9 +357,9 @@ function renderCall() {
   if (video) {
     // Окна участников: один — весь экран, двое и трое — друг под другом, четверо — четыре окна.
     const ppl = people(c), vids = ppl.map((a, i) => { const p = c.peers.get(a), on = p && p.vt && p.camOn, n = p ? p.name : c.gid ? nameIn(c, a) : c.name; if (on) p.v = p.v || {};
-      return h('div', { class: 'tile' + (ppl.length > 1 ? ' fill' : ''), style: ppl.length > 4 && ppl.length % 2 && i === ppl.length - 1 ? 'grid-column: 1 / -1' : null }, on ? videoEl(p.v, p.remote, true) : h('div', { class: 'noVideo' }, avatar(a, n, 'large')), h('span', null, n)); });   // звук — отдельным <audio>
+      return h('div', { class: 'tile' + (ppl.length > 1 ? ' fill' : ''), style: ppl.length > 4 && ppl.length % 2 && i === ppl.length - 1 ? 'grid-column: 1 / -1' : null }, on ? videoEl(p.v, p.remote, true) : h('div', { class: 'noVideo' }, avatar(a, n, 'large')), h('span', null, n), on ? h('small', { class: 'q', id: 'q-' + a }, p.inQ || '') : null); });   // звук — отдельным <audio>
     c.self = c.self || {};
-    kids.push(h('div', { class: 'vids', style: '--n:' + (vids.length > 3 ? 2 : 1) }, vids, c.cam ? videoEl(c.self, c.stream, true, 'localVideo') : null));
+    kids.push(h('div', { class: 'vids', style: '--n:' + (vids.length > 3 ? 2 : 1) }, vids, c.cam ? videoEl(c.self, c.stream, true, 'localVideo') : null, c.cam ? h('small', { class: 'q me', id: 'q-me' }, ([...c.peers.values()][0] || {}).outQ || '') : null));
   } else kids.push(h('div', { style: 'flex:1' }));
   if (c.mode === 'w' && c.state === 'talk') {
     const b = h('button', { id: 'ptt', class: 'btn ptt ' + (c.talking ? 'red' : 'green') }, c.talking ? t('speak') : t('hold'));

@@ -27,6 +27,29 @@ class LocalMedia(private val ctx: Context, withVideo: Boolean) {
     private var cap: CameraVideoCapturer? = null
     private var helper: SurfaceTextureHelper? = null
     private var vsrc: VideoSource? = null
+    private class Fmt(val w: Int, val h: Int, val fps: Int)
+    private var fmts: List<Fmt> = emptyList(); private var cur = 0; private var camQ: CamQ? = null; private var camName = ""
+    private val main = android.os.Handler(android.os.Looper.getMainLooper())
+    /** Размеры камеры от лучшего к худшему: только те, где она даёт 30 кадров (если таких нет — любые). */
+    private fun formats(name: String): List<Fmt> {
+        val all = try { Camera2Enumerator(ctx).getSupportedFormats(name) ?: emptyList() } catch (e: Exception) { emptyList() }
+        val l = all.filter { it.width <= 3840 && it.height <= 2160 }.map { Fmt(it.width, it.height, it.framerate.max / 1000) }
+        return l.filter { it.fps >= 29 }.ifEmpty { l }.sortedByDescending { it.w.toLong() * it.h }.ifEmpty { listOf(Fmt(960, 540, 30)) }
+    }
+    private fun use(name: String) { camName = name; fmts = formats(name); cur = 0; camQ = CamQ(fmts[0].h) }
+    private fun set(i: Int) { if (i in fmts.indices && i != cur) { cur = i; try { cap?.changeCaptureFormat(fmts[i].w, fmts[i].h, 30) } catch (e: Exception) { } } }
+    /** Камера не смогла работать в этом размере — берём следующий. */
+    private fun fail() { main.post { val c = cap; if (c != null && cur + 1 < fmts.size) { val h = fmts[cur].h; cur = (cur + 1 until fmts.size).firstOrNull { fmts[it].h < h } ?: (cur + 1); camQ = CamQ(fmts[cur].h); try { c.stopCapture(); c.startCapture(fmts[cur].w, fmts[cur].h, 30) } catch (e: Exception) { } } } }
+    private val events = object : CameraVideoCapturer.CameraEventsHandler {
+        override fun onCameraError(e: String?) = fail()
+        override fun onCameraFreezed(e: String?) = fail()
+        override fun onCameraDisconnected() {}
+        override fun onCameraOpening(n: String?) {}
+        override fun onFirstFrameAvailable() {}
+        override fun onCameraClosed() {}
+    }
+    /** Камера сама даёт меньше 30 кадров: см. CamQ. */
+    fun camFps(src: Double) { val h = camQ?.tick(src) ?: 0; if (h > 0) set(fmts.indexOfFirst { it.h <= h }.coerceAtLeast(0)) }
 
     init { if (withVideo) startVideo() }
     /** Включить камеру (в том числе посреди разговора). false — камеры нет или она недоступна. */
@@ -34,13 +57,13 @@ class LocalMedia(private val ctx: Context, withVideo: Boolean) {
         if (video != null) return true
         try {
             val e = Camera2Enumerator(ctx)
-            val c = e.deviceNames.firstOrNull { e.isFrontFacing(it) }?.let { e.createCapturer(it, null) }
-                ?: e.deviceNames.firstNotNullOfOrNull { e.createCapturer(it, null) } ?: return false
+            val name = e.deviceNames.firstOrNull { e.isFrontFacing(it) } ?: e.deviceNames.firstOrNull() ?: return false
+            val c = e.createCapturer(name, events) ?: return false; use(name)
             cap = c
             helper = SurfaceTextureHelper.create("cap", Rtc.egl.eglBaseContext)
             vsrc = f.createVideoSource(false)
             c.initialize(helper, ctx, vsrc!!.capturerObserver)
-            c.startCapture(960, 540, 24)
+            c.startCapture(fmts[0].w, fmts[0].h, 30)
             video = f.createVideoTrack("v" + System.nanoTime(), vsrc)
             return true
         } catch (e: Exception) { stopVideo(); return false }
@@ -52,6 +75,12 @@ class LocalMedia(private val ctx: Context, withVideo: Boolean) {
         try { c?.dispose(); h?.dispose(); s?.dispose() } catch (e: Exception) { }
     }
     fun mute(b: Boolean) { audio.setEnabled(!b) }        // рация: mute(false) пока кнопка нажата
-    fun switchCamera() { cap?.switchCamera(null) }
+    fun switchCamera() {
+        val e = Camera2Enumerator(ctx); val l = e.deviceNames; if (l.size < 2) return; val front = e.isFrontFacing(camName); val to = l.firstOrNull { e.isFrontFacing(it) != front } ?: l[(l.indexOf(camName) + 1) % l.size]
+        cap?.switchCamera(object : CameraVideoCapturer.CameraSwitchHandler {
+            override fun onCameraSwitchDone(f: Boolean) { main.post { if (cap != null) { use(to); try { cap?.changeCaptureFormat(fmts[0].w, fmts[0].h, 30) } catch (x: Exception) { } } } }      // у другой камеры свои размеры
+            override fun onCameraSwitchError(m: String?) {}
+        }, to)
+    }
     fun close() { stopVideo(); audio.dispose() }
 }

@@ -767,7 +767,7 @@ object Core {
         gcall?.let { gj.remove(it); if (groups[it]?.tmp == true) groups.remove(it) }
         ringGid?.let { if (groups[it]?.tmp == true) groups.remove(it) }
         rtracks.clear(); invited.clear(); camOn = false; muted = false; had = false
-        remoteVideos.clear(); localVideo = null; peersIn = 0
+        remoteVideos.clear(); vinfo.clear(); localVideo = null; peersIn = 0
         relink = false; main.removeCallbacks(callLoop); state = "idle"; peer = null; ringFrom = null; ringGid = null; gcall = null; mode = "a"; talking = false
         Notifs.cancel(app, 2); stopRing(); wake(false); TalkService.instance?.refresh()
         asks.toList().forEach { k -> dropAsk(k.addr); ui { try { handle(k.id, k.m) } catch (e: Exception) { } } }       // разговор кончился — теперь это обычный входящий звонок
@@ -885,11 +885,13 @@ object Core {
     private const val PATIENCE = 60000L
     private val callLoop = object : Runnable { override fun run() { if (state == "idle") return; try { watchCall() } catch (e: Exception) { }; main.postDelayed(this, 1000) } }
     private var beat = 0
+    val vinfo = mutableStateMapOf<String, String>()           // что видим: адрес -> «1080p · 30»
     /** Раз в секунду: связь прервалась — прокладываем путь заново; нет её минуту — завершаем. */
     private fun watchCall() {
         if (state == "ringing") { val p = peer ?: return; if (reach(p.removePrefix("m:")) >= 0) lost.remove(p) else if (now() - lost.getOrPut(p) { now() } > 10000) endCall(false); return }
         if (state != "talk") return
         var weak = false; val t = now()
+        if (beat % 2 == 0) calls.toMap().forEach { (id, c) -> c.quality(calls.size, remoteVideos.containsKey(id), { ui(it) }) { x, src -> val a = id.removePrefix("m:"); if (x.isEmpty()) vinfo.remove(a) else vinfo[a] = x; if (src > 0 && id == calls.keys.firstOrNull()) media?.camFps(src) } }
         calls.toMap().forEach { (id, c) ->
             val on = reach(id.removePrefix("m:")) >= 0
             if (!on) lost.getOrPut(id) { t } else if (lost.remove(id) != null) c.restartIce()
@@ -961,6 +963,7 @@ object Core {
                     tick++
                 } }
             "cam" -> if (m.optInt("on") == 1) { rtracks[cid]?.let { remoteVideos[cid] = it }; calls[cid]?.peerCam() } else remoteVideos.remove(cid)
+            "vq" -> calls[cid]?.peerSees(m.optDouble("f", 0.0))
             "ri" -> calls[cid]?.restartIce()
             "far" -> if (cid in calls) goFar(cid, false)
             "gj" -> { val gid = m.getString("gid"); val g = groups[gid]

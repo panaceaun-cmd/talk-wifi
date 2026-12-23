@@ -4,7 +4,11 @@ class AudioTrack : MediaStreamTrack()
 class VideoTrack : MediaStreamTrack()
 class MediaStream
 class RtpReceiver { fun track(): MediaStreamTrack? = null }
-class RtpSender { fun setTrack(t: MediaStreamTrack?, own: Boolean) = true }
+class RTCStats { val type = ""; val members: Map<String, Any> = HashMap() }
+class RTCStatsReport { val statsMap: Map<String, RTCStats> = HashMap() }
+fun interface RTCStatsCollectorCallback { fun onStatsDelivered(r: RTCStatsReport) }
+class RtpParameters { enum class DegradationPreference { MAINTAIN_FRAMERATE }; @JvmField var degradationPreference: DegradationPreference? = null; class Encoding { @JvmField var scaleResolutionDownBy: Double? = null; @JvmField var maxBitrateBps: Int? = null; @JvmField var maxFramerate: Int? = null }; @JvmField val encodings: List<Encoding> = ArrayList() }
+class RtpSender { val parameters = RtpParameters(); fun setParameters(p: RtpParameters) = true; fun setTrack(t: MediaStreamTrack?, own: Boolean) = true }
 class RtpTransceiver { enum class RtpTransceiverDirection { SEND_RECV, SEND_ONLY, RECV_ONLY, INACTIVE }; class RtpTransceiverInit(d: RtpTransceiverDirection); val receiver = RtpReceiver(); val sender = RtpSender(); val mediaType = MediaStreamTrack.MediaType.MEDIA_TYPE_AUDIO; val currentDirection: RtpTransceiverDirection? = null; fun setDirection(d: RtpTransceiverDirection) = true }
 class IceCandidate(@JvmField val sdpMid: String, @JvmField val sdpMLineIndex: Int, @JvmField val sdp: String)
 class SessionDescription(@JvmField val type: Type, @JvmField val description: String) { enum class Type { OFFER, ANSWER } }
@@ -30,6 +34,8 @@ class PeerConnection {
   fun setRemoteDescription(o: SdpObserver, d: SessionDescription) {}
   fun addIceCandidate(c: IceCandidate) = true
   fun close() {}
+  fun getStats(c: RTCStatsCollectorCallback) {}
+  fun setBitrate(a: Int?, b: Int?, c: Int?) = true
   fun dispose() {}
 }
 class PeerConnectionFactory { fun createPeerConnection(c: PeerConnection.RTCConfiguration, o: PeerConnection.Observer): PeerConnection? = PeerConnection() }

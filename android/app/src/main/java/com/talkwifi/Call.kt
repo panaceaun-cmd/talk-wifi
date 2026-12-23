@@ -115,6 +115,37 @@ class Call(
     }
     /** Раз в секунду: пути нет дольше 1,5 с — прокладываем, не вышло — ещё раз через 4 с. */
     fun heal() { val t = System.currentTimeMillis(); if (bad > 0 && t - bad > (if (ok) 1500 else 4000) && t - triedAt > 4000) restartIce() }
+    // ---- качество видео ----
+    private var q: SendQ? = null; private var rx = 0.0; private var rxAt = 0L; private var seenAt = 0L; private var told = false; @Volatile private var qBusy = false
+    /** Собеседник сообщил, сколько кадров до него доходит. */
+    fun peerSees(f: Double) { rx = f; rxAt = System.currentTimeMillis() }
+    /** Раз в 2 секунды, главный поток: сколько кадров уходит и доходит — и какой размер картинки отправлять. info: что видим и сколько кадров даёт наша камера. */
+    fun quality(peers: Int, seeing: Boolean, ui: (() -> Unit) -> Unit, info: (String, Double) -> Unit) {
+        if (closed || qBusy) return; qBusy = true
+        pc.getStats { rep -> ui { qBusy = false; if (!closed) try { judge(rep, peers, seeing, info) } catch (e: Exception) { } } }
+    }
+    private fun judge(rep: RTCStatsReport, peers: Int, seeing: Boolean, info: (String, Double) -> Unit) {
+        var out: Map<String, Any>? = null; var inn: Map<String, Any>? = null; var ms: Map<String, Any>? = null; var relay = false; val all = rep.statsMap; val now = System.currentTimeMillis()
+        fun num(m: Map<String, Any>?, k: String) = (m?.get(k) as? Number)?.toDouble() ?: 0.0
+        all.values.forEach { s -> val m = s.members; when (s.type) {
+            "outbound-rtp" -> if (m["kind"] == "video") out = m
+            "inbound-rtp" -> if (m["kind"] == "video") inn = m
+            "media-source" -> if (m["kind"] == "video") ms = m
+            "candidate-pair" -> if (m["nominated"] == true && m["state"] == "succeeded") relay = listOf("localCandidateId", "remoteCandidateId").any { all[m[it] as? String ?: ""]?.members?.get("candidateType") == "relay" }
+        } }
+        var text = ""
+        if (seeing && inn != null && bad == 0L) {                      // собеседник должен знать, если до нас доходит меньше 30
+            val f = num(inn, "framesPerSecond"); val h = minOf(num(inn, "frameHeight"), num(inn, "frameWidth")).toInt(); if (h > 0) text = "${h}p · ${Math.round(f)}"
+            if (seenAt == 0L) seenAt = now; if (now - seenAt > 6000) { if (f < 27 || told) send(JSONObject().put("t", "vq").put("f", Math.round(f))); told = f < 27 }
+        } else seenAt = 0
+        val src = num(ms, "framesPerSecond"); val h = minOf(num(ms, "width"), num(ms, "height")).toInt()
+        if (cam() == null || out == null || h <= 0 || bad > 0) { q = null; info(text, 0.0); return }
+        info(text, src); val first = q == null; val set = (q ?: SendQ().also { q = it }).tick(src, num(out, "framesPerSecond"), if (now - rxAt < 7000) rx else null, h, peers, relay) ?: return
+        val s = video()?.sender ?: return; val p = s.parameters; if (p.encodings.isEmpty()) { q = null; return }
+        p.degradationPreference = RtpParameters.DegradationPreference.MAINTAIN_FRAMERATE
+        p.encodings[0].let { it.scaleResolutionDownBy = set.scale; it.maxBitrateBps = set.rate; it.maxFramerate = 30 }; if (!s.setParameters(p)) q = null
+        if (first) pc.setBitrate(null, minOf(2_000_000, set.rate), null)                                 // не начинать с мутной картинки
+    }
     /** Разговор завершается: больше ничего не предлагать собеседнику. */
     fun quiet() { closed = true }
     fun close() { closed = true; pc.close(); pc.dispose() }

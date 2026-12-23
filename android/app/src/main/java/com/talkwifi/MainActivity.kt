@@ -212,6 +212,7 @@ fun VideoGrid() {
             Box(Modifier.offset(if (i % cols == 1) w else 0.dp, h * (i / cols)).size(w, h).padding(1.dp)) {
                 if (tr != null) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { key(tr) { VideoView(tr, false, false, if (n > 1) Modifier.wrapContentSize() else Modifier.fillMaxSize(), n > 1) } }      // почти всё окно, но не срезая больше половины картинки
                 else Box(Modifier.fillMaxSize().background(Color(0xFF16324A)), contentAlignment = Alignment.Center) { Avatar(a, nm, 72.dp) }
+                if (tr != null) c.vinfo[a]?.let { Text(it, Modifier.align(Alignment.BottomEnd).padding(8.dp).clip(CircleShape).background(Color(0x66000000)).padding(horizontal = 6.dp, vertical = 1.dp), color = Color.White, fontSize = 10.sp) }
                 if (n > 1) Text(nm, Modifier.align(Alignment.BottomStart).padding(6.dp).clip(CircleShape).background(Color(0x99000000)).padding(horizontal = 8.dp, vertical = 2.dp), color = Color.White, fontSize = 12.sp, maxLines = 1)
             }
         } }
