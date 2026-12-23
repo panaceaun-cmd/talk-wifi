@@ -1,5 +1,5 @@
 import subprocess, time, re, sys, xml.etree.ElementTree as ET
-P = 'com.talkwifi'; APK = 'out/old.apk'
+P = 'com.talkwifi'; APK = 'out/old.apk'; FROM = open('out/from').read().strip()
 def sh(c, t=90): return subprocess.run(['adb', 'shell', c], capture_output=True, text=True, timeout=t).stdout
 def adb(*a, t=300): r = subprocess.run(['adb', *a], capture_output=True, text=True, timeout=t); return r.stdout + r.stderr
 def nodes():
@@ -35,11 +35,12 @@ try:
     # смахнули из недавних
     sh(f'am start -W -n {P}/.MainActivity'); time.sleep(3); sh('input keyevent 187'); time.sleep(3); sh('input swipe 160 320 160 20 150'); time.sleep(12); ok('смахнули из недавних: работает', svc())
     sh(f'am start -W -n {P}/.MainActivity'); time.sleep(4); ok('открывается сразу, без ввода ника', any('Контакты' in x for x in texts()))
-    tap(find('^Ещё$')); print('Ещё:', texts()); tap(find('Обновить приложение')); seen = []
-    for _ in range(90):
+    tap(find('^Ещё$')); print('Ещё:', texts()); tap(find('Обновить приложение')); seen = []; tries = 0
+    for _ in range(150):
         t = texts(); pk = sh('dumpsys activity activities | grep -m1 -i topResumedActivity')
         s = ([x for x in t if re.search('Скачиваем|Проверяем|подтвердите|старым|последняя|Не удалось|Разрешите', x)] or [pk.strip()[-90:]])[0]
         if not seen or seen[-1] != s: seen.append(s); print('  обновление:', s, flush=True)
+        if 'Не удалось' in s and tries < 6: tries += 1; time.sleep(20); tap(find('Обновить приложение')); time.sleep(3); continue
         if 'packageinstaller' in pk or re.search('старым|последняя|Не удалось', s): break
         time.sleep(1)
     ok('кнопка скачала обновление и дошла до установки/проверки ключа', 'packageinstaller' in pk or 'старым' in seen[-1])
@@ -49,7 +50,8 @@ try:
                 try: tap(find(x, 5))
                 except Exception: pass
         time.sleep(25)
-    print('версия:', re.findall(r'versionName=\S+', sh(f'dumpsys package {P}')))
+    v = re.findall(r'versionName=\S+', sh(f'dumpsys package {P}')); print('версия:', v)
+    if FROM: ok('ОБНОВИЛОСЬ КНОПКОЙ', v and v[0] != 'versionName=' + FROM); ok('после обновления работает само', svc())
     crash = [l for l in sh('logcat -d -b crash').splitlines() if 'talkwifi' in l.lower() or 'Exception' in l]; ok('нет падений', not crash, crash[:12])
     adb('reboot'); time.sleep(20); adb('wait-for-device'); 
     for _ in range(60):

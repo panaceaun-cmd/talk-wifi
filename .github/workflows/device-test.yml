@@ -29,6 +29,7 @@ jobs:
         with: { name: res-windows, path: out }
   android:
     runs-on: ubuntu-latest
+    strategy: { fail-fast: false, matrix: { from: [release, source] } }     # из прошлого релиза и из текущего кода
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
@@ -37,7 +38,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: '8.11.1' }
       - run: |
-          mkdir -p out; F=$(sed -n 's/^android=//p' .github/device/from.txt)
+          mkdir -p out; F=$(sed -n 's/^android=//p' .github/device/from.txt); [ ${{ matrix.from }} = release ] || F=; echo "$F" > out/from
           if [ -n "$F" ]; then curl -sSfL -o out/old.apk https://github.com/${{ github.repository }}/releases/download/v$F/TalkWifi-$F.apk; exit 0; fi
           cd android && gradle assembleRelease -PappVersionName=0.15.0 -PappVersionCode=1 && cp app/build/outputs/apk/release/app-release.apk ../out/old.apk
       - run: |
@@ -53,7 +54,7 @@ jobs:
           script: python3 -u .github/device/android.py > out/android.txt 2>&1 || (adb logcat -d > out/logcat.txt; tail -40 out/android.txt; exit 1)
       - if: always()
         uses: actions/upload-artifact@v4
-        with: { name: res-android, path: "out/*.txt" }
+        with: { name: "res-android-${{ matrix.from }}", path: "out/*.txt" }
   report:
     if: always()
     needs: [windows, android]

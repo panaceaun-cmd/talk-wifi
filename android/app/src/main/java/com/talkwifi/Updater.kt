@@ -30,7 +30,19 @@ object Updater {
     }
 
     /** Последний релиз с APK. Блокирующий вызов — не из главного потока. */
-    fun latest(): Release? {
+    fun latest(): Release? = try { viaApi() } catch (e: Exception) { viaPage() }
+
+    /** Запасной путь: у api.github.com лимит 60 запросов в час на адрес (мобильный интернет делит один адрес на многих), у обычной страницы его нет. Подлинность файла всё равно гарантирует подпись APK. */
+    private fun viaPage(): Release? {
+        val c = URL("https://github.com/${repo()}/releases/latest").openConnection() as HttpURLConnection
+        c.connectTimeout = 10000; c.readTimeout = 10000; c.instanceFollowRedirects = false; c.setRequestProperty("User-Agent", "TalkWifi-updater")
+        try {
+            val to = c.getHeaderField("Location") ?: throw RuntimeException("HTTP ${c.responseCode}")
+            val v = Regex("/releases/tag/v(\\d+(?:\\.\\d+)+)$").find(to)?.groupValues?.get(1) ?: return null
+            return Release(v, "https://github.com/${repo()}/releases/download/v$v/TalkWifi-$v.apk", null)
+        } finally { c.disconnect() }
+    }
+    private fun viaApi(): Release? {
         val c = URL("https://api.github.com/repos/${repo()}/releases/latest").openConnection() as HttpURLConnection
         c.connectTimeout = 8000; c.readTimeout = 8000
         c.setRequestProperty("Accept", "application/vnd.github+json"); c.setRequestProperty("User-Agent", "TalkWifi-updater")
