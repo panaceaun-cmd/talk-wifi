@@ -4,8 +4,30 @@
 const tls = require('tls'); const net = require('net'); const crypto = require('crypto');
 const { EventEmitter } = require('events');
 
-const SERVERS = ['tls:broker.hivemq.com:8883', 'tls:broker.emqx.io:8883'];
+// Первый — свой сервер (папка server), остальные — запасные.
+const SERVERS = ['wss:talk-wifi.panacea-universal.workers.dev:443', 'tls:broker.hivemq.com:8883', 'tls:broker.emqx.io:8883'];
 const MAX = 200 * 1024;
+/** WebSocket поверх готового соединения: для своего сервера (Cloudflare). Снаружи ведёт себя как обычный сокет. */
+class Ws extends EventEmitter {
+  constructor(sock, host) {
+    super(); this.sock = sock; this.host = host; this.raw = Buffer.alloc(0); this.open = false;
+    sock.on('data', (d) => { this.raw = Buffer.concat([this.raw, d]); this._read(); }); sock.on('error', (e) => this.emit('error', e)); sock.once('close', () => this.emit('close'));
+  }
+  hello() { this.sock.write(`GET /mqtt HTTP/1.1\r\nHost: ${this.host}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: ${crypto.randomBytes(16).toString('base64')}\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Protocol: mqtt\r\n\r\n`); }
+  _read() {
+    if (!this.open) { const i = this.raw.indexOf('\r\n\r\n'); if (i < 0) { if (this.raw.length > 16384) this.destroy(); return; } if (!/^HTTP\/1\.1 101 /.test(this.raw.toString('latin1', 0, 20))) { this.destroy(); return; } this.raw = this.raw.subarray(i + 4); this.open = true; this.emit('open'); }
+    while (this.raw.length >= 2) {
+      const b = this.raw; let n = b[1] & 127, o = 2; if (n === 126) { if (b.length < 4) return; n = b.readUInt16BE(2); o = 4; } else if (n === 127) { if (b.length < 10) return; n = Number(b.readBigUInt64BE(2)); o = 10; }
+      if (n > MAX + 1024 || b[1] & 128) { this.destroy(); return; } if (b.length < o + n) return; const op = b[0] & 15, x = Buffer.from(b.subarray(o, o + n)); this.raw = b.subarray(o + n);
+      if (op === 8) { this.destroy(); return; } if (op === 9) this._frame(10, x); else if (op <= 2) this.emit('data', x);
+    }
+  }
+  _frame(op, d) {
+    const h = d.length < 126 ? Buffer.from([128 | op, 128 | d.length]) : d.length < 65536 ? Buffer.from([128 | op, 254, d.length >> 8, d.length & 255]) : Buffer.concat([Buffer.from([128 | op, 255, 0, 0, 0, 0]), Buffer.from([d.length >>> 24, (d.length >> 16) & 255, (d.length >> 8) & 255, d.length & 255])]);
+    const m = crypto.randomBytes(4), x = Buffer.from(d); for (let i = 0; i < x.length; i++) x[i] ^= m[i & 3]; this.sock.write(Buffer.concat([h, m, x]));
+  }
+  write(b) { this._frame(2, b); } get writableLength() { return this.sock.writableLength; } setNoDelay(v) { this.sock.setNoDelay(v); } end() { this.sock.end(); } destroy() { this.sock.destroy(); }
+}
 const hmac = (k, d) => crypto.createHmac('sha256', k).update(d).digest();
 const varlen = (n) => { const o = []; do { let b = n % 128; n = Math.floor(n / 128); if (n) b |= 128; o.push(b); } while (n); return Buffer.from(o); };
 const str = (s) => { const b = Buffer.from(s); return Buffer.concat([Buffer.from([b.length >> 8, b.length & 255]), b]); };
@@ -21,9 +43,10 @@ class Mqtt extends EventEmitter {
   kick() { if (!this.on_) return; this.wait = 1000; if (!this.sock) { clearTimeout(this.timer); this._open(); } else if (this.up) this._ping(4000); else { this._drop(); this._open(); } }
   _open() {
     if (!this.on_ || this.sock) return; this.buf = Buffer.alloc(0);
-    const s = this.sock = this.kind === 'tcp' ? net.connect({ host: this.host, port: this.port }) : tls.connect({ host: this.host, port: this.port, servername: this.host });
+    const plain = this.kind === 'tcp' || this.kind === 'ws', ws = this.kind[0] === 'w', base = plain ? net.connect({ host: this.host, port: this.port }) : tls.connect({ host: this.host, port: this.port, servername: this.host }); const s = this.sock = ws ? new Ws(base, this.host) : base;
     s.setNoDelay(true); const dead = setTimeout(() => s.destroy(), 12000);
-    s.on(this.kind === 'tcp' ? 'connect' : 'secureConnect', () => s.write(frame(0x10, str('MQTT'), Buffer.from([4, 0, 0, 60]), str(this.clientId))));   // без «чистого сеанса»: важные сообщения ждут нас на узле
+    if (ws) base.on(plain ? 'connect' : 'secureConnect', () => s.hello());
+    s.on(ws ? 'open' : plain ? 'connect' : 'secureConnect', () => s.write(frame(0x10, str('MQTT'), Buffer.from([4, 0, 0, 60]), str(this.clientId))));   // без «чистого сеанса»: важные сообщения ждут нас на узле
     s.on('data', (d) => { if (this.sock === s) { this.rx = Date.now(); this.buf = Buffer.concat([this.buf, d]); this._parse(); } });
     s.on('error', () => {}); s.once('close', () => { clearTimeout(dead); if (this.sock === s) { this._drop(); this._again(); } }); this.dead = dead;
   }
@@ -43,16 +66,18 @@ class Mqtt extends EventEmitter {
     const k = h >> 4;
     if (k === 2) {
       if (p[1] !== 0) { this.sock.destroy(); return; }
-      clearTimeout(this.dead); this.up = true; this.wait = 1000; this.ka = setInterval(() => this._ping(8000), 25000);
+      clearTimeout(this.dead); this.up = true; this.wait = 1000; this.ka = setInterval(() => { this._ping(8000); this._ice(); }, 25000);
       // Метка самому себе: всё, что пришло раньше неё, лежало на узле, пока нас не было. Из такого берём только «конверты», а старые вызовы и сигналы — нет.
       this.mark = 'tw1/m/' + crypto.randomBytes(12).toString('hex'); this._sub([...this.topics, this.mark]); this._w(frame(0x30, str(this.mark))); this.liveT = setTimeout(() => this._live(), 4000);
     } else if (k === 3 && p.length >= 2) {
       const tl = p.readUInt16BE(0); let o = 2 + tl; const topic = p.toString('utf8', 2, o);
       if (h & 6) { this._w(Buffer.concat([Buffer.from([0x40, 2]), p.subarray(o, o + 2)])); o += 2; }
-      if (topic === this.mark) this._live(); else this.emit('msg', topic, p.subarray(o), this.live);
+      if (topic === this.mark) this._live(); else if (topic === 'tw1/ice') { try { this.emit('ice', JSON.parse(p.toString('utf8', o))); } catch (e) { /* мусор */ } } else this.emit('msg', topic, p.subarray(o), this.live);
     }
   }
-  _live() { if (this.live || !this.up) return; this.live = true; clearTimeout(this.liveT); this._w(frame(0xa2, this._id(), str(this.mark))); this.emit('state'); }
+  _live() { if (this.live || !this.up) return; this.live = true; clearTimeout(this.liveT); this._w(frame(0xa2, this._id(), str(this.mark))); this._ice(); this.emit('state'); }
+  /** Временный пропуск к ретранслятору видео: только на своём сервере, действует 6 часов, обновляем через 5. */
+  _ice() { if (this.kind[0] !== 'w' || !this.live || Date.now() - (this.iceAt || 0) < 5 * 3600 * 1000) return; this.iceAt = Date.now(); this._w(frame(0x30, str('tw1/ice'))); }
   _sub(l) { for (let i = 0; i < l.length; i += 20) this._w(frame(0x82, this._id(), ...l.slice(i, i + 20).flatMap((t) => [str(t), Buffer.from([1])]))); }
   setTopics(want) {
     const add = [...want].filter((t) => !this.topics.has(t)), del = [...this.topics].filter((t) => !want.has(t)); this.topics = new Set(want); if (!this.up) return;
@@ -65,8 +90,8 @@ class Wan extends EventEmitter {
   /** contacts() -> { адрес: { ek } }; событие 'packet' (адрес, пакет, свежий), 'request' (конверт), 'state'. */
   constructor({ encPriv, me, contacts, id, servers }) {
     super(); Object.assign(this, { encPriv, me, contacts }); this.pairs = new Map(); this.byTopic = new Map(); this.last = new Map();
-    this.inbox = Wan.inboxOf(me); this.list = (servers || SERVERS).map((u) => new Mqtt(u, id));
-    this.list.forEach((c) => { c.on('state', () => { if (!c.up) this.last.forEach((l) => l.delete(c)); this.emit('state'); }); c.on('msg', (t, b, live) => this._in(c, t, b, live)); });
+    this.ice = []; this.iceT = 0; this.inbox = Wan.inboxOf(me); this.list = (servers || SERVERS).map((u) => new Mqtt(u, id));
+    this.list.forEach((c) => { c.on('state', () => { if (!c.up) this.last.forEach((l) => l.delete(c)); this.emit('state'); }); c.on('ice', (j) => { const l = (Array.isArray(j.iceServers) ? j.iceServers : []).filter((x) => x && x.username).map((x) => ({ urls: [].concat(x.urls).filter((u) => /^turns?:/.test(u) && !/:53[?]?/.test(u)), username: String(x.username), credential: String(x.credential) })); if (l.length) { this.ice = l; this.iceT = Date.now(); } this.emit('state'); }); c.on('msg', (t, b, live) => this._in(c, t, b, live)); });
   }
   static inboxOf(addr) { return 'tw1/i/' + crypto.createHash('sha256').update('tw-inbox|' + addr).digest('hex').slice(0, 40); }
   get up() { return this.list.some((c) => c.live); }

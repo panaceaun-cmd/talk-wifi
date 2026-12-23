@@ -5,7 +5,7 @@ name: Build Talk Wi-Fi
 on:
   push:
     branches: [main]
-    paths-ignore: ['.github/device/**', '.github/workflows/device-test.yml', 'docs/**', '**.md']     # это не меняет программы — новый релиз не нужен
+    paths-ignore: ['.github/device/**', '.github/workflows/device-test.yml', 'docs/**', 'server/**', '**.md']     # это не меняет программы — новый релиз не нужен
   pull_request:
   workflow_dispatch:
 

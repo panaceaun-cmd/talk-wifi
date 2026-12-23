@@ -9,7 +9,7 @@ const WAN = 99;                                      // reach = 99: контак
 const isFar = (addr) => { const l = linkTo(addr); return !!l && l.reach > 0 && l.reach < WAN; };
 const upTo = (addr) => !!linkTo(addr);
 /** Узлы, которые подсказывают компьютеру его внешний адрес (сам разговор через них не идёт). */
-const iceCfg = () => ({ iceServers: S && S.inet ? [{ urls: ['stun:stun.cloudflare.com:3478', 'stun:stun.l.google.com:19302'] }] : [] });
+const iceCfg = () => ({ iceServers: S && S.inet ? [{ urls: ['stun:stun.cloudflare.com:3478', 'stun:stun.l.google.com:19302'] }, ...(S.ice || [])] : [] });      // ice — ретранслятор своего сервера: если напрямую не пускают
 const groupOf = (gid) => S.groups.find((g) => g.id === gid) || null;
 const othersOf = (gid) => { const g = groupOf(gid); return g ? g.members.filter((m) => !m.me) : []; };
 

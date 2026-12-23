@@ -1,0 +1,8 @@
+{
+  // Сервер Talk Wi-Fi на бесплатном тарифе Cloudflare
+  "name": "talk-wifi",
+  "main": "src/index.js",
+  "compatibility_date": "2026-04-01",
+  "durable_objects": { "bindings": [{ "name": "HUB", "class_name": "Hub" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Hub"] }]
+}

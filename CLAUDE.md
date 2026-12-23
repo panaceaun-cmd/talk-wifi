@@ -29,7 +29,7 @@ Push в ветку `device-test` запускает `.github/workflows/device-te
 ## Правила
 - Не коммить ключи, пароли и файлы `*.jks`. Ключ Android создаёт и берёт `.github/signing.sh` из черновика релиза `signing-key` (не удаляй, не публикуй, не скачивай без нужды); отпечаток — `android/signing/fingerprint.txt`. Не меняй подпись: от неё зависят обновления.
 - Репозиторий должен оставаться публичным, иначе кнопка обновления не получит релизы.
-- Интернет: узлы MQTT (`wan.js`/`Wan.kt`: HiveMQ — первый, EMQX — запасной и для сообщений), STUN Cloudflare и Google, обновление с GitHub. Своего сервера и TURN нет. Если меняешь сетевое поведение — обнови `docs/PRIVACY_POLICY.md`.
+- Интернет: узлы MQTT (`wan.js`/`Wan.kt`: первый — свой сервер `talk-wifi.panacea-universal.workers.dev`, код в `server/`, Cloudflare Worker `talk-wifi`; HiveMQ и EMQX запасные), STUN Cloudflare и Google, обновление с GitHub. TURN — Cloudflare Realtime, секреты TURN_ID/TURN_KEY лежат только на сервере. Сервер при push НЕ обновляется: выкладывать через коннектор Cloudflare или `wrangler deploy`. Если меняешь сетевое поведение — обнови `docs/PRIVACY_POLICY.md`.
 - Версия задаётся в CI (`0.15.<номер запуска>`), вручную её не правь.
 - Все тексты интерфейса — на русском и английском (Android: словарь `S` в `MainActivity.kt`; Windows: `T` в `renderer/app.js`).
 - Данные собеседников из сети выводи только как текст (не HTML).

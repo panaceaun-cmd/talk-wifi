@@ -16,7 +16,7 @@ class PeerConnection {
   enum class ContinualGatheringPolicy { GATHER_CONTINUALLY }
   enum class IceConnectionState { CONNECTED, COMPLETED, FAILED, DISCONNECTED }
   enum class SignalingState; enum class IceGatheringState
-  class IceServer { class B { fun createIceServer() = IceServer() }; companion object { @JvmStatic fun builder(u: String) = B() } }
+  class IceServer { class B { fun setUsername(u: String) = this; fun setPassword(u: String) = this; fun createIceServer() = IceServer() }; companion object { @JvmStatic fun builder(u: String) = B(); @JvmStatic fun builder(u: List<String>) = B() } }
   class RTCConfiguration(l: List<IceServer>) { @JvmField var sdpSemantics = SdpSemantics.UNIFIED_PLAN; @JvmField var continualGatheringPolicy = ContinualGatheringPolicy.GATHER_CONTINUALLY }
   interface Observer { fun onIceCandidate(c: IceCandidate); fun onIceConnectionChange(s: IceConnectionState); fun onTrack(t: RtpTransceiver) {}; fun onAddTrack(r: RtpReceiver, s: Array<out MediaStream>) {}; fun onSignalingChange(s: SignalingState); fun onIceConnectionReceivingChange(b: Boolean); fun onIceGatheringChange(s: IceGatheringState); fun onIceCandidatesRemoved(c: Array<out IceCandidate>); fun onAddStream(s: MediaStream); fun onRemoveStream(s: MediaStream); fun onDataChannel(d: DataChannel); fun onRenegotiationNeeded() }
   val transceivers: List<RtpTransceiver> = ArrayList()

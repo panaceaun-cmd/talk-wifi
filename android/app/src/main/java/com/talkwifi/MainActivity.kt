@@ -59,7 +59,7 @@ internal val S = mapOf(
     "ru" to mapOf(
         "viaInet" to "🌐 через интернет",
         "inet" to "Связь через интернет",
-        "inetinfo" to "Когда контакт не рядом, сообщения, звонки и файлы идут через интернет (в том числе мобильный). Своего сервера у программы нет: зашифрованные пакеты передают бесплатные общедоступные узлы (HiveMQ, EMQX). Прочитать их они не могут, но видят ваш IP-адрес, размер и время. Постоянная работа этих узлов не гарантируется.",
+        "inetinfo" to "Когда контакт не рядом, сообщения, звонки и файлы идут через интернет (в том числе мобильный). Зашифрованные пакеты передаёт сервер Talk Wi-Fi (Cloudflare), а если он недоступен — запасные общедоступные узлы (HiveMQ, EMQX). Прочитать их они не могут, но видят ваш IP-адрес, размер и время.",
         "inet_on" to "🌐 Интернет: на связи",
         "inet_off" to "🌐 Интернет: нет связи, подключаемся…",
         "reqT" to "👤 Запрос в контакты",
@@ -107,7 +107,7 @@ internal val S = mapOf(
     "en" to mapOf(
         "viaInet" to "🌐 via the internet",
         "inet" to "Internet connection",
-        "inetinfo" to "When a contact is not nearby, messages, calls and files go over the internet (mobile data too). The app has no server of its own: encrypted packets travel through free public nodes (HiveMQ, EMQX). They cannot read them, but they see your IP address, sizes and times. These nodes come with no guarantee.",
+        "inetinfo" to "When a contact is not nearby, messages, calls and files go over the internet (mobile data too). Encrypted packets travel through the Talk Wi-Fi server (Cloudflare) or, if it is unavailable, public backup nodes (HiveMQ, EMQX). They cannot read them, but they see your IP address, sizes and times.",
         "inet_on" to "🌐 Internet: connected",
         "inet_off" to "🌐 Internet: no link, connecting…",
         "reqT" to "👤 Contact request",

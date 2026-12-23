@@ -1,9 +1,9 @@
 'use strict';
 // Настоящее ядро Android ↔ Windows и Android ↔ Android, когда локальной сети между ними нет: только интернет-узлы. REAL=1 — настоящие HiveMQ и EMQX.
 const fs = require('fs'); const os = require('os'); const path = require('path'); const crypto = require('crypto'); const assert = require('assert'); const { phone, wait, until, Adpcm } = require('./bridge');
-const W = path.join(__dirname, '../../windows/'); const { Controller } = require(W + 'src/controller'); const { Broker } = require(W + 'test/broker'); const { SERVERS } = require(W + 'src/wan'); const REAL = !!process.env.REAL;
+const W = path.join(__dirname, '../../windows/'); const { Controller } = require(W + 'src/controller'); const { Broker } = require(W + 'test/broker'); const { SERVERS } = require(W + 'src/wan'); const REAL = !!(process.env.REAL || process.env.WAN);
 (async () => {
-  const b1 = REAL ? null : await new Broker().listen(), b2 = REAL ? null : await new Broker().listen(), servers = REAL ? SERVERS : [`tcp:127.0.0.1:${b1.port}`, `tcp:127.0.0.1:${b2.port}`], opts = ['-Dtw.nolan=1', '-Dtw.wan=' + servers.join(',')];
+  const b1 = REAL ? null : await new Broker().listen(), b2 = REAL ? null : await new Broker().listen(), servers = process.env.WAN ? process.env.WAN.split(',') : REAL ? SERVERS : [`tcp:127.0.0.1:${b1.port}`, `tcp:127.0.0.1:${b2.port}`], opts = ['-Dtw.nolan=1', '-Dtw.wan=' + servers.join(',')];
   const pc = (dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pci-'))) => { const x = { dir, sig: [], voice: [] }; x.c = new Controller({ dir, safeStorage: null, downloads: dir + '/dl', netOpts: { udp: false, wan: servers, askMs: 1500 }, host: { push() {}, copy() {}, notify() {}, signal: (m) => (m.voice ? x.voice : x.sig).push(m), pickFile: async () => x.pick } }); x.c.start('ПК'); return x; };
   let w = pc(), a = phone('Телефон1', opts); await a.c('start', { n: 'Телефон1' }); await until('узел', async () => (await a.st()).inet && w.c.wan.up); const sa = await a.st(), A = sa.me, P = w.c.me, reach = async () => (await a.st()).reach[P];
   // знакомство в обе стороны
