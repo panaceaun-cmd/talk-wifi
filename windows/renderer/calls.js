@@ -290,7 +290,7 @@ function watch() {
 setInterval(watch, 1000);
 
 function videoEl(holder, stream, muted, id) {
-  if (!holder.el) { holder.el = h('video', { autoplay: true, playsinline: true, id }); holder.el.muted = muted; }
+  if (!holder.el) { holder.el = h('video', { autoplay: true, playsinline: true, id }); holder.el.muted = muted; holder.el.addEventListener('resize', fitVideos); }
   if (holder.el.srcObject !== stream) holder.el.srcObject = stream; return holder.el;
 }
 const nameIn = (c, a) => { const m = othersOf(c.gid).find((x) => x.addr === a); return m ? m.name : '?'; };
@@ -312,10 +312,14 @@ function callPanel(c) {
   }
   return null;
 }
+/** Видео заполняет своё окно, но если при этом срезалась бы большая часть картинки (лица), показываем её целиком. */
+function fitVideos() { document.querySelectorAll('#callLayer .tile.fill video').forEach((v) => { const r = v.videoWidth && v.clientHeight ? (v.clientWidth / v.clientHeight) / (v.videoWidth / v.videoHeight) : 1; v.style.objectFit = Math.max(r, 1 / r) > 1.7 ? 'contain' : 'cover'; }); }
+window.addEventListener('resize', fitVideos);
 function renderCall() {
   const layer = document.getElementById('callLayer'); const c = call;
   if (!c) { layer.replaceChildren(); return; }
   const tiles = [...c.peers.values()].filter((p) => p.vt && p.camOn), video = c.state === 'talk' && (tiles.length > 0 || !!c.cam);
+  if (c.tmp && c.gid && groupOf(c.gid)) c.name = '👥 ' + groupOf(c.gid).name;                      // добавили ещё кого-то
   const kids = [h('div', { class: 'callname' }, (video ? '🎥 ' : c.mode === 'w' ? '🎙 ' : '📞 ') + c.name),
     h('div', { id: 'ctimer' }, c.state === 'ringing' ? t(c.busy ? 'bzwait' : 'ringing') : t('talk')),
     c.gid ? h('div', { class: 'note' }, t('incall') + ': ' + (1 + c.peers.size + c.vparts.size)) : null, c.relay ? h('div', { class: 'note' }, t('viaNet')) : c.vparts.size ? h('div', { class: 'note' }, t('viaNode')) : null,
@@ -341,7 +345,7 @@ function renderCall() {
     talk ? tool('👤＋', t('addp'), c.panel === 'add' ? 'orange' : 'light', () => { c.panel = c.panel === 'add' ? '' : 'add'; renderCall(); }, 'bAdd') : null,
     tool('📵', t('hang'), 'red', () => endCall(true), 'bEnd')));
   layer.replaceChildren(h('div', { class: 'call' }, ...kids.filter(Boolean)));
-  layer.querySelectorAll('video').forEach((v) => { if (v.paused) v.play().catch(() => {}); });           // после переноса в новый экран видео надо продолжить
+  layer.querySelectorAll('video').forEach((v) => { if (v.paused) v.play().catch(() => {}); }); fitVideos();           // после переноса в новый экран видео надо продолжить
 }
 const typing = () => { const a = document.activeElement; return a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA'); };
 window.addEventListener('keydown', (e) => { if (e.code === 'Space' && call && call.mode === 'w' && !typing()) { e.preventDefault(); if (!e.repeat) setTalking(true); } });

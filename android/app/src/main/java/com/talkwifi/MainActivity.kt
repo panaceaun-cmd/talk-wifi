@@ -176,7 +176,7 @@ fun VideoView(track: VideoTrack?, mirror: Boolean, overlay: Boolean, modifier: M
     }
     DisposableEffect(track) { try { track?.addSink(view) } catch (e: Exception) { }; onDispose { try { track?.removeSink(view) } catch (e: Exception) { } } }     // поток мог уже закрыться вместе со звонком
     DisposableEffect(Unit) { onDispose { view.release() } }
-    AndroidView({ view }, modifier) { it.setScalingType(if (fill) RendererCommon.ScalingType.SCALE_ASPECT_FILL else RendererCommon.ScalingType.SCALE_ASPECT_FIT) }
+    AndroidView({ view }, modifier) { it.setScalingType(if (fill) RendererCommon.ScalingType.SCALE_ASPECT_BALANCED else RendererCommon.ScalingType.SCALE_ASPECT_FIT) }
 }
 
 @Composable
@@ -206,7 +206,7 @@ fun VideoGrid() {
         l.forEachIndexed { i, a -> key(a) {
             val h = maxHeight / rows; val w = if (cols == 2 && n % 2 == 1 && i == n - 1) maxWidth else maxWidth / cols; val nm = c.nameOf(a, g); val tr = c.remoteVideos["m:$a"]
             Box(Modifier.offset(if (i % cols == 1) w else 0.dp, h * (i / cols)).size(w, h).padding(1.dp)) {
-                if (tr != null) key(tr) { VideoView(tr, false, false, Modifier.fillMaxSize(), n > 1) }
+                if (tr != null) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { key(tr) { VideoView(tr, false, false, if (n > 1) Modifier.wrapContentSize() else Modifier.fillMaxSize(), n > 1) } }      // почти всё окно, но не срезая больше половины картинки
                 else Box(Modifier.fillMaxSize().background(Color(0xFF16324A)), contentAlignment = Alignment.Center) { Avatar(a, nm, 72.dp) }
                 if (n > 1) Text(nm, Modifier.align(Alignment.BottomStart).padding(6.dp).clip(CircleShape).background(Color(0x99000000)).padding(horizontal = 8.dp, vertical = 2.dp), color = Color.White, fontSize = 12.sp, maxLines = 1)
             }
