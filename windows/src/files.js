@@ -111,7 +111,7 @@ class Files {
     if (j) { j.off = off; j.tick = Date.now(); } else { this.jobs.set(key, { off, tick: Date.now() }); this._send(key).catch(() => {}); } this.store.save();
   }
   async _send(key) {
-    const o = this.outs[key], j = this.jobs.get(key); let fh = null, n = 0;
+    const o = this.outs[key], j = this.jobs.get(key); let fh = null, n = 0, t0 = Date.now();
     try {
       const s = await fs.promises.stat(o.file).catch(() => null);
       if (!s || s.size !== o.size || Math.floor(s.mtimeMs) !== o.mt) { delete this.outs[key]; this.host.sure(o.addr, { t: 'fx', f: o.f }); this.note(o.addr, `⚠ ✗ ${o.name}: файл изменён или удалён`, true); this.store.save(); return; }
@@ -122,7 +122,7 @@ class Files {
         const { bytesRead } = await fh.read(buf, 0, Math.min(W[0], o.size - at), at); if (!bytesRead) break;
         if (j.off !== at) continue;                                            // пока читали, получатель попросил с другого места
         if (this.host.send(o.addr, { t: 'fc', f: o.f, o: at, d: buf.toString('base64', 0, bytesRead) }) === false) break;
-        j.off = at + bytesRead; this._st(o, 'go'); if (++n % W[2] === 0) await sleep(W[3]);
+        j.off = at + bytesRead; this._st(o, 'go'); if (++n % W[2] === 0) { const due = t0 + n / W[2] * W[3], late = Date.now() - due; if (late < 0) await sleep(-late); else if (late > 300) { t0 = Date.now(); n = 0; await sleep(0); } }      // темп по часам: таймер Windows грубый
       }
     } finally { if (fh) await fh.close().catch(() => {}); this.jobs.delete(key); this._st(o, 'wait'); this.change(); }
   }

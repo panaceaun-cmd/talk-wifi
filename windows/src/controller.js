@@ -351,7 +351,7 @@ class Controller extends EventEmitter {
       case 'netChanged': this.netChanged(); return true;
       case 'pipe': { const x = String(a.addr), p = this.pipes.get(x); if (!n || !p) return false;                      // окно сообщает о прямом канале
         if (a.obj && PIPE.has(a.obj.t)) return this._sendTo(x, a.obj); if (typeof a.data === 'string') { this._safe(() => { const o = JSON.parse(a.data); if (FILE.has(o.t)) this._onMsg('m:' + x, o); }); return true; }
-        if (!a.on && p.on) this.pipes.delete(x); else { p.on = !!a.on; if (!a.on) p.at = Date.now() - 30000; } return true; }      // работал и оборвался — прокладываем заново сразу
+        if (!a.on && p.on) this.pipes.delete(x); else { p.on = !!a.on; p.t = Date.now(); if (!a.on) p.at = Date.now() - 30000; } return true; }      // работал и оборвался — прокладываем заново сразу
       case 'inCall': if (this.host.power) this.host.power(!!a.on); return true;
       case 'noSleep': this.d.noSleep = !!a.on; if (this.host.power) this.host.power(); this.store.save(); this.push(); return true;
       case 'ringEnd': if (this.host.ringEnd) this.host.ringEnd(); return true;
