@@ -2,6 +2,7 @@ package com.talkwifi
 
 import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -12,6 +13,7 @@ import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import android.os.PowerManager
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.enableEdgeToEdge
@@ -73,7 +75,7 @@ internal val S = mapOf(
         "relayed" to "Передано через вас, КБ:", "delme" to "Удалить у меня", "delboth" to "Удалить у обоих", "tocon" to "👤 В контакты",
         "dq1" to "Удалить переписку и журнал звонков с этим собеседником на этом телефоне?", "dq2" to "Удалить переписку и журнал звонков у вас и попросить собеседника удалить у себя? Если он не в сети, запрос дойдёт позже. Файлы в «Загрузках» не удаляются.",
         "privnote" to "Контакты, фото, переписка и журнал звонков хранятся только на этом телефоне в зашифрованном виде. Серверов нет.", "novideo" to "Видео работает только с контактами рядом",
-        "ready" to "Готовность к звонкам", "r_notif" to "Уведомления разрешены", "r_batt" to "Без ограничений батареи (работа в фоне)", "r_fsi" to "Звонок на заблокированном экране", "fix" to "Исправить", "spk_on" to "🔊 Громко", "spk_off" to "🔈 Тихо", "mic_on" to "🎤 Микрофон", "mic_off" to "🔇 Выключен",
+        "ready" to "Готовность к звонкам", "r_notif" to "Уведомления разрешены", "r_batt" to "Без ограничений батареи (работа в фоне)", "r_fsi" to "Звонок на заблокированном экране", "fix" to "Исправить", "spk" to "Громкая связь", "vmin" to "Свернуть", "vfull" to "Видео", "cam_on" to "📷 Включить камеру", "cam_off" to "📹 Выкл. камеру", "camerr" to "Камера недоступна", "addp" to "Добавить", "addt" to "Добавить в разговор", "addnone" to "Больше никого нет в сети. Добавить можно контакт или устройство рядом.", "calling" to "Вызываем", "voiceonly" to "только голос", "mic_on" to "🎤 Микрофон", "mic_off" to "🔇 Выключен",
         "d_title" to "Проверка связи", "d_batt" to "Телефон может усыпить программу: звонки не дойдут при погашенном экране", "d_notif" to "Уведомления запрещены: о звонке вы не узнаете", "d_fsi" to "Звонок не покажется на заблокированном экране", "d_mic" to "Нет доступа к микрофону", "awake" to "Всегда на связи", "awakeinfo" to "Телефон принимает звонки и сообщения с погашенным экраном. Расходует больше батареи; если выключить, звонок может не дойти, пока телефон спит.", "oem" to "Открыть «Автозапуск»", "d_perm" to "Нет разрешений «Устройства поблизости» / геолокации: поиск телефонов по Bluetooth не работает", "d_bt" to "Bluetooth выключен", "d_wifi" to "Wi-Fi выключен", "d_loc" to "Геолокация выключена: без неё поиск телефонов по Bluetooth не работает", "d_vpn" to "Включён VPN: он может мешать поиску по Wi-Fi", "d_near" to "Ошибка поиска Bluetooth:", "relayed_near" to "через соседнее устройство (сообщения и голос)",
         "r_oem" to "Если телефон всё равно «засыпает» (Xiaomi, Huawei, Samsung…) — включите автозапуск и снимите ограничения: dontkillmyapp.com",
         "scan" to "📷 Сканировать QR-код", "myqr" to "Мой QR-код: покажите его собеседнику, чтобы он вас добавил",
@@ -105,7 +107,7 @@ internal val S = mapOf(
         "relayed" to "Relayed through you, KB:", "delme" to "Delete for me", "delboth" to "Delete for both", "tocon" to "👤 Add to contacts",
         "dq1" to "Delete the conversation and call log with this person on this phone?", "dq2" to "Delete the conversation and call log here and ask the other person to delete theirs? If they are offline the request arrives later. Files in Downloads are not deleted.",
         "privnote" to "Contacts, photos, chats and call log are stored only on this phone, encrypted. There are no servers.", "novideo" to "Video works only with contacts nearby",
-        "ready" to "Call readiness", "r_notif" to "Notifications allowed", "r_batt" to "No battery restrictions (background work)", "r_fsi" to "Call on the lock screen", "fix" to "Fix", "spk_on" to "🔊 Speaker", "spk_off" to "🔈 Earpiece", "mic_on" to "🎤 Mic on", "mic_off" to "🔇 Mic off",
+        "ready" to "Call readiness", "r_notif" to "Notifications allowed", "r_batt" to "No battery restrictions (background work)", "r_fsi" to "Call on the lock screen", "fix" to "Fix", "spk" to "Speaker", "vmin" to "Minimise", "vfull" to "Video", "cam_on" to "📷 Camera on", "cam_off" to "📹 Camera off", "camerr" to "Camera is not available", "addp" to "Add", "addt" to "Add to the call", "addnone" to "Nobody else is online. You can add a contact or a nearby device.", "calling" to "Calling", "voiceonly" to "voice only", "mic_on" to "🎤 Mic on", "mic_off" to "🔇 Mic off",
         "d_title" to "Connection check", "d_batt" to "The phone may put the app to sleep: calls will not arrive with the screen off", "d_notif" to "Notifications are blocked: you will not know about a call", "d_fsi" to "Calls will not show on the lock screen", "d_mic" to "No microphone access", "awake" to "Always reachable", "awakeinfo" to "The phone receives calls and messages with the screen off. Uses more battery; if you turn it off, a call may not arrive while the phone sleeps.", "oem" to "Open Autostart settings", "d_perm" to "No Nearby devices / location permission: finding phones over Bluetooth does not work", "d_bt" to "Bluetooth is off", "d_wifi" to "Wi-Fi is off", "d_loc" to "Location is off: it is needed to find phones over Bluetooth", "d_vpn" to "VPN is on: it may block the Wi-Fi search", "d_near" to "Bluetooth search error:", "relayed_near" to "through a nearby device (messages and voice)",
         "r_oem" to "If your phone still puts the app to sleep (Xiaomi, Huawei, Samsung…) enable autostart and remove limits: dontkillmyapp.com",
         "scan" to "📷 Scan QR code", "myqr" to "My QR code: show it to the other person so they can add you",
@@ -128,7 +130,7 @@ fun VideoView(track: VideoTrack?, mirror: Boolean, overlay: Boolean, modifier: M
             setScalingType(RendererCommon.ScalingType.SCALE_ASPECT_FIT); if (overlay) setZOrderMediaOverlay(true)
         }
     }
-    DisposableEffect(track) { track?.addSink(view); onDispose { track?.removeSink(view) } }
+    DisposableEffect(track) { try { track?.addSink(view) } catch (e: Exception) { }; onDispose { try { track?.removeSink(view) } catch (e: Exception) { } } }     // поток мог уже закрыться вместе со звонком
     DisposableEffect(Unit) { onDispose { view.release() } }
     AndroidView({ view }, modifier)
 }
@@ -179,6 +181,7 @@ class MainActivity : ComponentActivity() {
         var editName by remember { mutableStateOf("") }
         var wipeAsk by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
         var menu by remember { mutableStateOf(false) }
+        var callMin by remember { mutableStateOf(false) }          // видеоразговор свёрнут
         val clip = LocalClipboardManager.current
         val ctx = LocalContext.current
         val df = remember { SimpleDateFormat("dd.MM HH:mm", Locale.getDefault()) }
@@ -204,7 +207,22 @@ class MainActivity : ComponentActivity() {
         }
         BackHandler(c.open != null) { c.open = null }
 
-        Column(Modifier.safeDrawingPadding().fillMaxSize()) {
+        val video = c.state == "talk" && (c.localVideo != null || c.remoteVideos.isNotEmpty())
+        LaunchedEffect(video) { callMin = false }
+        BackHandler(video && !callMin) { callMin = true }
+        // ---- видеоразговор: на весь экран, кнопки всегда на виду; «Свернуть» возвращает к переписке ----
+        if (video && !callMin) Column(Modifier.background(Color.Black).safeDrawingPadding().fillMaxSize()) {
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                Column(Modifier.fillMaxSize()) {
+                    c.remoteVideos.entries.toList().chunked(2).forEach { row ->
+                        Row(Modifier.weight(1f).fillMaxWidth()) { row.forEach { (vid, tr) -> key(vid) { VideoView(tr, false, false, Modifier.weight(1f).fillMaxHeight()) } } }
+                    }
+                }
+                c.localVideo?.let { lv -> key(lv) { VideoView(lv, true, true, Modifier.padding(6.dp).size(84.dp, 112.dp).align(Alignment.TopEnd)) } }
+            }
+            Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).padding(horizontal = 10.dp, vertical = 6.dp)) { CallPanel(t, true, true) { callMin = true } }
+        }
+        else Column(Modifier.safeDrawingPadding().fillMaxSize()) {
             Banner(c.lang, t["tagline"]!!) { c.changeLang(if (c.lang == "ru") "en" else "ru") }
             Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
             if (!c.started) {
@@ -212,19 +230,6 @@ class MainActivity : ComponentActivity() {
                 Spacer(Modifier.height(8.dp))
                 GButton({ if (c.nick.isNotBlank()) askPerms.launch(perms) }) { Text(t["go"]!!) }
             } else {
-                // ---- видео: плитки собеседников + своё окно ----
-                if (c.state == "talk" && c.mode == "v") {
-                    Box(Modifier.fillMaxWidth().height(280.dp)) {
-                        Column(Modifier.fillMaxSize()) {
-                            c.remoteVideos.entries.toList().chunked(2).forEach { row ->
-                                Row(Modifier.weight(1f).fillMaxWidth()) {
-                                    row.forEach { (vid, tr) -> key(vid) { VideoView(tr, false, false, Modifier.weight(1f).fillMaxHeight()) } }
-                                }
-                            }
-                        }
-                        VideoView(c.localVideo, true, true, Modifier.size(96.dp, 128.dp).align(Alignment.TopEnd))
-                    }
-                }
                 val id = c.open
                 if (id == null) {
                     // ---- вкладки ----
@@ -270,9 +275,9 @@ class MainActivity : ComponentActivity() {
                                         Text(t["groups"]!!, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
                                         GButton({ sel.clear(); gName = ""; newGroup = true }, kind = GKind.Orange) { Text("＋ ${t["newg"]}") }
                                     }
-                                    if (c.groups.isEmpty()) Text(t["nogroups"]!!)
+                                    if (c.groups.values.none { !it.tmp }) Text(t["nogroups"]!!)
                                 }
-                                items(c.groups.values.toList()) { g ->
+                                items(c.groups.values.filter { !it.tmp }) { g ->
                                     GButton({ draft = ""; c.open = "g:" + g.id }, Modifier.fillMaxWidth().padding(vertical = 3.dp), kind = GKind.Light) { Text("👥 ${g.name} (${g.members.size})") }
                                 }
                             }
@@ -424,27 +429,7 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 // ---- панель звонка ----
-                if (c.state != "idle") {
-                    HorizontalDivider(Modifier.padding(vertical = 8.dp))
-                    val gn = c.gcall?.let { c.groups[it]?.name }
-                    Text((if (gn != null) "👥 $gn · " else "") + (if (c.state == "ringing") t["ring"]!! else t["talk"]!!) +
-                        (if (gn != null) " · ${t["gin"]} ${c.peersIn + 1}" else ""), style = MaterialTheme.typography.titleSmall)
-                    if (c.state == "talk" && c.mode == "w") {
-                        Text(t["wmode"]!!, style = MaterialTheme.typography.bodySmall)
-                        Surface(
-                            Modifier.fillMaxWidth().height(96.dp).padding(vertical = 6.dp).pointerInput(Unit) {
-                                detectTapGestures(onPress = { c.ptt(true); tryAwaitRelease(); c.ptt(false) })
-                            },
-                            shape = MaterialTheme.shapes.large,
-                            color = if (c.talking) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
-                        ) { Box(contentAlignment = Alignment.Center) { Text(if (c.talking) t["speak"]!! else t["hold"]!!, color = MaterialTheme.colorScheme.onPrimary, style = MaterialTheme.typography.titleMedium) } }
-                    }
-                    if (c.state == "talk") CallAudioButtons(t)
-                    Row {
-                        GButton({ c.endCall(true) }, kind = GKind.Red) { Text(t["hang"]!!) }
-                        if (c.mode == "v" && c.state == "talk") { Spacer(Modifier.width(8.dp)); GButton({ c.switchCamera() }, kind = GKind.Light) { Text("🔄 ${t["cam"]}") } }
-                    }
-                }
+                if (c.state != "idle") { HorizontalDivider(Modifier.padding(vertical = 8.dp)); CallPanel(t, video, false) { callMin = false } }
             }
             }
         }
@@ -465,7 +450,7 @@ class MainActivity : ComponentActivity() {
         c.ringFrom?.let { id ->
             val gid = c.ringGid
             AlertDialog(onDismissRequest = {},
-                title = { Text(if (gid != null) "👥 ${c.groups[gid]?.name ?: ""}" else "${when (c.ringMode) { "w" -> t["inw"]; "v" -> t["inv"]; else -> t["in"] }} ${c.titleFor(id)}") },
+                title = { Text(if (gid != null) "👥 ${c.groups[gid]?.let { c.gtitle(it) } ?: ""}" else "${when (c.ringMode) { "w" -> t["inw"]; "v" -> t["inv"]; else -> t["in"] }} ${c.titleFor(id)}") },
                 text = { if (gid != null) Text("${t["ingc"]} ${c.titleFor(id)}") },
                 confirmButton = { GButton({ c.acceptRing() }) { Text(t["yes"]!!) } },
                 dismissButton = { GButton(kind = GKind.Red, onClick = { c.declineRing() }) { Text(t["no"]!!) } })
@@ -544,12 +529,62 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-/** Громкая связь и микрофон во время звонка. */
+/** Панель разговора: кто на связи, рация, кнопки, «Завершить». */
 @Composable
-fun CallAudioButtons(t: Map<String, String>) {
+fun CallPanel(t: Map<String, String>, video: Boolean, full: Boolean, onSize: () -> Unit) {
     val c = Core
-    Row(Modifier.padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        GButton({ c.toggleSpeaker() }, kind = if (c.speaker) GKind.Orange else GKind.Light) { Text(if (c.speaker) t["spk_on"]!! else t["spk_off"]!!) }
-        if (c.mode != "w") GButton({ c.toggleMute() }, kind = if (c.muted) GKind.Orange else GKind.Light) { Text(if (c.muted) t["mic_off"]!! else t["mic_on"]!!) }
+    val gn = c.gcall?.let { c.groups[it] }?.let { c.gtitle(it) }
+    val who = if (gn != null) "👥 $gn · " else c.peer?.let { c.titleFor(it) + " · " } ?: ""
+    Text(who + (if (c.state == "ringing") t["ring"]!! else t["talk"]!!) + (if (gn != null) " · ${t["gin"]} ${c.peersIn + 1}" else ""), style = MaterialTheme.typography.titleSmall, maxLines = 2)
+    Spacer(Modifier.height(4.dp))
+    if (c.state == "talk" && c.mode == "w") {
+        Text(t["wmode"]!!, style = MaterialTheme.typography.bodySmall)
+        Surface(
+            Modifier.fillMaxWidth().height(96.dp).padding(vertical = 6.dp).pointerInput(Unit) {
+                detectTapGestures(onPress = { c.ptt(true); tryAwaitRelease(); c.ptt(false) })
+            },
+            shape = MaterialTheme.shapes.large,
+            color = if (c.talking) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+        ) { Box(contentAlignment = Alignment.Center) { Text(if (c.talking) t["speak"]!! else t["hold"]!!, color = MaterialTheme.colorScheme.onPrimary, style = MaterialTheme.typography.titleMedium) } }
+    }
+    if (c.state == "talk") CallButtons(t)
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        GButton({ c.endCall(true) }, Modifier.weight(1.4f), kind = GKind.Red) { Text(t["hang"]!!, maxLines = 1) }
+        if (c.camOn && c.state == "talk") GButton({ c.switchCamera() }, kind = GKind.Light) { Text("🔄") }
+        if (video) GButton(onSize, Modifier.weight(1f), kind = GKind.Light) { Text(if (full) "💬 " + t["vmin"]!! else "🎥 " + t["vfull"]!!, maxLines = 1, fontSize = 13.sp) }
+    }
+}
+/** Кнопки во время разговора: громкая связь, микрофон, камера, добавить человека. */
+@Composable
+fun CallButtons(t: Map<String, String>) {
+    val c = Core; val ctx = LocalContext.current
+    var add by remember { mutableStateOf(false) }
+    val askCam = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { if (it) c.toggleCamera() }
+    val pad = PaddingValues(10.dp, 9.dp)
+    @Composable fun Tool(on: Boolean, label: String, mod: Modifier, f: () -> Unit) = GButton(f, mod, kind = if (on) GKind.Orange else GKind.Light, contentPadding = pad) { Text(label, maxLines = 1, fontSize = 13.sp) }
+    Column(Modifier.fillMaxWidth().padding(bottom = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (c.invited.isNotEmpty()) Text("📞 ${t["calling"]}: " + c.invited.keys.joinToString(", ") { a -> c.nameOf(a, c.gcall?.let { c.groups[it] }) }, style = MaterialTheme.typography.bodySmall)
+        else if (c.callNote.isNotEmpty()) Text(c.callNote, style = MaterialTheme.typography.bodySmall)
+        if (c.camErr) Text(t["camerr"]!!, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Tool(c.speaker, (if (c.speaker) "🔊 " else "🔈 ") + t["spk"]!!, Modifier.weight(1f)) { c.toggleSpeaker() }
+            if (c.mode != "w") Tool(c.muted, if (c.muted) t["mic_off"]!! else t["mic_on"]!!, Modifier.weight(1f)) { c.toggleMute() }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (c.canCam()) Tool(c.camOn, if (c.camOn) t["cam_off"]!! else t["cam_on"]!!, Modifier.weight(1f)) {
+                if (c.camOn || ContextCompat.checkSelfPermission(ctx, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) c.toggleCamera() else askCam.launch(Manifest.permission.CAMERA)
+            }
+            // на заблокированном экране список контактов не показываем
+            if (!ctx.getSystemService(android.app.KeyguardManager::class.java).isKeyguardLocked) Tool(false, "👤＋ " + t["addp"]!!, Modifier.weight(1f)) { add = true }
+        }
+    }
+    if (add) {
+        @Suppress("UNUSED_VARIABLE") val tk = c.tick
+        val l = c.callCandidates()
+        AlertDialog(onDismissRequest = { add = false }, title = { Text(t["addt"]!!) }, text = {
+            if (l.isEmpty()) Text(t["addnone"]!!) else LazyColumn(Modifier.heightIn(max = 320.dp)) {
+                items(l) { (a, n) -> GButton({ add = false; c.addToCall(a) }, Modifier.fillMaxWidth().padding(vertical = 3.dp), kind = GKind.Light) { Text("📞 $n" + (if (c.reach(a) > 0) " · ${t["voiceonly"]}" else "")) } }
+            }
+        }, confirmButton = { GButton({ add = false }, kind = GKind.Light) { Text(t["cancel"]!!) } })
     }
 }

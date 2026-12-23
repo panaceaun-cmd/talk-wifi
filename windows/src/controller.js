@@ -10,8 +10,8 @@ const { Mesh } = require('./mesh');
 const { Files } = require('./files');
 const sealed = require('./sealed');
 
-const SIGNAL = new Set(['ring', 'yes', 'no', 'bye', 'offer', 'answer', 'ice', 'gj', 'gl']);
-const IMPLICIT_OK = new Set(['gm', 'gj', 'gl', 'ring', 'ack', 'yes', 'no', 'bye', 'offer', 'answer', 'ice']);
+const SIGNAL = new Set(['ring', 'yes', 'no', 'bye', 'offer', 'answer', 'ice', 'gj', 'gl', 'cam', 'up']);
+const IMPLICIT_OK = new Set(['gm', 'gj', 'gl', 'ring', 'ack', 'yes', 'no', 'bye', 'offer', 'answer', 'ice', 'cam', 'up']);
 const FILE = new Set(['fy', 'fn', 'fa', 'fc', 'fe']);
 const WEEK = 7 * 24 * 3600 * 1000;
 const clean = (s, n) => String(s || '').replace(/[\u0000-\u001f\u007f|]/g, '').trim().slice(0, n);
@@ -31,6 +31,7 @@ class Controller extends EventEmitter {
     d.lang = d.lang || 'ru'; d.nick = d.nick || ''; d.contacts = d.contacts || {}; d.chats = d.chats || {};
     d.groups = d.groups || {}; d.photos = d.photos || {}; d.calls = d.calls || []; d.outbox = d.outbox || [];
     d.acked = d.acked || []; d.seen = d.seen || []; d.wipes = d.wipes || []; if (d.relay === undefined) d.relay = true; if (d.autostart === undefined) d.autostart = true; if (d.noSleep === undefined) d.noSleep = true;
+    for (const g of Object.values(d.groups)) if (g.tmp) delete d.groups[g.id];          // временные группы звонков прошлого запуска
     this.ident = new Ident(this.store); this.trust = new Trust(this.store); this.me = Ident.addr(this.ident.pub());
     this.net = null; this.mesh = null; this.files = null;
     this.verifyQ = []; this.offers = []; this.alertNick = null; this.unread = {}; this.photoVer = 0; this.timer = null;
@@ -51,6 +52,8 @@ class Controller extends EventEmitter {
     const m = g && g.members.find((x) => x.a === addr); if (m) return m.n;
     const id = this.directId(addr); return (id && this.net.names.get(id)) || '?';
   }
+  /** Название: у временной группы звонка — имена остальных участников. */
+  gtitle(g) { return g.tmp ? this.others(g).map((a) => this.title(a, g)).join(', ').slice(0, 60) : g.name; }
   myId() { return 'tw1:' + Buffer.from(JSON.stringify({ k: this.ident.pub().toString('base64'), e: this.ident.encPubB64(), n: this.d.nick })).toString('base64url'); }
   _qr() {
     if (this.qrFor !== this.d.nick) {
@@ -72,7 +75,7 @@ class Controller extends EventEmitter {
       const reach = this.reach(c.addr);
       return { addr: c.addr, name: c.name, id: this.targetFor(c.addr), online: reach >= 0, reach, later: !!c.ek, photo: !!this.d.photos[c.addr] };
     });
-    const groups = Object.values(this.d.groups).map((g) => ({ id: g.id, name: g.name, members: g.members.map((m) => ({ addr: m.a, name: m.a === this.me ? this.d.nick : this.title(m.a, g), me: m.a === this.me, reach: m.a === this.me ? 0 : this.reach(m.a) })) }));
+    const groups = Object.values(this.d.groups).map((g) => ({ id: g.id, name: this.gtitle(g), tmp: !!g.tmp, members: g.members.map((m) => ({ addr: m.a, name: m.a === this.me ? this.d.nick : this.title(m.a, g), me: m.a === this.me, reach: m.a === this.me ? 0 : this.reach(m.a) })) }));
     const chats = {}; for (const [k, v] of Object.entries(this.d.chats)) chats[k] = v.slice(-300).map((m) => (m.mid && m.m ? { ...m, s: this._status(m.mid) } : m));
     return {
       lang: this.d.lang, nick: this.d.nick, started: !!n, encrypted: this.store.encrypted,
@@ -171,6 +174,7 @@ class Controller extends EventEmitter {
       if (this.d.seen.includes(mid)) { this._ackTo(addr, mid); return; }
       this.d.seen.push(mid); if (this.d.seen.length > 1000) this.d.seen.shift();
     }
+    if ((t === 'ring' || t === 'up') && o.mem) this._tmpGroup(addr, o);                    // разговор превращают в групповой
     const g = Object.prototype.hasOwnProperty.call(this.d.groups, String(o.gid || o.g)) ? this.d.groups[String(o.gid || o.g)] : null;
     if (t === 'chat') { const x = String(o.x || '').slice(0, 2000); this._add(addr, false, x); this._notify(addr, x); }
     else if (t === 'gm') { if (this.isMember(g, addr)) { const x = `${this.title(addr, g)}: ${String(o.x || '').slice(0, 2000)}`; this._add(gkey(g.id), false, x); this._notify(gkey(g.id), x); } }
@@ -180,9 +184,9 @@ class Controller extends EventEmitter {
       if ((c && !c.implicit) || (!relay && this.trust.get(n.names.get(id) || ''))) { this._wipeLocal(addr); n.send(id, { t: 'wok' }); this.host.notify('Talk Wi-Fi', this.ru('Собеседник удалил переписку с вами', 'Your contact deleted the conversation')); }
     } else if (t === 'wok') { this.d.wipes = this.d.wipes.filter((a) => a !== addr); this.store.save(); }
     else if (SIGNAL.has(t)) {
-      if (t === 'gj' || t === 'gl' || (t === 'ring' && o.g)) { if (!this.isMember(g, addr) || (t === 'ring' && !o.r && relay)) return; }
-      this.host.signal({ id, addr, name: this.title(addr, g), gid: g ? g.id : null, gname: g ? g.name : '', key: g ? gkey(g.id) : addr, obj: o });
-      if (t === 'ring') this.host.notify(g ? '👥 ' + g.name : this.title(addr), this.ru('Входящий звонок', 'Incoming call'), true);
+      if (t === 'gj' || t === 'gl' || t === 'up' || (t === 'ring' && o.g)) { if (!this.isMember(g, addr) || (t === 'ring' && !o.r && relay && !g.tmp)) return; }
+      this.host.signal({ id, addr, name: this.title(addr, g), gid: g ? g.id : null, gname: g ? this.gtitle(g) : '', tmp: !!(g && g.tmp), key: g ? gkey(g.id) : addr, obj: o });
+      if (t === 'ring') this.host.notify(g ? '👥 ' + this.gtitle(g) : this.title(addr), this.ru('Входящий звонок', 'Incoming call'), true);
     } else if (t === 'fo' && !relay) {
       const f = String(o.f || '').slice(0, 16), size = Number(o.s);
       if (!f || !(size > 0 && size <= 200 * 1024 * 1024) || this.offers.length >= 5) n.send(id, { t: 'fn', f });
@@ -206,8 +210,33 @@ class Controller extends EventEmitter {
     for (const m of mem) if (m.a !== this.me && !this.d.contacts[m.a]) this.addContact(m.p, m.n, m.e, true);
     this.store.save(); this.host.notify('Talk Wi-Fi', '👥 ' + this.d.groups[gid].name);
   }
+  /** Временная группа звонка: создаётся приглашением, расширяется любым её участником, в списке групп не видна. */
+  _tmpGroup(addr, o) {
+    const mem = this._members(o.mem), gid = String(o.g || '').slice(0, 16), has = Object.prototype.hasOwnProperty.call(this.d.groups, gid), old = has ? this.d.groups[gid] : null;
+    if (!/^[\w-]{1,16}$/.test(gid) || !mem.some((m) => m.a === addr) || !mem.some((m) => m.a === this.me) || (old && (!old.tmp || !this.isMember(old, addr)))) return;
+    const all = old ? old.members.concat(mem.filter((m) => !this.isMember(old, m.a))).slice(0, 20) : mem;
+    this.d.groups[gid] = { id: gid, name: '', tmp: true, members: all };
+    for (const m of all) if (m.a !== this.me && !this.d.contacts[m.a]) this.addContact(m.p, m.n, m.e, true);
+    this.push();
+  }
+  /** Собрать (или расширить) временную группу звонка. Возвращает { id, mem } для приглашений. */
+  callGroup(gid, sel) {
+    if (!this.net || !Array.isArray(sel)) return null;
+    const old = gid && this.d.groups[gid] && this.d.groups[gid].tmp ? this.d.groups[gid] : null, mem = this._pick(sel);
+    if (old) for (const m of old.members) if (!mem.some((x) => x.a === m.a)) mem.push(m);
+    if (mem.length < 3 || mem.length > 20) return null;
+    const g = { id: old ? old.id : crypto.randomBytes(4).toString('hex'), name: '', tmp: true, members: mem }; this.d.groups[g.id] = g; this.push();
+    return { id: g.id, mem };
+  }
   createGroup(name, sel) {
     name = cleanName(name); if (!name || !this.net || !Array.isArray(sel)) return null;
+    const members = this._pick(sel); if (members.length < 2) return null;
+    const g = { id: crypto.randomBytes(4).toString('hex'), name, members }; this.d.groups[g.id] = g; this.store.save();
+    for (const a of this.others(g)) { this._deliver(a, { t: 'g', gid: g.id, name, m: members }); }
+    this.push(); return g.id;
+  }
+  /** Участники по адресам: я и выбранные контакты или устройства рядом. */
+  _pick(sel) {
     const members = [{ a: this.me, p: this.ident.pub().toString('base64'), e: this.ident.encPubB64(), n: this.d.nick }];
     for (const a of new Set(sel.map(String))) {
       const c = this.d.contacts[a], id = this.directId(a);
@@ -215,10 +244,7 @@ class Controller extends EventEmitter {
       else if (id) { const m = { a, p: this.net.pubs.get(id).toString('base64'), e: this.net.encPubs.get(id) || '', n: this.net.names.get(id) || '?' }; members.push(m); this.addContact(m.p, m.n, m.e, true); }
       if (members.length === 20) break;
     }
-    if (members.length < 2) return null;
-    const g = { id: crypto.randomBytes(4).toString('hex'), name, members }; this.d.groups[g.id] = g; this.store.save();
-    for (const a of this.others(g)) { this._deliver(a, { t: 'g', gid: g.id, name, m: members }); }
-    this.push(); return g.id;
+    return members;
   }
 
   // ---- контакты ----
@@ -258,6 +284,8 @@ class Controller extends EventEmitter {
       case 'chat': return this._text(String(a.addr), a.text);
       case 'read': if (this.unread[a.key]) { delete this.unread[a.key]; this.push(); } return true;
       case 'createGroup': return this.createGroup(a.name, a.sel);
+      case 'callGroup': return this.callGroup(a.gid ? String(a.gid) : '', a.sel);
+      case 'tmpEnd': { const g = this.d.groups[String(a.gid)]; if (g && g.tmp) { delete this.d.groups[g.id]; this.push(); } return true; }
       case 'deleteGroup': delete this.d.groups[a.gid]; this._wipeLocal(gkey(a.gid)); this.push(); return true;
       case 'logCall': this.d.calls.unshift({ key: String(a.key), name: cleanName(a.name), dir: String(a.dir), mode: String(a.mode), t: Number(a.t), dur: Number(a.dur) || 0 }); this.d.calls.length = Math.min(this.d.calls.length, 200); this.store.save(); this.push(); return true;
       case 'deleteCall': this.d.calls = this.d.calls.filter((c) => c.t !== a.t); this.store.save(); this.push(); return true;

@@ -45,12 +45,15 @@ fun CallScreen(onClose: () -> Unit) {
     LaunchedEffect(c.state) { if (c.state == "talk") { secs = 0; while (true) { delay(1000); secs++ } } }
     LaunchedEffect(c.state, c.ringFrom) { if (c.state == "idle" && c.ringFrom == null) onClose() }
     // видео нужно полноценное приложение: откроется после разблокировки
-    LaunchedEffect(c.state, c.mode) {
-        if (c.state == "talk" && c.mode == "v") { ctx.startActivity(Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); onClose() }
+    val video = c.state == "talk" && (c.localVideo != null || c.remoteVideos.isNotEmpty())
+    LaunchedEffect(video) {
+        if (video) {
+            if (Build.VERSION.SDK_INT >= 26) (ctx as? android.app.Activity)?.let { a -> try { a.getSystemService(android.app.KeyguardManager::class.java).requestDismissKeyguard(a, null) } catch (e: Exception) { } }
+            ctx.startActivity(Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); onClose() }
     }
     val rid = c.ringFrom ?: c.peer
     val gid = c.ringGid ?: c.gcall
-    val name = if (gid != null) "👥 " + (c.groups[gid]?.name ?: "") else rid?.let { c.titleFor(it) } ?: ""
+    val name = if (gid != null) "👥 " + (c.groups[gid]?.let { c.gtitle(it) } ?: "") else rid?.let { c.titleFor(it) } ?: ""
     val ringLabel = when (c.ringMode) { "w" -> t["inw"]; "v" -> t["inv"]; else -> t["in"] } ?: ""
     val label = if (c.ringFrom != null) ringLabel else if (c.state == "talk") "%d:%02d".format(secs / 60, secs % 60) else (t["ring"] ?: "")
     Column(Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.SpaceBetween) {
@@ -72,7 +75,7 @@ fun CallScreen(onClose: () -> Unit) {
                 ) { Box(contentAlignment = Alignment.Center) { Text(if (c.talking) t["speak"]!! else t["hold"]!!, color = MaterialTheme.colorScheme.onPrimary, style = MaterialTheme.typography.titleMedium) } }
             }
         }
-        if (c.state == "talk") CallAudioButtons(t)
+        if (c.state == "talk") CallButtons(t)
         Row(Modifier.fillMaxWidth().padding(bottom = 24.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
             if (c.ringFrom != null) {
                 GButton({ c.declineRing() }, kind = GKind.Red, contentPadding = PaddingValues(24.dp, 16.dp)) { Text("✖ " + t["no"]!!) }

@@ -32,13 +32,14 @@ class Adpcm {
 }
 /** Микрофон → кадры → onFrame; кадры собеседников → смесь → динамик. */
 class NetVoice {
-  constructor(stream, onFrame) { this.stream = stream; this.onFrame = onFrame; this.enc = new Adpcm(); this.muted = false; this.closed = false; }
+  constructor(stream, onFrame) { this.stream = stream; this.onFrame = onFrame; this.enc = new Adpcm(); this.muted = false; this.closed = false; this.vol = 1; }
+  volume(v) { this.vol = v; if (this.gain) this.gain.gain.value = v; }
   async start() {
     const c = this.ctx = new AudioContext({ sampleRate: 16000 });
     await c.audioWorklet.addModule('worklet.js'); if (this.closed) return;
     this.cap = new AudioWorkletNode(c, 'tw-cap'); this.out = new AudioWorkletNode(c, 'tw-play', { outputChannelCount: [1] });
     this.cap.port.onmessage = (e) => { if (!this.muted) this.onFrame(this.enc.encode(e.data)); };
-    c.createMediaStreamSource(this.stream).connect(this.cap); this.cap.connect(c.destination); this.out.connect(c.destination);
+    c.createMediaStreamSource(this.stream).connect(this.cap); this.cap.connect(c.destination); this.gain = c.createGain(); this.gain.gain.value = this.vol; this.out.connect(this.gain).connect(c.destination);
   }
   play(from, data) { const b = new Uint8Array(data); if (this.out && b.length >= 6 && b.length <= 2000) this.out.port.postMessage({ from, pcm: Adpcm.decode(b) }); }
   drop(from) { if (this.out) this.out.port.postMessage({ from, drop: true }); }

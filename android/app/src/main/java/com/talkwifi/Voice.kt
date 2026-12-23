@@ -77,12 +77,12 @@ class RelayVoice(private val ctx: Context, private val onFrame: (ByteArray) -> U
             .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
             .setAudioFormat(AudioFormat.Builder().setSampleRate(rate).setEncoding(AudioFormat.ENCODING_PCM_16BIT).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
             .setBufferSizeInBytes(outBuf).setTransferMode(AudioTrack.MODE_STREAM).build().also { it.play() }
-        rec?.startRecording()
+        try { rec?.startRecording() } catch (e: Exception) { }     // микрофон занят: собеседников всё равно слышно
         Thread {                                               // микрофон -> кадры
             val enc = Adpcm(); val buf = ShortArray(frame)
             while (running) {
                 var got = 0
-                while (got < frame && running) { val r = rec?.read(buf, got, frame - got) ?: -1; if (r <= 0) break; got += r }
+                while (got < frame && running) { val r = rec?.read(buf, got, frame - got) ?: -1; if (r <= 0) { try { Thread.sleep(40) } catch (e: InterruptedException) { }; break }; got += r }
                 if (got == frame && !muted) onFrame(enc.encode(buf))
             }
         }.start()

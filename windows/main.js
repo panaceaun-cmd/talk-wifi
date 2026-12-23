@@ -6,6 +6,7 @@ const { Updater } = require('./src/updater');
 
 // Chromium по умолчанию прячет локальные адреса компьютера в WebRTC — для звонков по Wi-Fi они нужны.
 app.commandLine.appendSwitch('disable-features', 'WebRtcHideLocalIpsWithMdns');
+app.commandLine.appendSwitch('disable-component-update');                       // программа не обращается к серверам Google
 app.setAppUserModelId('com.panaceauniversal.talkwifi');                       // без этого Windows не показывает уведомления
 if (process.env.TALKWIFI_DATA && !app.isPackaged) app.setPath('userData', process.env.TALKWIFI_DATA);   // только для тестов
 

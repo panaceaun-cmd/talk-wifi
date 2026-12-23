@@ -12,9 +12,9 @@ import androidx.core.app.NotificationCompat
 object Notifs {
     private val T = mapOf(
         "ru" to mapOf("svc" to "Talk Wi-Fi работает в фоне", "stop" to "Остановить", "hide" to "Новое сообщение", "ver" to "Подтвердите подключение — откройте приложение",
-            "file" to "хочет отправить файл", "in" to "Входящий звонок", "inw" to "Входящая рация", "inv" to "Входящий видеозвонок", "gc" to "Групповой звонок", "call" to "Идёт звонок", "wiped" to "Собеседник удалил переписку с вами", "yes" to "Принять", "no" to "Отклонить"),
+            "file" to "хочет отправить файл", "in" to "Входящий звонок", "inw" to "Входящая рация", "inv" to "Входящий видеозвонок", "gc" to "Групповой звонок", "call" to "Идёт звонок", "wiped" to "Собеседник удалил переписку с вами", "yes" to "Принять", "no" to "Отклонить", "noans" to "не отвечает", "decl" to "не может ответить"),
         "en" to mapOf("svc" to "Talk Wi-Fi is running in background", "stop" to "Stop", "hide" to "New message", "ver" to "Confirm connection — open the app",
-            "file" to "wants to send a file", "in" to "Incoming call", "inw" to "Incoming walkie-talkie", "inv" to "Incoming video call", "gc" to "Group call", "call" to "Call in progress", "wiped" to "Your contact deleted the conversation", "yes" to "Accept", "no" to "Decline"))
+            "file" to "wants to send a file", "in" to "Incoming call", "inw" to "Incoming walkie-talkie", "inv" to "Incoming video call", "gc" to "Group call", "call" to "Call in progress", "wiped" to "Your contact deleted the conversation", "yes" to "Accept", "no" to "Decline", "noans" to "no answer", "decl" to "cannot answer"))
     fun s(k: String) = T[Core.lang]!![k]!!
     private val msgIds = mutableSetOf<Int>()
 

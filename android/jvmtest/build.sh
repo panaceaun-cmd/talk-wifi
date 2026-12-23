@@ -51,6 +51,10 @@ fun main() {
       "end" -> { c.endCall(true); "ok" }
       "group" -> { val a = j.getJSONArray("s"); c.createGroup(j.getString("n"), (0 until a.length()).map { a.getString(it) }); c.groups.keys.first() }
       "ringg" -> { c.ringGroup(c.groups[j.getString("g")]!!, "a"); "ok" }
+      "addc" -> { c.addToCall(j.getString("a")); "ok" }
+      "cam" -> { c.toggleCamera(); "ok" }
+      "decline" -> { c.declineRing(); "ok" }
+      "cands" -> c.callCandidates().joinToString(",") { it.first }
       "frame" -> { val pcm = ShortArray(640) { (9000 * kotlin.math.sin(it / 8.0)).toInt().toShort() }; val e = Adpcm(); repeat(20) { RelayVoice.last!!.onFrame(e.encode(pcm)) }; "ok" }
       "file" -> { c.files!!.offer(android.net.Uri(j.getString("p")), c.targets(j.getString("k"))); "ok" }
       "take" -> { val f = c.offerIn!!; c.offerIn = null; c.files!!.accept(f.id, f.fid, f.name, f.size); "ok" }
@@ -58,7 +62,7 @@ fun main() {
       "refresh" -> { c.refreshLinks(); "ok" }
       "quit" -> { kotlin.system.exitProcess(0) }
       else -> JSONObject().put("id", c.myId()).put("me", c.myAddr).put("verify", c.verifyQ.firstOrNull()?.third ?: "").put("state", c.state).put("mode", c.mode).put("ring", c.ringFrom != null).put("gring", c.ringGid ?: "").put("offer", c.offerIn?.name ?: "")
-        .put("conn", JSONArray(c.net?.connected?.toList() ?: listOf<String>())).put("addrs", JSONArray(c.net?.linkAddr?.values?.toList() ?: listOf<String>())).put("groups", JSONArray(c.groups.keys.toList())).put("peersIn", c.peersIn)
+        .put("conn", JSONArray(c.net?.connected?.toList() ?: listOf<String>())).put("addrs", JSONArray(c.net?.linkAddr?.values?.toList() ?: listOf<String>())).put("groups", JSONArray(c.groups.keys.toList())).put("peersIn", c.peersIn).put("gcall", c.gcall ?: "").put("inv", c.invited.size).put("note", c.callNote).put("cam", c.camOn).put("tmp", c.groups.values.count { it.tmp })
         .put("vgot", RelayVoice.last?.got ?: 0).put("vpeak", RelayVoice.last?.peak ?: 0).put("log", JSONArray(c.callLog.map { it.dir + ":" + it.mode }))
         .put("chat", if (j.has("k")) JSONArray(c.chat(j.getString("k")).toList().map { it.text + (if (it.mid.isNotEmpty()) c.status(it.mid) else "") }) else JSONArray()).toString()
     } }) } catch (e: Throwable) { o.put("e", (e.cause ?: e).toString()) }

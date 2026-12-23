@@ -81,3 +81,9 @@ input.grow, textarea.grow { flex: 1; }
 .row .grow { flex: 1; min-width: 0; }
 .msgs .m { align-self: flex-start; }
 .msgs .m.me { align-self: flex-end; }
+/* кнопки во время разговора */
+.tools { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; width: 100%; }
+.tool { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 108px; padding: 8px 10px; font-size: 13px; }
+.tool span { font-size: 24px; line-height: 1.1; }
+.cpanel { width: 100%; max-width: 520px; max-height: 40%; flex: none; overflow: auto; background: #fff; border: 2px solid #86bfea; border-radius: 14px; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+.cpanel .row { width: 100%; }

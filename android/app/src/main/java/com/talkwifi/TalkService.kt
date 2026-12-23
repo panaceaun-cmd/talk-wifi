@@ -54,7 +54,7 @@ class TalkService : Service() {
     fun refresh() {
         val call = Core.state == "talk"
         var types = ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE
-        if (call) types = types or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE or (if (Core.mode == "v") ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA else 0)
+        if (call) types = types or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE or (if (Core.camOn) ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA else 0)
         try { ServiceCompat.startForeground(this, 1, Notifs.service(this, call), types) }
         catch (e: Exception) {
             try { ServiceCompat.startForeground(this, 1, Notifs.service(this, call), ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE) } catch (e2: Exception) {}
