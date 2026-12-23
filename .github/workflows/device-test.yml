@@ -17,7 +17,7 @@ jobs:
         working-directory: windows
         shell: bash
         run: |
-          F=$(tr -d '[:space:]' < ../.github/device/from.txt); if [ -n "$F" ]; then mkdir -p dist; curl -sSfL -o dist/old.exe https://github.com/${{ github.repository }}/releases/download/v$F/TalkWifi-Setup-$F.exe; exit 0; fi
+          F=$(sed -n 's/^windows=//p' ../.github/device/from.txt); if [ -n "$F" ]; then mkdir -p dist; curl -sSfL -o dist/old.exe https://github.com/${{ github.repository }}/releases/download/v$F/TalkWifi-Setup-$F.exe; exit 0; fi
           npm install
           npm run dist -- "-c.extraMetadata.version=0.15.0" "-c.publish.provider=github" "-c.publish.owner=${{ github.repository_owner }}" "-c.publish.repo=${{ github.event.repository.name }}"
           cp dist/TalkWifi-Setup-0.15.0.exe dist/old.exe
@@ -37,7 +37,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: '8.11.1' }
       - run: |
-          mkdir -p out; F=$(tr -d '[:space:]' < .github/device/from.txt)
+          mkdir -p out; F=$(sed -n 's/^android=//p' .github/device/from.txt)
           if [ -n "$F" ]; then curl -sSfL -o out/old.apk https://github.com/${{ github.repository }}/releases/download/v$F/TalkWifi-$F.apk; exit 0; fi
           cd android && gradle assembleRelease -PappVersionName=0.15.0 -PappVersionCode=1 && cp app/build/outputs/apk/release/app-release.apk ../out/old.apk
       - run: |

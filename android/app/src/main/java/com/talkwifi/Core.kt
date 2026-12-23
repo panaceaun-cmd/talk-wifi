@@ -361,6 +361,8 @@ object Core {
     }
     fun verifyAccept(remember: Boolean) { val v = verifyQ.firstOrNull() ?: return; net?.accept(v.first, remember); verifyQ.removeAt(0); Notifs.cancel(app, 3) }
     fun verifyReject() { val v = verifyQ.firstOrNull() ?: return; net?.reject(v.first); verifyQ.removeAt(0); Notifs.cancel(app, 3) }
+    /** «Он переустановил программу»: забыть старый ключ и сверить код заново. */
+    fun retrust() { alertNick?.let { Trust.forget(it) }; alertNick = null; Notifs.cancel(app, 5); refreshLinks() }
     fun forgetTrust(n: String) { Trust.forget(n); tick++ }
     /** Кнопка «Обновить связь»: заново ищет устройства и контакты, возобновляет недавно оборвавшуюся связь, повторяет отправку ожидающих сообщений. */
     fun refreshLinks() {

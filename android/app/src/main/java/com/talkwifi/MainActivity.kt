@@ -85,7 +85,7 @@ internal val S = mapOf(
         "upd_err" to "Не удалось обновиться:", "upd_badkey" to "Эта установка подписана старым временным ключом, поэтому обновить её поверх нельзя. Один раз удалите приложение и установите его заново: github.com/panaceaun-cmd/talk-wifi/releases/latest. Дальше кнопка будет работать.", "upd_norepo" to "Эта сборка сделана не на GitHub, поэтому обновить её кнопкой нельзя.",
         "bg" to "🔋 Разрешить работу в фоне", "quit" to "⏻ Выйти и остановить фон",
         "rem" to "Запомнить устройство (потом без кода)", "trusted" to "Доверенные устройства", "myfp" to "Ваш отпечаток", "none" to "—",
-        "alertT" to "⚠ Проверка подлинности не пройдена", "alertQ" to "не смог подтвердить личность. Возможна подмена, соединение разорвано. Если на том телефоне переустановили приложение — удалите его из доверенных (✖) и подключитесь заново.", "ok" to "OK"),
+        "alertT" to "⚠ Проверка подлинности не пройдена", "alertQ" to "не смог подтвердить личность. Возможна подмена, соединение разорвано. Если на том устройстве переустановили программу, нажмите зелёную кнопку и сверьте код ещё раз.", "retrust" to "Он переустановил — сверить код", "ok" to "OK"),
     "en" to mapOf("nick" to "Your nickname", "go" to "Start", "near" to "Nearby", "empty" to "Nobody nearby…",
         "in" to "Incoming call from", "inw" to "Walkie-talkie request from", "inv" to "Incoming video call from", "yes" to "Accept", "no" to "Decline",
         "hang" to "Hang up", "ring" to "Calling…", "talk" to "In call", "on" to "online", "search" to "searching…", "msg" to "Message",
@@ -117,7 +117,7 @@ internal val S = mapOf(
         "upd_err" to "Update failed:", "upd_badkey" to "This copy was signed with an old temporary key and cannot be updated in place. Uninstall it once and install again: github.com/panaceaun-cmd/talk-wifi/releases/latest. After that the button will work.", "upd_norepo" to "This build was not made on GitHub, so it cannot be updated with the button.",
         "bg" to "🔋 Allow background work", "quit" to "⏻ Quit and stop background",
         "rem" to "Remember device (no code next time)", "trusted" to "Trusted devices", "myfp" to "Your fingerprint", "none" to "—",
-        "alertT" to "⚠ Authentication failed", "alertQ" to "could not prove its identity. It may be an impostor; the connection was dropped. If that phone reinstalled the app, remove it from trusted (✖) and connect again.", "ok" to "OK"))
+        "alertT" to "⚠ Authentication failed", "alertQ" to "could not prove its identity. It may be an impostor; the connection was dropped. If the app was reinstalled on that device, press the green button and compare the code again.", "retrust" to "Reinstalled — compare code", "ok" to "OK"))
 
 @Composable
 fun VideoView(track: VideoTrack?, mirror: Boolean, overlay: Boolean, modifier: Modifier) {
@@ -459,7 +459,8 @@ class MainActivity : ComponentActivity() {
         }
         c.alertNick?.let { n ->
             AlertDialog(onDismissRequest = { c.alertNick = null }, title = { Text(t["alertT"]!!) },
-                text = { Text("«$n» ${t["alertQ"]}") }, confirmButton = { GButton({ c.alertNick = null }) { Text(t["ok"]!!) } })
+                text = { Text("«$n» ${t["alertQ"]}") }, confirmButton = { GButton({ c.retrust() }) { Text(t["retrust"]!!) } },
+                dismissButton = { GButton(kind = GKind.Light, onClick = { c.alertNick = null }) { Text(t["cancel"]!!) } })
         }
         c.ringFrom?.let { id ->
             val gid = c.ringGid

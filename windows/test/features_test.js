@@ -25,6 +25,11 @@ const addr = (x) => x.c.me; const texts = (x, k) => (x.c.d.chats[k] || []).map((
   await until(() => !R1.c.verifyQ.length); see(R1, R2); await wait(300); assert.strictEqual(R2.c.verifyQ.length + R1.c.verifyQ.length, 0, 'после отказа код больше не спрашивается');
   R1.c.shutdown(); R2.c.shutdown(); console.log('OK отказ: окно с кодом не появляется снова');
 
+  // ---- переустановка: чужой ключ под знакомым ником → одна кнопка → снова сверка кода ----
+  const Q = mk('Кто', 'bbbb2222'); let W = mk('Тел', 'aaaa2222'); await link(Q, W); W.c.shutdown(); await until(() => !Q.c.net.connected.size);
+  W = mk('Тел', 'aaaa3333'); await until(() => W.c.net.lan.tcpPort); see(W, Q); await until(() => { if (W.c.verifyQ.length) W.c.cmd('verify', { accept: true, remember: true }); return Q.c.alertNick === 'Тел'; });
+  Q.c.cmd('retrust'); await until(() => !Q.c.net.connected.size && !W.c.net.sess.size); await link(W, Q); Q.c.shutdown(); W.c.shutdown(); console.log('OK переустановленное устройство принимается одной кнопкой со сверкой кода');
+
   let A = mk('Аня', 'aaaa0001'); const B = mk('Борис', 'bbbb0002'); let V = mk('Вера', 'cccc0003');
   await link(A, B); await link(B, V);
   assert(A.c.cmd('addContactById', { text: V.c.myId() }) && V.c.cmd('addContactById', { text: A.c.myId() }));

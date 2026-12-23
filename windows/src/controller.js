@@ -250,6 +250,7 @@ class Controller extends EventEmitter {
       case 'lang': this.d.lang = a.lang === 'en' ? 'en' : 'ru'; this.store.save(); this.push(); return true;
       case 'refresh': if (n) { n.refresh(); this.mesh.refreshAll(); this.d.outbox.forEach((o) => this._attempt(o)); this._retryWipes(); } return true;
       case 'verify': { const v = this.verifyQ.shift(); if (v && n) { if (a.accept) n.accept(v.id, !!a.remember); else n.reject(v.id); } this.push(); return true; }
+      case 'retrust': { const nk = this.alertNick; this.alertNick = null; if (nk) this.trust.forget(nk); if (n) n.refresh(); this.push(); return true; }      // «он переустановил программу»: забыть старый ключ и сверить код заново
       case 'dismissAlert': this.alertNick = null; this.push(); return true;
       case 'send': if (n && a.obj && SIGNAL.has(a.obj.t)) n.send(String(a.id), a.obj); return true;       // только служебные сообщения звонка
       case 'sendAddr': if (n && a.obj && SIGNAL.has(a.obj.t)) return this._sendTo(String(a.addr), a.obj); return false;
