@@ -27,6 +27,8 @@ Talk Wi-Fi — мессенджер: рядом работает без инте
 
 **Запрос в контакты:** тот, у кого есть ваш ID, может прислать вам запрос. Без вашего согласия он не сможет писать и звонить.
 
+**Фото и файлы** отправляются без изменений, вместе со всеми данными внутри файла. Если камера телефона записывает в снимок место съёмки, получатель его увидит. Снимок, сделанный из переписки, хранится во внутренней памяти приложения и удаляется вместе с перепиской.
+
 **Номер телефона (по желанию):** вы можете вписать свой номер, чтобы вас находили по нему. Номер хранится на вашем телефоне и сообщается вашим контактам и тем, кого вы сами ищете по номеру. На сервер он не отправляется: из номера вычисляется код «ящика», по которому нельзя прочитать номер напрямую, но тот, кто переберёт все возможные номера, теоретически может его подобрать. СМС-проверки номера нет. Телефонная книга не загружается: приложение получает только один номер, который вы выбрали сами.
 
 **Интернет через соседа:** если у вас есть интернет, а у подключённого рядом устройства нет, ваш телефон передаёт его зашифрованные пакеты (это расходует ваш трафик и выключается настройкой «Работать как ретранслятор»). Содержимое ему недоступно.
@@ -62,6 +64,8 @@ Talk Wi-Fi is a messenger: nearby it works without internet, and when the other 
 **Internet connection (on by default; can be turned off under "More"):** encrypted packets between your contacts travel through the Talk Wi-Fi server (talk-wifi.panacea-universal.workers.dev, hosted on Cloudflare) and public backup nodes run by other companies: HiveMQ (broker.hivemq.com) and EMQX (broker.emqx.io). The Talk Wi-Fi server keeps a random installation number and its mailbox numbers (up to 30 days after the last connection), encrypted messages until received but no longer than 7 days, and a per-IP counter of issued relay passes (up to 2 days, against abuse); request logging is turned off in the server program. The connection to them uses TLS and the content is additionally end-to-end encrypted: they cannot read text, voice, files, nicknames or addresses. They see your IP address, random-looking mailbox numbers, packet sizes and times, and may temporarily keep an encrypted message while the recipient is offline. Calls and files go directly between devices when possible; the other person (only someone in your contacts) then learns your IP address, and to find the device's external address the app contacts STUN nodes of Cloudflare and Google. If a direct connection is impossible, encrypted calls, video and files go through a Cloudflare relay; if that is unavailable too, voice and files up to 25 MB go through the relay nodes.
 
 **Contact requests:** anyone who has your ID can send you a request. Without your consent they cannot write or call.
+
+**Photos and files** are sent unchanged, including all data inside the file. If your camera records the location in a photo, the recipient can see it. A photo taken from a chat is kept in the app's internal storage and deleted together with the chat.
 
 **Phone number (optional):** you may enter your number so people can find you by it. It is stored on your phone and shared with your contacts and with people you search for by number. It is not sent to the server: a mailbox code is derived from it; the number cannot be read from the code directly, but someone who tries all possible numbers could in theory guess it. There is no SMS verification. Your phone book is not uploaded: the app receives only the single number you pick.
 
