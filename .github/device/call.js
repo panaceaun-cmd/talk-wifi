@@ -20,7 +20,7 @@ const stat = (who, kind) => `(async () => { let n = 0; for (const p of call ? ca
 const grows = async (x, who, kind) => { const a = await x.js(stat(who, kind)); await wait(1500); return (await x.js(stat(who, kind))) > a + 3; };
 (async () => {
   const A = await open('Nout', 9331), B = await open('Boris', 9332), pcs = [A, B]; const accept = async () => { for (const x of pcs) if (await x.js('!!S.verify')) await x.js("cmd('verify', { accept: true, remember: true })"); };
-  await until('компьютеры вместе', async () => { await accept(); return (await A.js("S.peers.some((p) => p.connected)")) && (await B.js("S.peers.some((p) => p.connected)")); }); say('два окна связаны');
+  await until('компьютеры вместе', async () => { await accept(); return (await A.js("S.peers.some((p) => p.connected)")) && (await B.js("S.peers.some((p) => p.connected)")); }).catch(async (e) => { throw new Error(e.message + ' ' + (await Promise.all(pcs.map((x) => x.js('JSON.stringify([S.started, S.peers, S.verify, S.alert])')))).join(' || ')); }); say('два окна связаны');
   say(adb('install', '-g', 'out/call.apk').trim().slice(-30)); sh('logcat -c'); sh(`am start -W -n ${P}/.MainActivity`); await wait(6000);
   tapNode(nodes().find((n) => /EditText/.test(n.c))); sh('input text Phone'); await wait(800); sh('input keyevent 111'); await wait(800); await tap(/^Войти$/); await wait(4000); for (const n of nodes()) if (/^(Allow|ALLOW)$/.test(n.t)) { tapNode(n); break; }
   const uid = (sh(`dumpsys package ${P} | grep -m1 -E "userId=|appId="`).match(/(\d{5})/) || [])[1];
