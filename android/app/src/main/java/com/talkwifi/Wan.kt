@@ -61,7 +61,7 @@ private class WsOut(private val o: java.io.OutputStream) : java.io.OutputStream(
  */
 class Wan(private val main: Handler, private val me: String, clientId: String, private val contacts: () -> Map<String, Contact>) {
     companion object {
-        var servers = listOf("tls:broker.hivemq.com:8883", "tls:broker.emqx.io:8883")       // по надёжности: голос и файлы идут через первый живой
+        var servers = listOf("wss:talk-wifi.panacea-universal.workers.dev:443", "tls:broker.hivemq.com:8883", "tls:broker.emqx.io:8883")       // по надёжности: голос и файлы идут через первый живой
         fun inboxOf(a: String) = "tw1/i/" + hex(MessageDigest.getInstance("SHA-256").digest("tw-inbox|$a".toByteArray())).take(40)
         private fun hex(b: ByteArray) = b.joinToString("") { "%02x".format(it) }
         private fun hmac(k: ByteArray, d: ByteArray) = Mac.getInstance("HmacSHA256").apply { init(SecretKeySpec(k, "HmacSHA256")) }.doFinal(d)

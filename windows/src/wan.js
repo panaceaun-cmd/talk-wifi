@@ -4,7 +4,8 @@
 const tls = require('tls'); const net = require('net'); const crypto = require('crypto');
 const { EventEmitter } = require('events');
 
-const SERVERS = ['tls:broker.hivemq.com:8883', 'tls:broker.emqx.io:8883'];
+// Первый — свой сервер (папка server), остальные — запасные.
+const SERVERS = ['wss:talk-wifi.panacea-universal.workers.dev:443', 'tls:broker.hivemq.com:8883', 'tls:broker.emqx.io:8883'];
 const MAX = 200 * 1024;
 /** WebSocket поверх готового соединения: для своего сервера (Cloudflare). Снаружи ведёт себя как обычный сокет. */
 class Ws extends EventEmitter {

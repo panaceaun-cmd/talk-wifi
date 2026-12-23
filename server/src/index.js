@@ -19,10 +19,10 @@ export default {
 export class Hub extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env); this.sql = ctx.storage.sql; this.rate = new Map();
-    this.sql.exec(`CREATE TABLE IF NOT EXISTS sub(topic TEXT, cid TEXT, PRIMARY KEY(topic, cid)) WITHOUT ROWID;
-      CREATE INDEX IF NOT EXISTS sub_cid ON sub(cid); CREATE TABLE IF NOT EXISTS seen(cid TEXT PRIMARY KEY, t INTEGER);
-      CREATE TABLE IF NOT EXISTS q(id INTEGER PRIMARY KEY AUTOINCREMENT, cid TEXT, topic TEXT, body BLOB, t INTEGER); CREATE INDEX IF NOT EXISTS q_cid ON q(cid, id);
-      CREATE TABLE IF NOT EXISTS ice(who TEXT, day INTEGER, n INTEGER, PRIMARY KEY(who, day)) WITHOUT ROWID;`);
+    this.sql.exec('CREATE TABLE IF NOT EXISTS sub(topic TEXT, cid TEXT, PRIMARY KEY(topic, cid)) WITHOUT ROWID; ' +
+      'CREATE INDEX IF NOT EXISTS sub_cid ON sub(cid); CREATE TABLE IF NOT EXISTS seen(cid TEXT PRIMARY KEY, t INTEGER); ' +
+      'CREATE TABLE IF NOT EXISTS q(id INTEGER PRIMARY KEY AUTOINCREMENT, cid TEXT, topic TEXT, body BLOB, t INTEGER); CREATE INDEX IF NOT EXISTS q_cid ON q(cid, id); ' +
+      'CREATE TABLE IF NOT EXISTS ice(who TEXT, day INTEGER, n INTEGER, PRIMARY KEY(who, day)) WITHOUT ROWID;');
   }
   async fetch(req) {
     const [a, b] = Object.values(new WebSocketPair()); this.ctx.acceptWebSocket(b); b.serializeAttachment({ ip: req.headers.get('CF-Connecting-IP') || '?' });
@@ -79,7 +79,7 @@ export class Hub extends DurableObject {
   async _ice(w, s) {
     const day = Math.floor(Date.now() / DAY), n = (who) => this.sql.exec('INSERT INTO ice VALUES(?, ?, 1) ON CONFLICT(who, day) DO UPDATE SET n = n + 1 RETURNING n', who, day).one().n; let out = {};
     if (this.env.TURN_ID && this.env.TURN_KEY && n(s.ip) <= 40 && n('*') <= 600) try {
-      const r = await fetch(`https://rtc.live.cloudflare.com/v1/turn/keys/${this.env.TURN_ID}/credentials/generate-ice-servers`, { method: 'POST', headers: { authorization: 'Bearer ' + this.env.TURN_KEY, 'content-type': 'application/json' }, body: '{"ttl":21600}' }); if (r.ok) out = await r.json();
+      const r = await fetch('https://rtc.live.cloudflare.com/v1/turn/keys/' + this.env.TURN_ID + '/credentials/generate-ice-servers', { method: 'POST', headers: { authorization: 'Bearer ' + this.env.TURN_KEY, 'content-type': 'application/json' }, body: '{"ttl":21600}' }); if (r.ok) out = await r.json();
     } catch { /* без ретранслятора: прямой путь и голос через узел */ }
     this._send(w, pk(0x30, str('tw1/ice'), enc.encode(JSON.stringify(out))));
   }
