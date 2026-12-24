@@ -272,6 +272,7 @@ private val L_OK = Color(0xFF22C55E); private val L_HOP = Color(0xFFFFA726); pri
 /** Полоса на всю ширину под ником: каким путём мы связаны. В разговоре и в открытой переписке — путь до этого человека, иначе — общая картина (нажмите — путь до каждого). */
 @Composable
 fun LinkBar(t: Map<String, String>, brief: Boolean = false) {
+    if (keyboardOpen()) return
     val c = Core; @Suppress("UNUSED_VARIABLE") val tk = c.tick; var all by rememberSaveable { mutableStateOf(false) }
     val some = c.callWith().ifEmpty { listOfNotNull(c.open?.takeIf { it.startsWith("c:") }?.removePrefix("c:")) }
     Column(Modifier.fillMaxWidth().background(Color(0xFF0B1B2B)).clickable(enabled = some.isEmpty()) { all = !all }.padding(horizontal = 8.dp, vertical = 5.dp)) {

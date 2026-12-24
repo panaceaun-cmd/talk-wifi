@@ -82,10 +82,17 @@ fun CallPic(m: String, t: Map<String, String>, onClick: () -> Unit, height: Dp =
 fun byLang(lang: String, ru: Int, en: Int) = if (lang == "ru") ru else en
 
 /** Шапка: на чёрном фоне слева торговая марка Panacea Universal, баннер — по центру места между ней и правым краем; ниже полоса с девизом и кнопкой языка. */
+/** Открыта ли клавиатура на экране. */
+@Composable
+fun keyboardOpen(): Boolean {
+    val ime = WindowInsets.ime; val d = androidx.compose.ui.platform.LocalDensity.current
+    return remember(d) { derivedStateOf { ime.getBottom(d) > 0 } }.value
+}
 @Composable
 fun Banner(lang: String, tagline: String, bar: @Composable () -> Unit = {}, talk: Boolean = false, onLang: () -> Unit) {
+    val kb = keyboardOpen()                                    // открыта клавиатура: место нужнее полю и кнопкам
     Column(Modifier.fillMaxWidth().background(Color.Black)) {
-        BoxWithConstraints(Modifier.fillMaxWidth().padding(8.dp)) { val logoW = minOf(maxWidth * 0.28f, 170.dp); Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        if (kb) Spacer(Modifier.height(8.dp)) else BoxWithConstraints(Modifier.fillMaxWidth().padding(8.dp)) { val logoW = minOf(maxWidth * 0.28f, 170.dp); Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Image(painterResource(R.drawable.panacea_logo), "Panacea Universal", Modifier.width(logoW).aspectRatio(LOGO_RATIO))
             Spacer(Modifier.width(8.dp))
             Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
@@ -93,7 +100,7 @@ fun Banner(lang: String, tagline: String, bar: @Composable () -> Unit = {}, talk
             }
         } }
         bar()
-        if (!talk) Row(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color(0xFFE8101C), Color(0xFFB00311)))).padding(horizontal = 10.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (!talk && !kb) Row(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color(0xFFE8101C), Color(0xFFB00311)))).padding(horizontal = 10.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(tagline, Modifier.weight(1f), color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 2)
             Box(
                 Modifier.size(40.dp).clip(CircleShape)
