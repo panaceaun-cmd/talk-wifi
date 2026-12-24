@@ -83,7 +83,7 @@ fun byLang(lang: String, ru: Int, en: Int) = if (lang == "ru") ru else en
 
 /** Шапка: на чёрном фоне слева торговая марка Panacea Universal, баннер — по центру места между ней и правым краем; ниже полоса с девизом и кнопкой языка. */
 @Composable
-fun Banner(lang: String, tagline: String, onLang: () -> Unit) {
+fun Banner(lang: String, tagline: String, bar: @Composable () -> Unit = {}, onLang: () -> Unit) {
     Column(Modifier.fillMaxWidth().background(Color.Black)) {
         BoxWithConstraints(Modifier.fillMaxWidth().padding(8.dp)) { val logoW = minOf(maxWidth * 0.28f, 170.dp); Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Image(painterResource(R.drawable.panacea_logo), "Panacea Universal", Modifier.width(logoW).aspectRatio(LOGO_RATIO))
@@ -92,6 +92,7 @@ fun Banner(lang: String, tagline: String, onLang: () -> Unit) {
                 Image(painterResource(R.drawable.talk_banner), "Talk Wi-Fi", Modifier.widthIn(max = 420.dp).fillMaxWidth().aspectRatio(3f).clip(RoundedCornerShape(10.dp)))
             }
         } }
+        bar()
         Row(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color(0xFFE8101C), Color(0xFFB00311)))).padding(horizontal = 10.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(tagline, Modifier.weight(1f), color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 2)
             Box(

@@ -39,7 +39,9 @@ Talk Wi-Fi — мессенджер: рядом работает без инте
 
 **Разрешения:** микрофон и камера — для звонков; Bluetooth, Wi-Fi и «Устройства поблизости» — для поиска людей рядом; разрешение геолокации требуется системой Android и службой Google Nearby для поиска по Bluetooth и Wi-Fi, а также для отправки места, если вы сами выбрали «Моё местоположение»; уведомления — для сообщений и звонков; фоновая работа, автозапуск после включения телефона и отключение экономии батареи — чтобы принимать их при свёрнутом приложении и погашенном экране (можно выключить: «Ещё» → «Всегда на связи», «Выйти и остановить фон»). Windows-версия запускается вместе с Windows; это отключается в разделе «Ещё».
 
-**Поиск рядом:** ваш ник виден другим устройствам поблизости, пока приложение работает. Подключение происходит только после подтверждения кода или с ранее запомненным вами устройством.
+**Ник и аватарка:** картинку вы выбираете сами; ник и уменьшенная картинка в зашифрованном виде отправляются только вашим контактам. Картинку можно убрать в любой момент, у контактов она тоже исчезнет.
+
+**Поиск рядом:** ваш ник и короткая метка устройства (8 знаков) видны другим устройствам поблизости, пока приложение работает. Подключение происходит только после подтверждения кода, с вашим контактом или с ранее запомненным вами устройством.
 
 Контакты: ____ (e-mail разработчика)
 
@@ -79,6 +81,8 @@ Talk Wi-Fi is a messenger: nearby it works without internet, and when the other 
 
 **Permissions:** microphone and camera for calls; Bluetooth, Wi-Fi and Nearby devices to find people around you; location permission (required by Android and Google Nearby for Bluetooth/Wi-Fi scanning, and used to send your place only when you choose "My location"); notifications for messages and calls; background service, start after boot and battery-optimisation exemption to receive them while the app is minimised or the screen is off (can be turned off under "More"). The Windows version starts with Windows; this can be turned off under "More".
 
-**Nearby discovery:** your nickname is visible to nearby devices while the app is running. Connections are made only after code confirmation or with a device you chose to remember.
+**Nickname and picture:** you choose the picture yourself; the nickname and a reduced picture are sent, encrypted, only to your contacts. You can remove the picture at any time and it disappears from your contacts' devices too.
+
+**Nearby discovery:** your nickname and a short device tag (8 characters) are visible to nearby devices while the app is running. Connections are made only after code confirmation, with your contact or with a device you chose to remember.
 
 Contact: ____ (developer e-mail)

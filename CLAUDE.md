@@ -22,6 +22,7 @@
 - `node windows/test/wan_test.js` — ядро Windows через свой узел `test/broker.js` (обрывы, докачка); `npm run test:e2e:wan` — настоящие окна; `android/jvmtest/inet.js` — ядро Android ↔ Windows. `REAL=1` — настоящие узлы (из песочницы недоступны, идут в `device-test`).
 - `[inet]` в сообщении коммита ветки `device-test` — только проверка через настоящий интернет (`.github/device/inet.js`: шторка, вызов, видео, файлы с выключением сети).
 - Обновление на Android: `Fetch.kt` (куски, докачка, неизменившиеся части APK — из установленного приложения), проверка `node android/jvmtest/fetch.js старый.apk новый.apk`. В выпусках только ARM и сжатые библиотеки; R8 только выбрасывает лишнее (без переименования).
+- Поиск рядом, одинаковые ники, профиль: `node android/jvmtest/find.js` (LC_ALL=C.UTF-8).
 - Прямой канал на стенде имитируют `windows/test/fakepipe.js` и `android/jvmtest/stubs/Webrtc.kt`. Без интернета: `node android/jvmtest/lab.js isolated` (нужны root, pyroute2).
 - Номера телефонов и мост «рядом ↔ интернет»: `windows/test/phone_test.js` и `node android/jvmtest/number.js` (после `build.sh`, `LC_ALL=C.UTF-8`). Новые виды пакетов соседей — сверять с уже занятыми (`gm` — группа).
 - История: у каждого чата свой зашифрованный файл (`windows/src/store.js`, `Store.kt`), проверки `windows/test/history_test.js`, `android/jvmtest/history.js`. Файлы не сжимать и не переименовывать. Снимки экрана возможны только в сборке `-PallowShots=1`.

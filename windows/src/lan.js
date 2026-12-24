@@ -35,7 +35,7 @@ class Lan extends EventEmitter {
     this.udp.bind(PORT, () => {
       try { this.udp.setBroadcast(true); } catch (e) { /* ignore */ }
       this._sendBeacon();
-      let n = 0; this.sweep(); this.timer = setInterval(() => { this._tick(); if (++n === 4 || n === 9 || n % 20 === 0) this.sweep(); }, 3000);
+      let n = 0; this.sweep(); this.timer = setInterval(() => { this._tick(); if (++n === 4 || n === 9 || n % 20 === 0) this.sweep(); else if (!this.conns.size && n % 5 === 0) this.sweep(); }, 3000);       // никого нет — ищем чаще
     });
   }
   stop() {
@@ -100,7 +100,7 @@ class Lan extends EventEmitter {
     if (!p) { this.emit('failed', id); return; }
     const s = net.connect({ host: p.addr, port: p.port });
     const t = setTimeout(() => { s.destroy(); this.emit('failed', id); }, 3000);
-    s.once('connect', () => { clearTimeout(t); this._link(s, true); });
+    s.once('connect', () => { clearTimeout(t); this._link(s, true, id); });
     s.once('error', () => { clearTimeout(t); this.emit('failed', id); });
   }
   disconnect(id) { const c = this.conns.get(id); if (c) c.sock.destroy(); }
@@ -112,14 +112,14 @@ class Lan extends EventEmitter {
   _raw(c, buf) { const h = Buffer.alloc(4); h.writeUInt32BE(buf.length); c.sock.write(Buffer.concat([h, buf])); }
 
   /** Оба конца сразу присылают «hello» (свой id и ник), затем идёт обмен кадрами [4 байта длины][данные]. */
-  _link(sock, outgoing) {
+  _link(sock, outgoing, want) {
     sock.setNoDelay(true);
     const c = { sock, outgoing, id: '', buf: Buffer.alloc(0), silent: false, hello: false };
     this._raw(c, Buffer.from(JSON.stringify({ t: 'hello', i: this.myId, n: this.nick })));
     const timer = setTimeout(() => sock.destroy(), 5000);
     sock.on('data', (d) => { c.buf = Buffer.concat([c.buf, d]); this._parse(c, timer); });
     sock.on('error', () => sock.destroy());
-    sock.on('close', () => { clearTimeout(timer); this._closed(c); });
+    sock.on('close', () => { clearTimeout(timer); this._closed(c); if (want && c.id !== want && !this.conns.has(want)) this.emit('failed', want); });      // не поздоровались — это тоже неудача, иначе больше не попробуем
   }
   _parse(c, timer) {
     while (c.buf.length >= 4) {

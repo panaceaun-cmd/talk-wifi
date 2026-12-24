@@ -105,3 +105,8 @@ input.grow, textarea.grow { flex: 1; }
 .pic.mid img { height: 54px; } .pic.wide { align-self: center; width: min(560px, 100%); } .pic.wide img { width: 100%; height: auto; } h3 + .pic img { height: 60px; } .dlg .pic img { height: 66px; } .card img.dev { height: 44px; flex: none; }
 .tool span img { height: 34px; display: block; }
 #callLayer .q { position: absolute; right: 8px; bottom: 6px; color: #fff; font-size: 11px; text-shadow: 0 1px 3px #000; } #callLayer .q.me { top: 110px; right: 14px; bottom: auto; }
+
+.mebar { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 0 10px 8px; }
+.mebar .find { position: relative; display: flex; gap: 6px; flex: 0 1 380px; min-width: 0; } .mebar .find input { flex: 1; min-width: 0; padding: 8px 12px; border-radius: 18px; border: 1px solid #5ba9ff; font-size: 14px; }
+.mebar .found { position: absolute; top: 100%; left: 0; right: 0; z-index: 20; margin-top: 4px; padding: 6px; border-radius: 12px; background: #e9f7ff; box-shadow: 0 6px 20px rgba(0,0,0,.4); }
+.mebar .me { display: flex; align-items: center; gap: 8px; min-width: 0; max-width: 45%; padding: 3px 12px 3px 3px; border: 1px solid #5ba9ff; border-radius: 24px; background: #12263a; color: #fff; cursor: pointer; font: inherit; } .mebar .me .avatar { width: 36px; height: 36px; color: #111; } .mebar .me .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }

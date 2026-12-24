@@ -25,7 +25,7 @@ import java.util.concurrent.Executors
  * Связь по общей Wi-Fi сети (без интернета): UDP-маячки для поиска + TCP-соединение. Нужна, чтобы приложение работало и с Windows.
  * Протокол описан в docs/PROTOCOL.md. Все колбэки вызываются в главном потоке.
  */
-class LanLink(ctx: Context, private val myId: String, private val nick: String, private val cb: Cb) {
+class LanLink(ctx: Context, private val myId: String, @Volatile var nick: String, private val cb: Cb) {
     interface Cb {
         fun onFound(id: String, nick: String, uid: String)
         fun onLost(id: String)
@@ -96,6 +96,7 @@ class LanLink(ctx: Context, private val myId: String, private val nick: String, 
         @Suppress("DEPRECATION") (cm?.allNetworks?.toList() ?: emptyList()).filter { n -> cm?.getNetworkCapabilities(n)?.let { c ->
             (c.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) || c.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)) && !c.hasTransport(NetworkCapabilities.TRANSPORT_VPN) } == true }
     } catch (e: Exception) { emptyList() }
+    fun onWifi() = wifiNets().isNotEmpty()
     private fun num(a: InetAddress): Int { val b = a.address; return ((b[0].toInt() and 255) shl 24) or ((b[1].toInt() and 255) shl 16) or ((b[2].toInt() and 255) shl 8) or (b[3].toInt() and 255) }
     private fun ip(n: Int) = "${n ushr 24}.${(n ushr 16) and 255}.${(n ushr 8) and 255}.${n and 255}"
     /** Адреса этого телефона в локальных сетях: адрес и длина маски (мобильная сеть и VPN не нужны). */
@@ -155,7 +156,7 @@ class LanLink(ctx: Context, private val myId: String, private val nick: String, 
         while (running) {
             try { dropStale() } catch (e: Exception) { }
             sendBeacon()
-            if (n in setOf(0, 4, 9) || n % 20 == 19) sweep(); n++          // в начале чаще, потом раз в минуту
+            if (n in setOf(0, 4, 9) || n % 20 == 19 || (conns.isEmpty() && n % 5 == 4)) sweep(); n++          // в начале и пока никого нет — чаще, потом раз в минуту
             val now = System.currentTimeMillis()
             peers.entries.filter { now > it.value.until }.forEach { peers.remove(it.key); main.post { cb.onLost(it.key) } }
             try { Thread.sleep(3000) } catch (e: InterruptedException) { }
@@ -187,7 +188,7 @@ class LanLink(ctx: Context, private val myId: String, private val nick: String, 
             for (n in if (net != null) listOf(net, null) else listOf(null)) {
                 val s = Socket()
                 try { n?.bindSocket(s); s.connect(InetSocketAddress(p.addr, p.port), 3000) } catch (e: Exception) { try { s.close() } catch (x: Exception) { }; continue }
-                link(s, true); return@Thread
+                link(s, true, id); return@Thread
             }
             main.post { cb.onFailed(id) }
         }.start()
@@ -204,8 +205,8 @@ class LanLink(ctx: Context, private val myId: String, private val nick: String, 
         val b = ByteArray(n); inp.readFully(b); return b
     }
     /** Оба конца сразу присылают «hello» (свой id и ник), затем идёт обмен кадрами [4 байта длины][данные]. */
-    private fun link(s: Socket, outgoing: Boolean) {
-        val c = try { s.tcpNoDelay = true; Conn(s, outgoing) } catch (e: Exception) { try { s.close() } catch (x: Exception) { }; return }
+    private fun link(s: Socket, outgoing: Boolean, want: String = "") {
+        val c = try { s.tcpNoDelay = true; Conn(s, outgoing) } catch (e: Exception) { try { s.close() } catch (x: Exception) { }; lost(want, ""); return }
         try {
             s.soTimeout = 5000
             write(c, JSONObject().put("t", "hello").put("i", myId).put("n", nick).toString().toByteArray())
@@ -216,12 +217,15 @@ class LanLink(ctx: Context, private val myId: String, private val nick: String, 
             val nm = h.optString("n").take(20)
             val id = "L:$uid"; c.id = id
             s.soTimeout = 0
-            if (!register(c)) { c.silent = true; close(c); return }
+            if (!register(c)) { c.silent = true; close(c); lost(want, id); return }
             main.post { cb.onLinked(id, nm) }
             while (running && !c.silent) { val f = readFrame(inp); main.post { cb.onData(id, f) } }
         } catch (e: Exception) { }
-        close(c)
+        close(c); lost(want, c.id)
     }
+    /** Не поздоровались (или ответило другое устройство) — это тоже неудача, иначе больше не попробуем. */
+    private fun lost(want: String, got: String) { if (want.isNotEmpty() && want != got && !conns.containsKey(want)) main.post { cb.onFailed(want) } }
+    fun rename(n: String) { nick = n; Thread { sendBeacon() }.start() }
     /** Если с этим устройством уже есть соединение, оставляем то, которое открыл тот, у кого id меньше (оба конца решают одинаково). */
     @Synchronized private fun register(c: Conn): Boolean {
         val old = conns[c.id]

@@ -27,7 +27,7 @@ data class Msg(val mine: Boolean, val text: String, val mid: String = "", val t:
 data class GMember(val addr: String, val pub: String, val ek: String, val name: String, val ph: String = "", val how: String = "", val call: String = "")     // ph, how (found | by), call — только для запросов в контакты
 data class Group(val id: String, val name: String, val members: List<GMember>, val tmp: Boolean = false)       // tmp — «комната» разговора, к которому добавили людей; в списке групп не видна
 data class FileOffer(val addr: String, val fid: String, val name: String, val size: Long)
-data class Contact(val addr: String, val pub: String, val ek: String, val name: String, val photo: Boolean, val implicit: Boolean = false, val seen: Boolean = false, val phone: String = "", val phAuto: Boolean = false)     // seen — через интернет от него уже что-то приходило
+data class Contact(val addr: String, val pub: String, val ek: String, val name: String, val photo: Boolean, val implicit: Boolean = false, val seen: Boolean = false, val phone: String = "", val phAuto: Boolean = false, val nk: String = "", val av: String = "")     // seen — через интернет от него уже что-то приходило
 data class CallRec(val key: String, val name: String, val dir: String, val mode: String, val t: Long, val dur: Int = 0)   // dir: out | in | miss
 data class OutItem(val mid: String, val dst: String, val sealed: String, val t: Long, val tries: Int = 0, val last: Long = 0)
 
@@ -99,6 +99,7 @@ object Core {
     private val updIo = Executors.newSingleThreadExecutor()
     val myFp: String by lazy { try { Ident.short(Ident.fpFull(Ident.pub())) } catch (e: Exception) { "?" } }
     val myAddr: String by lazy { Ident.addr(Ident.pub()) }
+    val dups = HashSet<String>()                                // устройство с таким именем уже есть
     val verifyQ = mutableStateListOf<Triple<String, String, String>>()
     val remoteVideos = mutableStateMapOf<String, VideoTrack>()
     val groups = mutableStateMapOf<String, Group>()
@@ -209,7 +210,7 @@ object Core {
         lang = prefs.getString("l", null) ?: "ru"
         Notifs.init(a)
         if (prefs.getString("ver", "") != BuildConfig.VERSION_NAME) { prefs.edit().putString("ver", BuildConfig.VERSION_NAME).remove("updgo").apply(); Updater.clean(a) }
-        nick = prefs.getString("n", "") ?: ""
+        nick = prefs.getString("n", "") ?: ""; myAv = prefs.getString("av", "") ?: ""
         relayOn = prefs.getBoolean("relay", true)
         awakeOn = prefs.getBoolean("awake", true)
         inetOn = prefs.getBoolean("inet", true)
@@ -223,7 +224,7 @@ object Core {
             o.optJSONArray("g")?.let { ga -> for (i in 0 until ga.length()) { val j = ga.getJSONObject(i)
                 groups[j.getString("id")] = Group(j.getString("id"), j.getString("n"), parseMembers(j.getJSONArray("m"))) } }
             o.optJSONArray("k")?.let { ka -> for (i in 0 until ka.length()) { val j = ka.getJSONObject(i)
-                contacts[j.getString("a")] = Contact(j.getString("a"), j.getString("p"), j.optString("e"), j.getString("n"), j.optBoolean("ph"), j.optBoolean("im"), j.optBoolean("w"), j.optString("tl"), j.optBoolean("ta")) } }
+                contacts[j.getString("a")] = Contact(j.getString("a"), j.getString("p"), j.optString("e"), j.getString("n"), j.optBoolean("ph"), j.optBoolean("im"), j.optBoolean("w"), j.optString("tl"), j.optBoolean("ta"), j.optString("nk"), j.optString("av")) } }
             o.optJSONArray("r")?.let { ra -> for (i in 0 until ra.length()) { val j = ra.getJSONObject(i)
                 callLog.add(CallRec(j.getString("k"), j.getString("n"), j.getString("d"), j.getString("m"), j.getLong("t"), j.getInt("u"))) } }
             o.optJSONArray("w")?.let { wa -> for (i in 0 until wa.length()) pendingWipes.add(wa.getString(i)) }
@@ -287,7 +288,7 @@ object Core {
         chats.forEach { (k, v) -> val s = sig(v); if (savedChats[k] != s && !(v.isEmpty() && k !in savedChats)) { savedChats[k] = s; dirtyChats[k] = v.toList() } }
         val o = JSONObject().put("un", JSONObject(unread.toMap())).put("nm", JSONObject(names.toMap()))
             .put("g", JSONArray(groups.values.filter { !it.tmp }.map { JSONObject().put("id", it.id).put("n", it.name).put("m", membersJson(it.members)) }))
-            .put("k", JSONArray(contacts.values.map { JSONObject().put("a", it.addr).put("p", it.pub).put("e", it.ek).put("n", it.name).put("ph", it.photo).put("im", it.implicit).put("w", it.seen).put("tl", it.phone).put("ta", it.phAuto) }))
+            .put("k", JSONArray(contacts.values.map { JSONObject().put("a", it.addr).put("p", it.pub).put("e", it.ek).put("n", it.name).put("ph", it.photo).put("im", it.implicit).put("w", it.seen).put("nk", it.nk).put("av", it.av).put("tl", it.phone).put("ta", it.phAuto) }))
             .put("r", JSONArray(callLog.take(200).map { JSONObject().put("k", it.key).put("n", it.name).put("d", it.dir).put("m", it.mode).put("t", it.t).put("u", it.dur) }))
             .put("w", JSONArray(pendingWipes.toList()))
             .put("o", JSONArray(outbox.map { JSONObject().put("m", it.mid).put("d", it.dst).put("s", it.sealed).put("t", it.t).put("n", it.tries).put("l", it.last) }))
@@ -381,9 +382,9 @@ object Core {
         val a = Ident.addr(pub); if (a == myAddr) return false
         val old = contacts[a]
         if (implicit && old != null) return true
-        contacts[a] = Contact(a, pubB64, if (ek.isNotEmpty()) ek else old?.ek ?: "", name.trim().take(30).ifBlank { old?.name ?: "?" }, old?.photo ?: false, implicit, old?.seen ?: false, old?.phone ?: "", old?.phAuto ?: false)
+        contacts[a] = Contact(a, pubB64, if (ek.isNotEmpty()) ek else old?.ek ?: "", name.trim().take(30).ifBlank { old?.name ?: "?" }, old?.photo ?: false, implicit, old?.seen ?: false, old?.phone ?: "", old?.phAuto ?: false, (old?.nk ?: "").ifEmpty { name.trim().take(30) }, old?.av ?: "")
         if (!implicit) { reqs.removeAll { it.addr == a }; noReq.remove(a) }
-        persist(); wan?.sync(); mesh?.pump(a); mesh?.refresh(); if (!implicit) requests(a); return true
+        persist(); wan?.sync(); mesh?.pump(a); mesh?.refresh(); if (!implicit) { requests(a); net?.recheck(verifyQ.map { it.first }) }; return true
     }
     fun addContactById(txt: String): Boolean = try {
         val j = JSONObject(String(Base64.decode(txt.trim().removePrefix("tw1:"), Base64.URL_SAFE)))
@@ -400,11 +401,55 @@ object Core {
         contacts[a]?.let { if (it.phone != ph) { contacts[a] = it.copy(phone = ph, phAuto = false); persist() } }; return true
     }
     fun deleteContact(a: String) {
-        contacts[a]?.let { if (chats["c:$a"]?.isNotEmpty() == true) names["c:$a"] = it.name }; contacts.remove(a); store.deleteBlob("ph_$a.bin"); photoCache.remove(a); pendingWipes.remove(a); outbox.removeAll { it.dst == a }
+        contacts[a]?.let { if (chats["c:$a"]?.isNotEmpty() == true) names["c:$a"] = it.name }; contacts.remove(a); store.deleteBlob("ph_$a.bin"); store.deleteBlob("av_$a.bin"); photoCache.remove(a); pendingWipes.remove(a); outbox.removeAll { it.dst == a }
         noReq.add(a); mesh?.forget(a); wan?.sync(); photoVer++; persist()
     }
     fun photo(a: String): ImageBitmap? = photoCache.getOrPut(a) {
-        store.readBlob("ph_$a.bin")?.let { BitmapFactory.decodeByteArray(it, 0, it.size)?.asImageBitmap() }
+        (store.readBlob("ph_$a.bin") ?: store.readBlob("av_$a.bin"))?.let { BitmapFactory.decodeByteArray(it, 0, it.size)?.asImageBitmap() }
+    }
+    // ---- профиль: ник и аватарка видны контактам ----
+    var myAv by mutableStateOf("")                              // номер версии своей аватарки (начало отпечатка); пусто — нет
+    private val profAt = HashSet<String>(); private val pqAt = HashMap<String, Long>()
+    fun hasPhoto(a: String?) = a != null && (if (a == myAddr) myAv.isNotEmpty() else contacts[a]?.let { it.photo || it.av.isNotEmpty() } == true)
+    fun me() = myAddr
+    /** Контакт появился на связи — один раз сообщаем ему свой ник и номер картинки; саму картинку он попросит, если такой у него нет. */
+    private fun profTick() { contacts.values.forEach { c -> if (!c.implicit) { if (reach(c.addr) < 0) profAt.remove(c.addr) else if (profAt.add(c.addr)) profTo(c.addr) } } }
+    private fun profTo(a: String) { sendToAddr(a, JSONObject().put("t", "pf").put("n", nick).put("v", myAv)) }
+    fun refreshProfile() = profAll()
+    private fun profAll() { contacts.values.toList().forEach { if (!it.implicit && reach(it.addr) >= 0) profTo(it.addr) } }
+    fun setNick(raw: String): Boolean {
+        val n = raw.filter { !it.isISOControl() && it != '|' }.trim().take(20); if (n.isEmpty()) return false; if (n == nick) return true
+        nick = n; prefs.edit().putString("n", n).apply(); net?.rename(n); profAll(); return true
+    }
+    /** Квадрат 192×192 не больше 12 КБ: быстро доходит и через ретранслятор. null — убрать картинку. */
+    fun setMyAvatar(bmp: Bitmap?) {
+        io.execute {
+            try {
+                var v = ""
+                if (bmp == null) store.deleteBlob("av_$myAddr.bin") else {
+                    val side = minOf(bmp.width, bmp.height); val sq = Bitmap.createScaledBitmap(Bitmap.createBitmap(bmp, (bmp.width - side) / 2, (bmp.height - side) / 2, side, side), 192, 192, true)
+                    var q = 90; var d: ByteArray; do { val o = ByteArrayOutputStream(); sq.compress(Bitmap.CompressFormat.JPEG, q, o); d = o.toByteArray(); q -= 10 } while (d.size > 12000 && q > 5)
+                    v = avVer(b64(d)); store.writeBlob("av_$myAddr.bin", d)
+                }
+                ui { myAv = v; prefs.edit().putString("av", v).apply(); photoCache.remove(myAddr); photoVer++; profAll() }
+            } catch (e: Exception) { }
+        }
+    }
+    private fun avVer(b: String) = java.security.MessageDigest.getInstance("SHA-256").digest(b.toByteArray()).joinToString("") { "%02x".format(it) }.take(12)
+    private fun onProf(a: String, m: JSONObject) {
+        val c = contacts[a] ?: return; if (c.implicit) return
+        when (m.optString("t")) {
+            "pfq" -> if (now() - (pqAt[a] ?: 0L) > 3000) { pqAt[a] = now(); sendToAddr(a, JSONObject().put("t", "pfd").put("v", myAv).put("d", store.readBlob("av_$myAddr.bin")?.let { b64(it) } ?: "")) }
+            "pf" -> {
+                val n = m.optString("n").filter { !it.isISOControl() }.trim().take(30); val v = m.optString("v").take(12); var x = c
+                if (n.isNotEmpty()) { if (c.nk.isNotEmpty() && c.nk != n && c.name == c.nk) x = x.copy(name = n); x = x.copy(nk = n) }      // своё имя для контакта не трогаем
+                if (v.isEmpty() && c.av.isNotEmpty()) { store.deleteBlob("av_$a.bin"); photoCache.remove(a); x = x.copy(av = ""); photoVer++ } else if (v.isNotEmpty() && v != c.av) sendToAddr(a, JSONObject().put("t", "pfq"))
+                if (x != c) { contacts[a] = x; persist() }
+            }
+            "pfd" -> { val d = m.optString("d"); val v = m.optString("v").take(12); if (d.length > 17000 || v.isEmpty()) return
+                val b = Base64.decode(d, Base64.NO_WRAP); if (b.size < 4 || b[0] != 0xFF.toByte() || b[1] != 0xD8.toByte()) return
+                store.writeBlob("av_$a.bin", b); photoCache.remove(a); contacts[a] = c.copy(av = v); photoVer++; persist() }
+        }
     }
     fun setPhoto(a: String, uri: Uri) {
         io.execute {
@@ -448,8 +493,8 @@ object Core {
     }
     fun ensureStarted() {
         if (started || nick.isBlank()) return
-        val n = Net(app, nick, { id, m -> ui { try { handle(id, m) } catch (e: Exception) { } } },
-            { id, nm, d -> ui { verifyQ.removeAll { it.first == id }; verifyQ.add(Triple(id, nm, d)); if (!appVisible) Notifs.post(app, 3, Notifs.simple(app, "Talk Wi-Fi", Notifs.s("ver"))) } },
+        val n = Net(app, nick, { contacts.values.filter { !it.implicit }.map { it.addr } }, { id, m -> ui { try { handle(id, m) } catch (e: Exception) { } } },
+            { id, nm, d, dup -> ui { if (dup) dups.add(id) else dups.remove(id); verifyQ.removeAll { it.first == id }; verifyQ.add(Triple(id, nm, d)); if (!appVisible) Notifs.post(app, 3, Notifs.simple(app, "Talk Wi-Fi", Notifs.s("ver"))) } },
             { id -> ui { if (verifyQ.removeAll { it.first == id }) Notifs.cancel(app, 3) } },
             { nm -> ui { alertNick = nm; if (!appVisible) Notifs.post(app, 5, Notifs.simple(app, "⚠ Talk Wi-Fi", nm)) } }) {
             ui { tick++ }
@@ -460,7 +505,7 @@ object Core {
         m.onJson = { addr, j -> ui { try { handle("m:$addr", j) } catch (e: Exception) { } } }
         m.onAudio = { addr, b -> onAudio(addr, b) }
         m.onChange = { tick++ }
-        m.onTick = { tun?.tick(); lookup(false); autoDial(); relayKb = m.relayedBytes / 1024; retryWipes(); pumpOutbox(); pipes.toMap().forEach { (a, p) -> if (p.pipe?.open == true && files?.busy(a) != true && now() - p.used > 120000) pipeEnd(a) } }
+        m.onTick = { tun?.tick(); profTick(); lookup(false); autoDial(); relayKb = m.relayedBytes / 1024; retryWipes(); pumpOutbox(); pipes.toMap().forEach { (a, p) -> if (p.pipe?.open == true && files?.busy(a) != true && now() - p.used > 120000) pipeEnd(a) } }
         n.onAuthed = { id, pub -> ui {
             val a = Ident.addr(pub); val e = n.encPubs[id]
             contacts[a]?.let { c -> if (e != null && c.ek != e) { contacts[a] = c.copy(ek = e); persist(); wan?.sync() } }   // обновить ключ шифрования знакомого устройства
@@ -515,7 +560,7 @@ object Core {
         w.onGuest = { p, b, live, k -> gwSubs.forEach { (i, s) -> if (p in s) net?.send(i, JSONObject().put("t", "gr").put("p", p).put("d", b64(b)).put("n", k).apply { if (!live) put("l", 0) }) } }
         listenNumber(); gwSync(); gwPick()
         w.onRequest = { b -> try { onRequest(b) } catch (e: Exception) { } }
-        m.onHello = { a -> pipeRetry(a, 6000) }
+        m.onHello = { a -> pipeRetry(a, 6000); profAt.remove(a) }
         w.onState = { inetUp = w.up; viaGw = w.viaNear; pipes.keys.toList().forEach { pipeRetry(it, 2000) }; m.onWan(); gwTell(); requests(); lookup(true); if (w.up) pumpOutbox(); tick++ }
         w.start()
     }
@@ -589,6 +634,11 @@ object Core {
         val c = contacts.values.filter { !it.implicit && it.phone == ph }.sortedWith(compareBy({ it.phAuto }, { reach(it.addr) < 0 })).firstOrNull()
         if (c != null) { val to = targetFor(c.addr) ?: return "off"; if (state == "idle" && ringFrom == null) ring(to, mode); return "ring" }
         look.removeAll { it.ph == ph }; while (look.size > 9) look.removeAt(0); look.add(Look(ph, now(), mode)); lookup(true); persist(); return "wait"
+    }
+    /** Поиск из шапки: "c:адрес" — уже в контактах, "wait" — ищем в сети, иначе ошибка: bad, cc, self. */
+    fun find(raw: String): String {
+        val ph = Phone.norm(raw, myPhone); val c = if (ph.isEmpty()) null else contacts.values.firstOrNull { !it.implicit && it.phone == ph }
+        return if (c != null) "c:${c.addr}" else dial(raw, "")
     }
     fun lookEnd(l: Look) { look.remove(l); persist() }
     private fun autoDial() { val d = dialing ?: return; if (now() > d.third) dialing = null else if (state == "idle" && ringFrom == null) targetFor(d.first)?.let { dialing = null; ring(it, d.second) } }
@@ -1016,6 +1066,7 @@ object Core {
             "yes" -> if (gcall == null && peer == cid && state == "ringing") { startMedia(mode, callRelay); newCall(cid, true, callRelay) }
             "nd" -> if (a != null) { if (gcall != null) { if (m.optString("g") == gcall && (cid in calls || a in vparts || a in invited)) lostDirect(a, if (a in vparts) "gw" else "nodirect") } else if (peer == cid && state != "idle") lostDirect(a, if (a in vparts || state == "ringing") "gw" else "nodirect") }
             "tv" -> if (a != null) tun?.farMsg(a, m)
+            "pf", "pfq", "pfd" -> if (a != null) onProf(a, m)
             "bz" -> if (state == "ringing" && peer == cid) peerBusy = true
             "no", "bye" -> if (!m.has("g") && asks.any { it.addr == a }) missAsk(asks.first { it.addr == a })
                 else if (m.has("g")) { if (gcall == m.getString("g") && a != null && invited.remove(a) != null) { callNote = nameOf(a, groups[gcall!!]) + " — " + Notifs.s("decl"); alone() } }

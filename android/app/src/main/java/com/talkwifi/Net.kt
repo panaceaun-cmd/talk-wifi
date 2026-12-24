@@ -16,24 +16,36 @@ import java.util.UUID
  * 3) все сообщения шифруются сквозным шифрованием (ECDH + AES-GCM).
  */
 class Net(
-    ctx: Context, private val nick: String,
+    ctx: Context, private var nick: String, private val mine: () -> Collection<String>,
     private val onMsg: (String, JSONObject) -> Unit,
-    private val onVerify: (String, String, String) -> Unit,
+    private val onVerify: (String, String, String, Boolean) -> Unit,         // последнее: устройство с таким именем уже есть
     private val onUnverify: (String) -> Unit,                 // устройство ушло или переподключилось: старый код больше не действует
     private val onAlert: (String) -> Unit,                    // проверка подлинности не пройдена
     private val onChange: () -> Unit
 ) {
     private val client = Nearby.getConnectionsClient(ctx)
     private val main = Handler(Looper.getMainLooper())
-    private val myId = UUID.randomUUID().toString().take(8)
+    private val myId = UUID.randomUUID().toString().take(8) + Ident.addr(Ident.pub()).take(8)      // номер запуска + начало адреса: контакты узнают друг друга ещё до соединения (подлинность потом доказывает ключ)
+    private val okd = mutableSetOf<String>()                   // кому пользователь подтвердил код
+    private val pendAt = mutableMapOf<String, Long>(); private val asking = mutableSetOf<String>()      // когда начали подключаться; Bluetooth-связь ждёт решения
+    private fun pend(id: String) { pending += id; pendAt[id] = System.currentTimeMillis() }
+    /** Зависшее подключение не должно мешать новым попыткам. */
+    private fun unstick(id: String) { if (id in pending && System.currentTimeMillis() - (pendAt[id] ?: 0L) > (if (id in asking) 120000 else if (isLan(id)) 15000 else 30000)) { pending -= id; if (asking.remove(id)) try { client.disconnectFromEndpoint(id) } catch (e: Exception) { } } }
+    /** Можно ли подключаться без сверки кода: это контакт или запомненное устройство (ключ всё равно проверяется в auth). */
+    private fun free(id: String): Boolean {
+        val u = uidOf(id); if (u.length != 16) return Trust.get(nm(id) ?: "") != null
+        val g = u.drop(8); return mine().any { it.startsWith(g) } || Trust.all().values.any { it.take(8).lowercase() == g }
+    }
+    /** Сменить ник на ходу. */
+    fun rename(n: String) { nick = n; lan.rename(n); connected.filter { !it.startsWith("m:") }.forEach { send(it, JSONObject().put("t", "hb").put("n", n)) }; if (!hush) try { client.stopAdvertising(); advertise(gen) } catch (e: Exception) { } }
     private val lanWait = mutableSetOf<String>()               // LAN-связь ждёт подтверждения кода пользователем
     private val heldId = mutableMapOf<String, JSONObject>()    // «паспорт» собеседника, пришедший раньше нашего подтверждения
     private fun isLan(id: String) = id.startsWith("L:")
     private val lan: LanLink = LanLink(ctx, myId, nick, object : LanLink.Cb {
         override fun onFound(id: String, nick: String, uid: String) {
-            if (uid in tunneled && id !in connected) { if (canTry(id, uid)) { pending += id; lan.connect(id) }; return }   // уже общаемся через соседа
+            if (uid in tunneled && id !in connected) { if (canTry(id, uid)) { pend(id); lan.connect(id) }; return }   // уже общаемся через соседа
             names[id] = clean(nick); firstSeen.getOrPut(id) { System.currentTimeMillis() }
-            if (canTry(id, uid)) { pending += id; lan.connect(id) }
+            if (canTry(id, uid)) { pend(id); lan.connect(id) }
             onChange()
         }
         override fun onLost(id: String) { if (id !in connected && !lan.isLinked(id)) names.remove(id); onChange() }
@@ -66,12 +78,12 @@ class Net(
     var nearbyErr = ""                                         // последняя ошибка поиска Bluetooth/Nearby — для «Проверки связи»
     private fun nm(id: String) = names[id] ?: tnames[id]
     private fun isTun(id: String) = id.startsWith("T:")
-    /** Обычно подключается тот, чей номер меньше; если за 10 секунд не вышло — пробует и второй (бывает, что один не слышит другого). */
+    /** Обычно подключается тот, чей номер меньше; если за 3 секунды не вышло — пробует и второй (бывает, что один не слышит другого). */
     private fun canTry(id: String, uid: String): Boolean {
-        val t = System.currentTimeMillis()
+        val t = System.currentTimeMillis(); unstick(id)
         if (id in connected || id in pending || lan.isLinked(id) || uid in rejected || viaNearby(uid)) return false
         if (t - (failAt[id] ?: 0L) < minOf(4000L * (fails[id] ?: 0), 30000L)) return false
-        return myId < uid || t < forceUntil || t - (firstSeen[id] ?: t) > 10000
+        return myId < uid || t < forceUntil || t - (firstSeen[id] ?: t) > 3000
     }
     /** Напрямую не пускает роутер, но есть общий собеседник: сверяем код и обмениваемся ключами через него. Прочитать или подменить обмен он не может. */
     private fun tryTunnel(uid: String) {
@@ -117,11 +129,12 @@ class Net(
         main.postDelayed({ if (s != null && sess[id] === s && id !in connected && id !in lanWait) txDisconnect(id) }, 120000)
     }
     private fun tryNearby(id: String, uid: String) {
-        val t = System.currentTimeMillis()
+        val t = System.currentTimeMillis(); unstick(id)
         if (id in connected || id in pending || sess.containsKey(id) || uid in rejected || lan.isLinked("L:$uid") || viaNearby(uid)) return
-        if (!(myId < uid || t < forceUntil) || t - (triedAt[id] ?: 0L) < 12000) return
-        triedAt[id] = t; pending += id
-        client.requestConnection("$nick|$myId", id, cb).addOnFailureListener { pending.remove(id) }
+        // первым пробует тот, чей номер меньше; через 8 секунд — и второй: бывает, что один не видит другого
+        if (!(myId < uid || t < forceUntil || t - (firstSeen[id] ?: t) > 8000) || t - (triedAt[id] ?: 0L) < 12000 + (myId.hashCode() and 4095)) return
+        triedAt[id] = t; pend(id)
+        client.requestConnection("$nick|$myId", id, cb, ConnectionOptions.Builder().setConnectionType(kind()).build()).addOnFailureListener { pending.remove(id) }
     }
     /** Каждые 5 секунд: «я жив» по Wi-Fi (обрыв сети не закрывает TCP сам) и повторное подключение к тем, кто снова рядом. */
     private val beat = object : Runnable {
@@ -132,9 +145,11 @@ class Net(
                 val l = lastRx[id]; if (l != null && t - l > 20000) txDisconnect(id)
             }
             if (beats++ % 2 == 0) gossip()
-            lan.known().forEach { k -> val u = k[0] as String; val lid = "L:$u"; if (canTry(lid, u)) { pending += lid; lan.connect(lid) } }
+            lan.known().forEach { k -> val u = k[0] as String; val lid = "L:$u"; if (canTry(lid, u)) { pend(lid); lan.connect(lid) } }
             via.keys.toList().forEach { tryTunnel(it) }
             found.toMap().forEach { (id, uid) -> tryNearby(id, uid) }
+            // поиск по Bluetooth на многих телефонах сам тихо останавливается: пока так никто не подключён — перезапускаем раз в 2 минуты, иначе раз в 10
+            if (!hush && beats % (if (connected.any { !isLan(it) && !it.startsWith("m:") }) 120 else 24) == 0) rescan()
             main.postDelayed(this, 5000)
         }
     }
@@ -162,7 +177,7 @@ class Net(
     private fun dropped(id: String) {
         val was = id in connected
         connected -= id; pubs.remove(id); encPubs.remove(id); linkAddr.remove(id); lastRx.remove(id); firstSeen.remove(id); via.entries.removeAll { it.value == id }; onUnverify(id); if (was) onDown(id)
-        pending.remove(id); sess.remove(id); remember.remove(id); lanWait.remove(id); heldId.remove(id); onChange()
+        pending.remove(id); sess.remove(id); remember.remove(id); lanWait.remove(id); heldId.remove(id); okd.remove(id); asking.remove(id); onChange()
     }
     private fun b64(b: ByteArray) = Base64.encodeToString(b, Base64.NO_WRAP)
 
@@ -183,10 +198,9 @@ class Net(
         val nm = nm(id) ?: return
         val pub = Base64.decode(j.getString("k"), Base64.NO_WRAP); val sig = Base64.decode(j.getString("sig"), Base64.NO_WRAP)
         if (pub.size > 200 || !Ident.verify(pub, s.verifyData(), sig)) { alert(id, nm); return }   // нет подтверждения владения ключом
-        val fp = Ident.fpFull(pub); val known = Trust.get(nm)
-        if (known != null && known != fp) { alert(id, nm); return }                                  // под знакомым ником чужой ключ
-        if (known == null && remember.remove(id)) Trust.set(nm, fp)
-        val ad = Ident.addr(pub)
+        val fp = Ident.fpFull(pub); val ad = Ident.addr(pub); val tru = fp in Trust.all().values
+        if (!okd.remove(id) && !tru && ad !in mine()) { alert(id, nm); return }                       // выдаёт себя за знакомое устройство, а ключ чужой
+        if (remember.remove(id) && !tru) Trust.set(if (Trust.get(nm) != null) "$nm · ${fp.take(4)}" else nm, fp)      // два устройства с одним ником — не подделка: помним оба
         if (isTun(id)) {                                            // познакомились через соседа: дальше работает сеть ретрансляции (сообщения и голос)
             if (tunneled.add(id.substring(2))) { names.remove("L:" + id.substring(2)); viaAddrs.add(ad); onIntro(pub, j.optString("e"), nm) }
             main.postDelayed({ dropTunnel(id) }, 15000); onChange(); return
@@ -202,16 +216,17 @@ class Net(
             val nm = clean(info.endpointName.substringBeforeLast('|')); names[id] = nm
             if ('|' in info.endpointName) uids[id] = info.endpointName.substringAfterLast('|')
             if (uidOf(id) in rejected) { client.rejectConnection(id); return }
-            if (Trust.get(nm) != null) client.acceptConnection(id, payloadCb)      // запомненное устройство: без кода
-            else onVerify(id, nm, info.authenticationDigits)                        // новое: ждём подтверждения кода
+            asking += id
+            if (free(id)) client.acceptConnection(id, payloadCb)                    // контакт или запомненное устройство: без кода
+            else onVerify(id, nm, info.authenticationDigits, Trust.get(nm) != null)                        // новое: ждём подтверждения кода
         }
         override fun onConnectionResult(id: String, r: ConnectionResolution) {
-            pending.remove(id)
+            pending.remove(id); asking.remove(id)
             if (r.status.isSuccess) {
                 session(id)
                 expire(id)
             } else {
-                sess.remove(id); remember.remove(id); onUnverify(id)
+                sess.remove(id); remember.remove(id); okd.remove(id); onUnverify(id)
                 if (r.status.statusCode == ConnectionsStatusCodes.STATUS_CONNECTION_REJECTED) rejected += uidOf(id)
             }
             onChange()
@@ -238,14 +253,14 @@ class Net(
                 when (t) {
                     "k" -> if (!s.ready) {
                         s.accept(j.getString("p")); if (isTun(id)) expire(id)
-                        if ((isLan(id) || isTun(id)) && Trust.get(nm(id) ?: "") == null) { lanWait.add(id); onVerify(id, nm(id) ?: "?", s.sas()) }   // новое устройство по Wi-Fi: сверка кода
+                        if ((isLan(id) || isTun(id)) && !free(id)) { lanWait.add(id); onVerify(id, nm(id) ?: "?", s.sas(), Trust.get(nm(id) ?: "") != null) }   // новое устройство по Wi-Fi: сверка кода
                         else sendIdMsg(id, s)
                     }
                     "e" -> if (s.ready) {
                         val inner = JSONObject(String(s.decrypt(Base64.decode(j.getString("d"), Base64.NO_WRAP))))
                         if (inner.optString("t") == "lp") { if (id in connected && isLan(id)) onGossip(id, inner) }
                         else if (inner.optString("t") == "tn") { if (id in connected && isLan(id)) onTunnel(id, inner) }
-                        else if (inner.optString("t") == "hb") { if (id in connected) lastRx[id] = System.currentTimeMillis() }
+                        else if (inner.optString("t") == "hb") { if (id in connected) { if (isLan(id)) lastRx[id] = System.currentTimeMillis(); inner.optString("n").let { if (it.isNotEmpty()) { names[id] = clean(it); onChange() } } } }
                         else if (id in connected) onMsg(id, inner) else if (inner.getString("t") == "id") auth(id, s, inner)
                     }
                 }
@@ -256,19 +271,21 @@ class Net(
         override fun onEndpointFound(id: String, info: DiscoveredEndpointInfo) {
             val parts = info.endpointName.split('|')
             names[id] = clean(parts[0]); val uid = parts.getOrElse(1) { "" }
-            uids[id] = uid; found[id] = uid; tryNearby(id, uid)
+            uids[id] = uid; found[id] = uid; foundAt[id] = System.currentTimeMillis(); firstSeen.getOrPut(id) { System.currentTimeMillis() }; tryNearby(id, uid)
             onChange()
         }
-        override fun onEndpointLost(id: String) { found.remove(id); if (id !in connected) names.remove(id); onChange() }
+        override fun onEndpointLost(id: String) { found.remove(id); firstSeen.remove(id); if (id !in connected) names.remove(id); onChange() }
     }
 
+    /** Человека добавили в контакты, пока ждали сверки кода: код больше не нужен. */
+    fun recheck(ids: List<String>) { ids.forEach { if (uidOf(it).length == 16 && free(it)) { onUnverify(it); accept(it, false) } } }
     fun accept(id: String, rememberDevice: Boolean) {
         if (rememberDevice) remember += id
         if (isLan(id) || isTun(id)) {
-            if (!lanWait.remove(id)) return
+            if (!lanWait.remove(id)) return; okd += id
             val s = sess[id] ?: return
             sendIdMsg(id, s); heldId.remove(id)?.let { auth(id, s, it) }
-        } else client.acceptConnection(id, payloadCb)
+        } else { okd += id; client.acceptConnection(id, payloadCb) }
     }
     fun reject(id: String) {
         rejected += uidOf(id)
@@ -286,19 +303,29 @@ class Net(
         if (hush == on) return; hush = on
         if (on) { gen++; try { client.stopDiscovery(); client.stopAdvertising() } catch (e: Exception) { } } else { gen++; advertise(gen); discover(gen) }
     }
+    private val foundAt = mutableMapOf<String, Long>()
+    private fun rescan() {
+        val g = gen; val t = System.currentTimeMillis(); try { client.stopDiscovery() } catch (e: Exception) { }
+        main.postDelayed({ if (g == gen && !hush) discover(g) }, 700)
+        main.postDelayed({ found.keys.filter { (foundAt[it] ?: 0L) < t && it !in connected && it !in pending }.forEach { found.remove(it); firstSeen.remove(it); names.remove(it) }; onChange() }, 40000)      // кого не нашли заново — ушли
+    }
+    /** В общей Wi-Fi сети Bluetooth-связь не должна выбивать телефон из этой сети: там его ищет компьютер. */
+    private fun kind() = if (lan.onWifi()) ConnectionType.NON_DISRUPTIVE else ConnectionType.BALANCED
+    private fun already(e: Exception) = (e as? com.google.android.gms.common.api.ApiException)?.statusCode in listOf(ConnectionsStatusCodes.STATUS_ALREADY_ADVERTISING, ConnectionsStatusCodes.STATUS_ALREADY_DISCOVERING)
     // Bluetooth/Wi-Fi могли быть выключены или разрешение ещё не выдано: пробуем снова, пока не получится.
     private fun advertise(g: Int) {
-        client.startAdvertising("$nick|$myId", service, cb, AdvertisingOptions.Builder().setStrategy(Strategy.P2P_CLUSTER).build())
-            .addOnFailureListener { e -> nearbyErr = e.message ?: "?"; onChange(); main.postDelayed({ if (g == gen) advertise(g) }, 15000) }
+        client.startAdvertising("$nick|$myId", service, cb, AdvertisingOptions.Builder().setStrategy(Strategy.P2P_CLUSTER).setConnectionType(kind()).build())
+            .addOnSuccessListener { nearbyErr = "" }
+            .addOnFailureListener { e -> if (already(e)) return@addOnFailureListener; nearbyErr = e.message ?: "?"; onChange(); main.postDelayed({ if (g == gen) advertise(g) }, 15000) }
     }
     private fun discover(g: Int) {
         client.startDiscovery(service, disc, DiscoveryOptions.Builder().setStrategy(Strategy.P2P_CLUSTER).build())
-            .addOnFailureListener { e -> nearbyErr = e.message ?: "?"; onChange(); main.postDelayed({ if (g == gen) discover(g) }, 15000) }
+            .addOnFailureListener { e -> if (already(e)) return@addOnFailureListener; nearbyErr = e.message ?: "?"; onChange(); main.postDelayed({ if (g == gen) discover(g) }, 15000) }
     }
     /** «Обновить связь»: забыть устаревший список, закрыть зависшие подключения, заново запустить поиск и дать запросить подключение любой стороне. */
     fun refresh() {
         forceUntil = System.currentTimeMillis() + 20000
-        pending.clear(); rejected.clear(); triedAt.clear(); found.clear(); fails.clear(); failAt.clear()
+        pending.clear(); asking.clear(); rejected.clear(); triedAt.clear(); found.clear(); fails.clear(); failAt.clear()
         sess.filter { !it.value.ready }.keys.toList().forEach { txDisconnect(it); sess.remove(it); remember.remove(it) }
         names.keys.removeAll { it !in connected && !sess.containsKey(it) && !it.startsWith("m:") }
         try { client.stopDiscovery(); client.stopAdvertising() } catch (e: Exception) { }

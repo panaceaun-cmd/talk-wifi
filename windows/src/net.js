@@ -12,7 +12,9 @@ class Net extends EventEmitter {
   constructor(ident, trust, nick, opts = {}) {
     super();
     this.ident = ident; this.trust = trust; this.nick = nick;
-    this.myId = opts.myId || crypto.randomBytes(4).toString('hex');
+    // номер запуска + начало адреса: контакты узнают друг друга ещё до соединения (подлинность потом доказывает ключ)
+    this.myId = opts.myId || crypto.randomBytes(4).toString('hex') + Ident.addr(ident.pub()).slice(0, 8);
+    this.mine = opts.mine || (() => []); this.okd = new Set(); this.pendAt = new Map();      // адреса контактов; кому пользователь подтвердил код; когда начали подключаться
     this.names = new Map(); this.connected = new Set(); this.pending = new Set();
     this.sess = new Map(); this.pubs = new Map(); this.encPubs = new Map(); this.rejected = new Set(); this.linkAddr = new Map();
     this.lanWait = new Set(); this.heldId = new Map(); this.remember = new Set(); this.hits = new Map();
@@ -48,14 +50,24 @@ class Net extends EventEmitter {
     this._later(20000, () => { if (this.sess.get(id) === s && !s.ready) this._close(id); });
     this._later(120000, () => { if (this.sess.get(id) === s && !this.connected.has(id) && !this.lanWait.has(id)) this._close(id); });
   }
+  /** Начало адреса устройства, если его программа уже сообщает его. */
+  _tag(id) { const u = id.slice(2); return u.length === 16 ? u.slice(8) : ''; }
+  /** Можно ли подключаться без сверки кода: это контакт или запомненное устройство (ключ всё равно проверяется в _auth). */
+  _free(id) {
+    const g = this._tag(id), known = this.trust.get(this._name(id)); if (!g) return !!known;
+    return this.mine().some((a) => a.startsWith(g)) || Object.values(this.trust.all()).some((f) => f.slice(0, 8).toLowerCase() === g);
+  }
+  /** Сменить ник на ходу. */
+  rename(nick) { this.nick = nick; this.lan.nick = nick; this.lan._sendBeacon(); for (const id of this.connected) if (!id.startsWith('m:')) this.send(id, { t: 'hb', n: nick }); }
   _name(id) { return this.names.get(id) || this.tnames.get(id) || ''; }
   _close(id) { if (!id.startsWith('T:')) { this.lan.disconnect(id); return; } if (this.sess.has(id)) this._raw(id, { t: 'x' }); this._dropTunnel(id); }
   _dropTunnel(id) { const was = this.sess.delete(id); this.remember.delete(id); this.lanWait.delete(id); this.heldId.delete(id); if (was) this.emit('unverify', id); }
-  /** Обычно подключается тот, чей номер меньше; если за 10 секунд не вышло — пробует и второй (бывает, что один не слышит другого). */
+  /** Обычно подключается тот, чей номер меньше; если за 3 секунды не вышло — пробует и второй (бывает, что один не слышит другого). */
   _try(id, uid) {
     const t = Date.now(), n = this.fails.get(id) || 0;
+    if (this.pending.has(id) && t - (this.pendAt.get(id) || 0) > 15000) this.pending.delete(id);      // зависло — пробуем снова
     if (this.connected.has(id) || this.pending.has(id) || this.lan.isLinked(id) || this.rejected.has(id) || t - (this.failAt.get(id) || 0) < Math.min(4000 * n, 30000)) return;
-    if (this.myId < uid || t < this.forceUntil || t - (this.firstSeen.get(id) || t) > 10000) { this.pending.add(id); this.lan.connect(id); }
+    if (this.myId < uid || t < this.forceUntil || t - (this.firstSeen.get(id) || t) > 3000) { this.pending.add(id); this.pendAt.set(id, t); this.lan.connect(id); }
   }
   /** Напрямую не пускает роутер, но есть общий собеседник: сверяем код и обмениваемся ключами через него. */
   _tryTunnel(uid) {
@@ -126,7 +138,7 @@ class Net extends EventEmitter {
   _dropped(id) {
     const was = this.connected.has(id);
     this.connected.delete(id); this.pubs.delete(id); this.encPubs.delete(id); this.linkAddr.delete(id); this.lastRx.delete(id);
-    this.pending.delete(id); this.sess.delete(id); this.remember.delete(id); this.lanWait.delete(id); this.heldId.delete(id);
+    this.pending.delete(id); this.sess.delete(id); this.remember.delete(id); this.lanWait.delete(id); this.heldId.delete(id); this.okd.delete(id);
     this.firstSeen.delete(id); for (const [u, x] of this.via) if (x === id) this.via.delete(u);
     this.emit('unverify', id);
     if (was) this.emit('down', id);
@@ -138,10 +150,9 @@ class Net extends EventEmitter {
     const nm = this._name(id); if (!nm) return;
     const pub = Buffer.from(String(j.k), 'base64'), sig = Buffer.from(String(j.sig), 'base64');
     if (pub.length > 200 || !Ident.verify(pub, s.verifyData(), sig)) { this._alert(id, nm); return; }   // нет подтверждения владения ключом
-    const fp = Ident.fpFull(pub), known = this.trust.get(nm);
-    if (known && known !== fp) { this._alert(id, nm); return; }          // под знакомым ником чужой ключ
-    if (!known && this.remember.delete(id)) this.trust.set(nm, fp);
-    const ad = Ident.addr(pub);
+    const fp = Ident.fpFull(pub), ad = Ident.addr(pub), tru = Object.values(this.trust.all()).includes(fp), ok = this.okd.delete(id);
+    if (!ok && !tru && !this.mine().includes(ad)) { this._alert(id, nm); return; }          // выдаёт себя за знакомое устройство, а ключ чужой
+    if (this.remember.delete(id) && !tru) this.trust.set(this.trust.get(nm) ? nm + ' · ' + fp.slice(0, 4) : nm, fp);      // два устройства с одним ником — не подделка: помним оба
     if (id.startsWith('T:')) {                                             // познакомились через соседа: дальше работает сеть ретрансляции
       const u = id.slice(2); if (!this.tunneled.has(u)) { this.tunneled.add(u); this.names.delete('L:' + u); this.viaAddrs.add(ad); this.emit('intro', pub, String(j.e || ''), nm); }
       this._later(15000, () => this._dropTunnel(id)); this.emit('change'); return;
@@ -168,22 +179,24 @@ class Net extends EventEmitter {
       if (t === 'k') {
         if (!s.ready) {
           s.accept(j.p); if (id.startsWith('T:')) this._expire(id);
-          if (!this.trust.get(this._name(id))) { this.lanWait.add(id); this.emit('verify', { id, name: this._name(id) || '?', digits: s.sas() }); }   // новое устройство: сверка кода
+          if (!this._free(id)) { this.lanWait.add(id); this.emit('verify', { id, name: this._name(id) || '?', digits: s.sas(), dup: !!this.trust.get(this._name(id)) }); }   // новое устройство: сверка кода
           else this._sendId(id, s);
         }
       } else if (t === 'e' && s.ready) {
         const inner = JSON.parse(s.decrypt(Buffer.from(String(j.d), 'base64')).toString('utf8'));
         if (inner.t === 'lp' || inner.t === 'tn') { if (this.connected.has(id) && id.startsWith('L:')) { if (inner.t === 'lp') this._onGossip(id, inner); else this._onTunnel(id, inner); } return; }
-        if (inner.t === 'hb') { if (this.connected.has(id)) this.lastRx.set(id, Date.now()); return; }
+        if (inner.t === 'hb') { if (this.connected.has(id)) { this.lastRx.set(id, Date.now()); if (inner.n) { this.names.set(id, clean(inner.n)); this.emit('change'); } } return; }
         if (this.connected.has(id)) this.emit('msg', id, inner);
         else if (inner.t === 'id') this._auth(id, s, inner);
       }
     } catch (e) { this._close(id); }
   }
 
+  /** Человека добавили в контакты, пока ждали сверки кода: код больше не нужен. */
+  recheck() { for (const id of [...this.lanWait]) if (this._tag(id) && this._free(id)) { this.emit('unverify', id); this.accept(id, false); } }
   accept(id, rememberDevice) {
     if (rememberDevice) this.remember.add(id);
-    if (!this.lanWait.delete(id)) return;
+    if (!this.lanWait.delete(id)) return; this.okd.add(id);
     const s = this.sess.get(id); if (!s) return;
     this._sendId(id, s);
     const held = this.heldId.get(id); this.heldId.delete(id);

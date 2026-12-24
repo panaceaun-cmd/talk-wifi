@@ -23,6 +23,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -63,6 +64,7 @@ import org.webrtc.VideoTrack
 
 internal val S = mapOf(
     "ru" to mapOf(
+        "findH" to "Поиск по номеру", "findGo" to "Найти", "findW" to "Как только человек появится в сети, программа предложит добавить его.", "prof" to "Мой профиль", "profPic" to "🖼 Выбрать картинку", "profBad" to "Не удалось открыть эту картинку. Выберите JPG или PNG.", "profInfo" to "Ник и картинку видят ваши контакты. По номеру вас могут найти другие люди с Talk Wi-Fi.", "vdup" to "Устройство с таким именем у вас уже есть. Если это ваше второе устройство, сверьте код; потом можно дать ему другой ник.",
         "nodirect" to "Соединиться напрямую не удалось: сеть одного из вас этого не пускает (так бывает у мобильных операторов и в гостевом Wi-Fi). Через сервер звук и видео не идут. Попробуйте с другой сети: домашнего Wi-Fi вместо мобильного интернета или наоборот. Сообщения доходят как обычно.", "gw" to "Голос через соседа не прошёл: устройство соседа с интернетом не смогло соединиться с собеседником напрямую. Причина обычно в мобильной сети или в старой версии программы у соседа или собеседника. Попробуйте ещё раз или через другую сеть. Сообщения доходят как обычно.", "viaTun" to "Голос идёт через интернет соседа, без видео", "ndShort" to "нет прямой связи",
         "pcall" to "Позвонить", "pmic" to "Рация", "pcam" to "Видеозвонок", "pdel" to "Удалить",
         "askQ" to "звонит вам. Взять в общий разговор?", "bzwait" to "Собеседник сейчас разговаривает. Ждём, пока он возьмёт вас в общий разговор…",
@@ -116,6 +118,7 @@ internal val S = mapOf(
         "rem" to "Запомнить устройство (потом без кода)", "trusted" to "Доверенные устройства", "myfp" to "Ваш отпечаток", "none" to "—",
         "alertT" to "⚠ Проверка подлинности не пройдена", "alertQ" to "не смог подтвердить личность. Возможна подмена, соединение разорвано. Если на том устройстве переустановили программу, нажмите зелёную кнопку и сверьте код ещё раз.", "retrust" to "Он переустановил — сверить код", "ok" to "OK"),
     "en" to mapOf(
+        "findH" to "Find by number", "findGo" to "Find", "findW" to "As soon as the person is online, the app will offer to add them.", "prof" to "My profile", "profPic" to "🖼 Choose a picture", "profBad" to "Could not open this picture. Choose a JPG or PNG.", "profInfo" to "Your contacts see your nickname and picture. Other people with Talk Wi-Fi can find you by number.", "vdup" to "You already have a device with this name. If this is your second device, compare the code; you can give it another nickname later.",
         "nodirect" to "Could not connect directly: the network of one of you does not allow it (this happens with mobile operators and guest Wi-Fi). Audio and video never go through the server. Try another network: home Wi-Fi instead of mobile data or the other way round. Messages work as usual.", "gw" to "Voice through the neighbor did not work: the neighbor's device could not connect to the other person directly. Usually the reason is a mobile network or an old app version on the neighbor's or the other person's device. Try again or use another network. Messages work as usual.", "viaTun" to "Voice goes through a neighbor's internet, no video", "ndShort" to "no direct link",
         "pcall" to "Call", "pmic" to "Walkie-talkie", "pcam" to "Video call", "pdel" to "Delete",
         "askQ" to "is calling you. Add to this conversation?", "bzwait" to "They are in a call now. Waiting to be added to the conversation…",
@@ -195,7 +198,7 @@ fun Check(ok: Boolean, label: String, fixLabel: String, fix: () -> Unit) {
 @Composable
 fun Avatar(addr: String?, name: String, size: Dp) {
     val ver = Core.photoVer
-    val has = addr != null && Core.contacts[addr]?.photo == true
+    val has = Core.hasPhoto(addr)
     val bmp = remember(addr, ver, has) { if (has) Core.photo(addr!!) else null }
     if (bmp != null) Image(bmp, null, Modifier.size(size).clip(CircleShape), contentScale = ContentScale.Crop)
     else Box(Modifier.size(size).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) { Text(name.take(1).uppercase()) }
@@ -259,6 +262,51 @@ fun thumb(ctx: android.content.Context, u: Uri): android.graphics.Bitmap? = try 
     }
 } catch (e: Throwable) { null }
 
+/** Под торговой маркой: поиск по номеру (или имени) и профиль — аватарка с ником. */
+@Composable
+fun MeBar(t: Map<String, String>, open: (String) -> Unit, profile: () -> Unit) {
+    val c = Core; var q by rememberSaveable { mutableStateOf("") }; var msg by remember { mutableStateOf("") }; val focus = androidx.compose.ui.platform.LocalFocusManager.current
+    fun go() { if (q.isBlank()) return; val r = c.find(q); focus.clearFocus(); if (r.startsWith("c:")) { q = ""; msg = ""; open(r) } else if (r == "wait") { msg = "🔎 ${t["dwait"]} ${c.look.lastOrNull()?.ph ?: ""}. ${t["findW"]}"; q = "" } else msg = t["d$r"] ?: "" }
+    Column(Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, bottom = 8.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.weight(1f).height(44.dp).clip(CircleShape).background(Color.White).border(1.dp, Color(0xFF5BA9FF), CircleShape), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f).padding(start = 14.dp), contentAlignment = Alignment.CenterStart) {
+                    if (q.isEmpty()) Text(t["findH"]!!, color = Color(0xFF6B7780), fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    androidx.compose.foundation.text.BasicTextField(q, { q = it.take(24); msg = "" }, Modifier.fillMaxWidth(), singleLine = true, textStyle = androidx.compose.ui.text.TextStyle(color = Color.Black, fontSize = 15.sp),
+                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Phone, imeAction = androidx.compose.ui.text.input.ImeAction.Search),
+                        keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { go() }, onDone = { go() }))
+                }
+                Box(Modifier.size(44.dp).clip(CircleShape).background(Color(0xFF1654C0)).clickable { go() }, contentAlignment = Alignment.Center) { Text("🔍", fontSize = 18.sp) }
+            }
+            Row(Modifier.widthIn(max = 150.dp).height(44.dp).clip(CircleShape).background(Color(0xFF12263A)).border(1.dp, Color(0xFF5BA9FF), CircleShape).clickable(onClick = profile).padding(start = 3.dp, end = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Avatar(c.me(), c.nick, 38.dp); Text(c.nick, Modifier.padding(start = 8.dp).weight(1f, false), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis); Text(" ✏", color = Color.White, fontSize = 13.sp)
+            }
+        }
+        val s = q.trim().lowercase(); val dg = s.filter { it.isDigit() }.trimStart('0')
+        val hits = if (s.isEmpty()) emptyList() else c.contacts.values.filter { !it.implicit && (it.name.lowercase().contains(s) || dg.length > 2 && it.phone.filter { x -> x.isDigit() }.contains(dg)) }.take(4)
+        hits.forEach { ct -> Row(Modifier.fillMaxWidth().padding(top = 4.dp).card().clickable { q = ""; focus.clearFocus(); open("c:${ct.addr}") }.padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Face(ct.addr, ct.name, c.reach(ct.addr) >= 0, 36.dp, 0); Column(Modifier.padding(start = 8.dp)) { Text(ct.name, style = MaterialTheme.typography.titleSmall); if (ct.phone.isNotEmpty()) Text(ct.phone, style = MaterialTheme.typography.bodySmall) } } }
+        if (msg.isNotEmpty()) Text(msg, Modifier.padding(top = 6.dp).clickable { msg = "" }, color = Color.White, fontSize = 13.sp)
+    }
+}
+@Composable
+fun ProfileDialog(t: Map<String, String>, close: () -> Unit) {
+    val c = Core; val ctx = LocalContext.current; var nick by rememberSaveable { mutableStateOf(c.nick) }; var ph by rememberSaveable { mutableStateOf(c.myPhone) }; var err by remember { mutableStateOf("") }
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { u -> if (u != null) Thread { val b = thumb(ctx, u); android.os.Handler(android.os.Looper.getMainLooper()).post { if (b == null) err = t["profBad"]!! else { err = ""; c.setMyAvatar(b) } } }.start() }
+    fun save() { if (nick.isNotBlank()) { c.setNick(nick); if (ph == c.myPhone || c.setMyPhone(ph)) close() else err = t["dbad"]!! } }
+    val done = androidx.compose.foundation.text.KeyboardActions(onDone = { save() })      // на маленьком экране клавиатура прикрывает кнопку
+    AlertDialog(onDismissRequest = close, modifier = Modifier.imePadding(), title = { Text(t["prof"]!!) }, text = { Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState())) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Box(Modifier.clickable { pick.launch("image/*") }) { Avatar(c.me(), nick, 84.dp) }
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) { GButton({ pick.launch("image/*") }, contentPadding = PaddingValues(12.dp, 8.dp)) { Text(t["profPic"]!!) }; if (c.myAv.isNotEmpty()) GButton({ c.setMyAvatar(null) }, kind = GKind.Light, contentPadding = PaddingValues(12.dp, 8.dp)) { Text(t["rmphoto"]!!) } }
+        }
+        OutlinedTextField(nick, { nick = it.filter { ch -> !ch.isISOControl() && ch != '|' }.take(20) }, label = { Text(t["nick"]!!) }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(top = 8.dp), keyboardActions = done, keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Done))
+        OutlinedTextField(ph, { ph = it.take(24); err = "" }, label = { Text(t["myph"]!!) }, placeholder = { Text(t["dialH"]!!) }, singleLine = true, modifier = Modifier.fillMaxWidth(), keyboardActions = done, keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Phone, imeAction = androidx.compose.ui.text.input.ImeAction.Done))
+        if (err.isNotEmpty()) Text(err, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+        Text(t["profInfo"]!!, Modifier.padding(top = 6.dp), style = MaterialTheme.typography.bodySmall)
+    } }, confirmButton = { GButton({ save() }) { Text(t["save"]!!) } }, dismissButton = { GButton(close, kind = GKind.Light) { Text(t["cancel"]!!) } })
+}
+
 @Composable
 fun PlaceCard(lat: Double, lon: Double, acc: Int, t: Map<String, String>) {
     val ctx = LocalContext.current
@@ -319,6 +367,7 @@ class MainActivity : ComponentActivity() {
         var myPh by remember { mutableStateOf<String?>(null) }
         var myPhErr by remember { mutableStateOf(false) }
         var wipeAsk by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
+        var prof by rememberSaveable { mutableStateOf(false) }
         var menu by remember { mutableStateOf(false) }
         var callMin by remember { mutableStateOf(false) }          // видеоразговор свёрнут
         val clip = LocalClipboardManager.current
@@ -373,7 +422,7 @@ class MainActivity : ComponentActivity() {
             Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).padding(horizontal = 10.dp, vertical = 6.dp)) { CallPanel(t, true, true) { callMin = true } }
         }
         else Column(Modifier.safeDrawingPadding().fillMaxSize()) {
-            Banner(c.lang, t["tagline"]!!) { c.changeLang(if (c.lang == "ru") "en" else "ru") }
+            Banner(c.lang, t["tagline"]!!, { if (c.started) MeBar(t, { c.open = it }) { prof = true } }) { c.changeLang(if (c.lang == "ru") "en" else "ru") }
             Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
             if (!c.started) {
                 OutlinedTextField(c.nick, { c.nick = it.filter { ch -> !ch.isISOControl() && ch != '|' }.take(20) }, label = { Text(t["nick"]!!) }, singleLine = true, modifier = Modifier.fillMaxWidth())
@@ -671,9 +720,10 @@ class MainActivity : ComponentActivity() {
         // ---- диалоги ----
         placeFor?.let { to -> PlaceDialog(t, { placeFor = null }) { x -> placeFor = null; c.sendText(to, x) } }
         c.callFail?.let { (nm, why) -> AlertDialog(onDismissRequest = { c.callFail = null }, title = { Text("📞 $nm") }, text = { Text(t[why]!!) }, confirmButton = { GButton({ c.callFail = null }) { Text("OK") } }) }
-        c.verifyQ.firstOrNull()?.let { (_, name, digits) ->
+        if (prof) ProfileDialog(t) { prof = false }
+        c.verifyQ.firstOrNull()?.let { (vid, name, digits) ->
             AlertDialog(onDismissRequest = {}, title = { Text(t["vt"]!!) },
-                text = { Column { Text(name); Text(t["vq"]!!); Text(digits, style = MaterialTheme.typography.headlineLarge)
+                text = { Column { Text(name); if (vid in c.dups) Text(t["vdup"]!!, style = MaterialTheme.typography.bodySmall); Text(t["vq"]!!); Text(digits, style = MaterialTheme.typography.headlineLarge)
                     Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(rem, { rem = it }); Text(t["rem"]!!) } } },
                 confirmButton = { GButton({ c.verifyAccept(rem) }) { Text(t["vy"]!!) } },
                 dismissButton = { GButton(kind = GKind.Red, onClick = { c.verifyReject() }) { Text(t["vn"]!!) } })

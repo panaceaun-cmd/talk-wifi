@@ -4,6 +4,7 @@ const path = require('path');
 const os = require('os');
 const { Controller } = require('./src/controller');
 const { Updater } = require('./src/updater');
+const firewall = require('./src/firewall');
 
 // Chromium по умолчанию прячет локальные адреса компьютера в WebRTC — для звонков по Wi-Fi они нужны.
 app.commandLine.appendSwitch('disable-features', 'WebRtcHideLocalIpsWithMdns');
@@ -87,10 +88,14 @@ else app.whenReady().then(() => {
       openFile: (f, img) => { if (img) shell.openPath(f); else shell.showItemInFolder(f); },      // программы и документы сами не запускаем: показываем в папке
       locate: () => require('./src/place').locate(), openUrl: (u) => { if (/^(https:\/\/www\.google\.com\/maps\/|ms-settings:privacy-location$)/.test(u)) shell.openExternal(u); },
       openFolder: (d) => { require('fs').mkdirSync(d, { recursive: true }); shell.openPath(d); },
+      allowFirewall: async () => { await firewall.allow(process.execPath); fwCheck(); },
       setAutostart, power: (on) => { if (on !== undefined) inCall = on; power(); },
     },
   });
   ipcMain.handle('cmd', (e, name, args) => ctl.cmd(String(name), args && typeof args === 'object' ? args : {}));
+  // Брандмауэр мешает телефонам находить ноутбук — предложим разрешить (один раз; «Не сейчас» больше не спрашивает до следующей версии).
+  const fwCheck = async () => { if (process.platform !== 'win32' || !app.isPackaged || process.env.PORTABLE_EXECUTABLE_FILE) return; const ok = await firewall.check(process.execPath); ctl.d.fwAsk = ok === false && ctl.d.fwNo !== app.getVersion(); if (!ctl.d.fwAsk) ctl.d.fwNo = ok ? '' : ctl.d.fwNo; ctl.push(); };
+  setTimeout(fwCheck, 6000);
   menu = createTray();
   powerMonitor.on('resume', () => { ctl.cmd('refresh', {}); ctl.netChanged(); });    // компьютер проснулся — сразу ищем всех заново
   // Wi-Fi, кабель или мобильная точка сменились — восстанавливаем связь сразу, не дожидаясь, пока старые соединения «умрут».

@@ -3,6 +3,17 @@
 const T = {
   ru: { tagline: 'Чат, звонки и файлы: рядом без интернета, далеко — через интернет',
 viaGw: "через интернет соседа: голос и сообщения",
+    findH: "Поиск по номеру",
+    findGo: "Найти",
+    findW: "Как только человек появится в сети, программа предложит добавить его.",
+    prof: "Мой профиль",
+    profPic: "🖼 Выбрать картинку",
+    profBad: "Не удалось открыть эту картинку. Выберите JPG или PNG.",
+    profInfo: "Ник и картинку видят ваши контакты. По номеру вас могут найти другие люди с Talk Wi-Fi.",
+    vdup: "Устройство с таким именем у вас уже есть. Если это ваше второе устройство, сверьте код; потом можно дать ему другой ник.",
+    fwQ: "Брандмауэр Windows может мешать телефонам находить этот компьютер.",
+    fwYes: "Разрешить",
+    fwNo: "Не сейчас",
     dialT: "Позвонить по номеру",
     dialH: "+34 612 345 678",
     dialGo: "Найти и позвонить",
@@ -80,6 +91,17 @@ nodirect: "Соединиться напрямую не удалось: сеть
     relay: 'Работать как ретранслятор', relayinfo: 'Компьютер передаёт чужие зашифрованные пакеты дальше, чтобы сообщения и звонки доходили до тех, кто далеко, и делится интернетом программы с теми рядом, у кого его нет. Прочитать их он не может.', relayed: 'Передано через вас, КБ', auto: 'Запускать вместе с Windows (значок возле часов)', nosleep: 'Не давать компьютеру уснуть, пока он включён в розетку (спящий не примет звонок)', trayinfo: 'Крестик прячет окно в значок возле часов: звонки и сообщения продолжают приходить. Полный выход — правой кнопкой по значку → «Выйти».', quit: '⏻ Отключиться от сети' },
   en: { tagline: 'Chat, calls and files: offline nearby, over the internet far away',
 viaGw: "via a neighbor's internet: voice and messages",
+    findH: "Find by number",
+    findGo: "Find",
+    findW: "As soon as the person is online, the app will offer to add them.",
+    prof: "My profile",
+    profPic: "🖼 Choose a picture",
+    profBad: "Could not open this picture. Choose a JPG or PNG.",
+    profInfo: "Your contacts see your nickname and picture. Other people with Talk Wi-Fi can find you by number.",
+    vdup: "You already have a device with this name. If this is your second device, compare the code; you can give it another nickname later.",
+    fwQ: "Windows Firewall may keep phones from finding this computer.",
+    fwYes: "Allow",
+    fwNo: "Not now",
     dialT: "Call by number",
     dialH: "+34 612 345 678",
     dialGo: "Find and call",
@@ -158,7 +180,7 @@ nodirect: "Could not connect directly: the network of one of you does not allow 
 };
 
 let S = null, lastJson = '', photos = {}, photoVer = -1;
-const ui = { tab: 0, chat: null, draft: '', add: false, paste: '', addErr: false, edit: null, editName: '', wipe: null, menu: false, refreshing: false, remember: true, confirmClear: false, newg: false, gname: '', att: false, sel: new Set(), micErr: false, dial: '', dialMsg: '', myph: null, myphErr: false, editPh: '', phErr: false };
+const ui = { find: '', findMsg: '', prof: false, profNick: '', profPh: '', profErr: false, tab: 0, chat: null, draft: '', add: false, paste: '', addErr: false, edit: null, editName: '', wipe: null, menu: false, refreshing: false, remember: true, confirmClear: false, newg: false, gname: '', att: false, sel: new Set(), micErr: false, dial: '', dialMsg: '', myph: null, myphErr: false, editPh: '', phErr: false };
 const t = (k) => (T[S ? S.lang : 'ru'][k]) || k;
 
 function h(tag, props, ...kids) {
@@ -198,7 +220,28 @@ function openChat(key) { ui.chat = key; ui.draft = ''; ui.menu = ui.att = false;
 function banner() {
   return h('div', { id: 'banner' },
     h('div', { class: 'top' }, h('img', { class: 'logo', src: 'logo.png', alt: 'Panacea Universal' }), h('div', { class: 'mid' }, h('img', { class: 'art', src: 'banner.jpg', alt: 'Talk Wi-Fi' }))),
+    S.started ? meBar() : null,
     h('div', { class: 'strip' }, h('div', { class: 'tag' }, t('tagline')), h('button', { class: 'lang', onclick: () => cmd('lang', { lang: S.lang === 'ru' ? 'en' : 'ru' }) }, S.lang === 'ru' ? 'EN' : 'RU')));
+}
+/** Под торговой маркой: поиск по номеру (или имени) и профиль — аватарка с ником. */
+function meBar() {
+  const q = ui.find.trim().toLowerCase(), dg = q.replace(/\D/g, ''), hits = q ? S.contacts.filter((c) => c.name.toLowerCase().includes(q) || (dg.length > 2 && (c.phone || '').replace(/\D/g, '').includes(dg.replace(/^0+/, '')))).slice(0, 6) : [];
+  return h('div', { class: 'mebar' }, h('div', { class: 'find' }, h('input', { type: 'tel', id: 'find', maxlength: 24, placeholder: '🔍 ' + t('findH'), value: ui.find, oninput: (e) => { ui.find = e.target.value; ui.findMsg = ''; render(); }, onkeydown: (e) => { if (e.key === 'Enter') findNumber(); if (e.key === 'Escape') { ui.find = ''; ui.findMsg = ''; render(); } } }),
+    btn(t('findGo'), 'green', findNumber, { cls: 'small' }),
+    hits.length || ui.findMsg ? h('div', { class: 'found' }, hits.map((c) => h('div', { class: 'card click', onclick: () => { ui.find = ''; openChat(c.addr); } }, face(c.addr, c.name, c.online), h('div', { class: 'grow' }, h('div', { class: 'nm' }, c.name), h('div', { class: 'sub' }, c.phone || reachText(c))))), ui.findMsg ? h('p', { class: 'note', id: 'findMsg' }, ui.findMsg) : null) : null),
+    h('button', { class: 'me', id: 'me', title: t('prof'), onclick: () => { ui.prof = true; ui.profNick = S.nick; ui.profPh = S.phone; ui.phErr = false; render(); } }, avatar(S.me, S.nick), h('span', { class: 'nm' }, S.nick), h('span', null, '✏')));
+}
+async function findNumber() {
+  if (!ui.find.trim()) return; const r = await cmd('dial', { text: ui.find, mode: '' }); ui.findMsg = '';
+  if (r && r.addr) { ui.find = ''; openChat(r.addr); return; } if (r && r.err) ui.findMsg = t('d' + r.err); else if (r && r.wait) { ui.findMsg = '🔎 ' + t('dwait') + ' ' + r.wait + '. ' + t('findW'); ui.find = ''; }
+  render();
+}
+/** Картинка сжимается прямо здесь: квадрат 192×192 не больше 12 КБ, чтобы быстро доходила и через ретранслятор. */
+async function setMyAvatar(file) {
+  try {
+    const b = await createImageBitmap(file), n = Math.min(b.width, b.height), cv = h('canvas', { width: 192, height: 192 }), g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 192, 192); g.imageSmoothingQuality = 'high'; g.drawImage(b, (b.width - n) / 2, (b.height - n) / 2, n, n, 0, 0, 192, 192);
+    for (let q = 0.9; q > 0.1; q -= 0.1) { const u = cv.toDataURL('image/jpeg', q); if (u.length < 16000) { await cmd('setMyAvatar', { data: u }); return; } }
+  } catch (e) { ui.profErr = true; render(); }
 }
 function loginView() {
   const inp = h('input', { type: 'text', id: 'nick', class: 'grow', maxlength: 20, placeholder: t('nick'), value: S.nick, onkeydown: (e) => { if (e.key === 'Enter') go(); } });
@@ -359,6 +402,14 @@ function dialogs() {
       [btn(t('cancel'), 'light', close('add', false)),
         btn(t('add'), 'green', async () => { ui.addErr = !(await cmd('addContactById', { text: ui.paste })); if (!ui.addErr) ui.add = false; render(); })]));
   }
+  if (ui.prof) {
+    const pick = h('input', { type: 'file', id: 'profPick', accept: 'image/*', style: 'display:none', onchange: (e) => { ui.profErr = false; if (e.target.files[0]) setMyAvatar(e.target.files[0]); } });
+    out.push(dialog(t('prof'), h('div', null, h('div', { class: 'row' }, avatar(S.me, S.nick, 'large'), pick, btn(t('profPic'), 'light', () => pick.click()), S.myAv ? btn(t('rmphoto'), 'light', () => cmd('setMyAvatar', {})) : null), ui.profErr ? h('p', { style: 'color:#b00020' }, t('profBad')) : null,
+      h('p', null, t('nick')), h('input', { type: 'text', id: 'profNick', style: 'width:100%', maxlength: 20, value: ui.profNick, oninput: (e) => { ui.profNick = e.target.value; } }),
+      h('p', null, '📱 ' + t('myph')), h('input', { type: 'tel', id: 'profPh', style: 'width:100%', maxlength: 24, placeholder: t('dialH'), value: ui.profPh, oninput: (e) => { ui.profPh = e.target.value; } }), ui.phErr ? h('p', { style: 'color:#b00020' }, t('dbad')) : null,
+      h('p', { class: 'note' }, t('profInfo'))),
+    [btn(t('cancel'), 'light', close('prof', false)), btn(t('save'), 'green', async () => { if (!ui.profNick.trim()) return; ui.phErr = (ui.profPh || '') !== S.phone && !(await cmd('setPhone', { text: ui.profPh || '' })); await cmd('setNick', { nick: ui.profNick }); if (!ui.phErr) ui.prof = false; render(); })]));
+  }
   if (ui.edit) {
     const c = contact(ui.edit);
     if (!c) ui.edit = null; else {
@@ -375,7 +426,7 @@ function dialogs() {
   if (ui.micErr) out.push(dialog('🎤', h('p', null, t('micErr')), [btn(t('ok'), 'green', close('micErr', false))]));
   if (callFail) out.push(dialog('📞 ' + callFail.name, h('p', null, t(callFail.why)), [btn(t('ok'), 'green', () => { callFail = null; render(); })]));
   if (S.alert) out.push(dialog(t('alertT'), h('p', null, '«' + S.alert + '» ' + t('alertQ')), [btn(t('cancel'), 'light', () => cmd('dismissAlert')), btn(t('retrust'), 'green', () => cmd('retrust'))]));
-  if (S.verify) out.push(dialog(t('vt'), h('div', null, h('div', null, S.verify.name), h('div', null, t('vq')), h('div', { class: 'digits' }, S.verify.digits),
+  if (S.verify) out.push(dialog(t('vt'), h('div', null, h('div', null, S.verify.name), S.verify.dup ? h('p', { class: 'note' }, t('vdup')) : null, h('div', null, t('vq')), h('div', { class: 'digits' }, S.verify.digits),
     h('label', null, h('input', { type: 'checkbox', checked: ui.remember, onchange: (e) => { ui.remember = e.target.checked; } }), ' ' + t('rem'))),
     [btn(t('vn'), 'red', () => cmd('verify', { accept: false })), btn(t('vy'), 'green', () => cmd('verify', { accept: true, remember: ui.remember }))]));
   if (incoming) out.push(dialog(t('inc_' + incoming.mode) + ': ' + incoming.name, h('p', null, incoming.gid ? t('from') + ': ' + incoming.from : '📞'), [btn(t('no'), 'red', declineCall), btn(t('yes'), 'green', acceptCall)]));
@@ -392,6 +443,7 @@ function render() {
   else if (ui.chat) kids.push(chatView());
   else {
     const body = h('div', { class: 'body' }, tabsBar());
+    if (S.fw && ui.tab < 2) body.append(h('div', { class: 'card', id: 'fw' }, h('div', { class: 'grow' }, '🛡 ' + t('fwQ')), btn(t('fwNo'), 'light', () => cmd('fw', {}), { cls: 'small' }), btn(t('fwYes'), 'green', () => cmd('fw', { allow: true }), { cls: 'small' })));
     if (ui.tab < 2) body.append(pic('refresh*', t('refresh'), doRefresh, { cls: 'wide', disabled: ui.refreshing }), ui.refreshing ? h('div', { class: 'note', style: 'text-align:center' }, t('refreshing')) : '');
     body.append([nearTab, contactsTab, callsTab, moreTab][ui.tab]());
     kids.push(body);

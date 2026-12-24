@@ -7,7 +7,7 @@ public class Context {
   public Context getApplicationContext() { return this; }
   public Object getSystemService(String n) { return n.equals("wifi") ? new android.net.wifi.WifiManager() : null; }
   public final <T> T getSystemService(Class<T> c) { return null; }
-  public synchronized SharedPreferences getSharedPreferences(String n, int m) { return prefs.computeIfAbsent(n, k -> new Prefs()); }
+  public synchronized SharedPreferences getSharedPreferences(String n, int m) { return prefs.computeIfAbsent(n, k -> new Prefs(new File(dir, "prefs_" + k + ".txt"))); }
   public File getFilesDir() { return dir; }
   public File getCacheDir() { return dir; }
   public File getExternalFilesDir(String t) { return dir; }
