@@ -7,7 +7,7 @@ const crypto = require('crypto');
 
 const MAX = 4 * 1024 * 1024 * 1024, SLOW_MAX = 25 * 1024 * 1024, MONTH = 30 * 24 * 3600 * 1000;
 /** Путь → размер куска, сколько байт может быть «в дороге», сколько кусков подряд, пауза. wan — через общедоступный узел: бережно. */
-const WAY = { lan: [16384, 2 << 20, 4, 10], pipe: [16384, 1 << 20, 4, 10], chain: [8192, 131072, 1, 30], wan: [12288, 98304, 1, 100] };
+const WAY = { lan: [16384, 2 << 20, 4, 10], pipe: [16384, 1 << 20, 4, 10] };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function safe(n) {
@@ -18,7 +18,7 @@ function safe(n) {
 }
 
 class Files {
-  /** host: send(адрес, сообщение), sure(адрес, сообщение) — с доставкой «на потом», way(адрес) -> lan|pipe|chain|wan|null; store.data.fo / fi / fd — отправка, приём, законченные. */
+  /** host: send(адрес, сообщение), sure(адрес, сообщение) — с доставкой «на потом», way(адрес) -> lan|pipe|null; store.data.fo / fi / fd — отправка, приём, законченные. */
   constructor(host, { dir, note, change, store, askMs }) {
     this.host = host; this.dir = dir; this.note = note; this.change = change || (() => {}); this.store = store; this.askMs = askMs || 5000;
     const d = store.data; d.fo = d.fo || {}; d.fi = d.fi || {}; d.fd = d.fd || []; const t = Date.now();

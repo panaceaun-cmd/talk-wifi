@@ -63,23 +63,23 @@ import org.webrtc.VideoTrack
 
 internal val S = mapOf(
     "ru" to mapOf(
+        "nodirect" to "Соединиться напрямую не удалось: сеть одного из вас этого не пускает (так бывает у мобильных операторов и в гостевом Wi-Fi). Через сервер звук и видео не идут. Попробуйте с другой сети: домашнего Wi-Fi вместо мобильного интернета или наоборот. Сообщения доходят как обычно.", "gw" to "Звонок невозможен: у вас или у собеседника нет своего интернета, связь идёт через соседа. Так работают сообщения и местоположение, а для разговора нужна прямая связь.", "gwIn" to "Вам звонили, но разговор невозможен: у вас сейчас нет своего интернета, связь идёт через соседа. Сообщения доходят как обычно.", "ndShort" to "нет прямой связи",
         "pcall" to "Позвонить", "pmic" to "Рация", "pcam" to "Видеозвонок", "pdel" to "Удалить",
         "askQ" to "звонит вам. Взять в общий разговор?", "bzwait" to "Собеседник сейчас разговаривает. Ждём, пока он возьмёт вас в общий разговор…",
         "place" to "Местоположение", "attPlace" to "📍 Моё местоположение", "plWait" to "Определяем, где вы…", "plAcc" to "точность, м:", "plOpen" to "🗺 Открыть в Google Картах", "plSet" to "⚙ Открыть настройки", "plHint" to "Под крышей это может занять до минуты. Подойдите к окну или выйдите на улицу.", "plOff" to "Определение места в телефоне выключено.", "plNoPerm" to "Нет разрешения на местоположение. Разрешите его в настройках приложения.", "plRough" to "Точность пока низкая. Подождите: она станет лучше.",
         "t_near" to "Чаты", "chats" to "Чаты и группы", "nochats" to "Переписки пока нет. Нажмите на контакт, чтобы написать.", "conOn" to "Контакты: в сети", "of" to "из", "nearNew" to "Рядом, не в контактах", "today" to "Сегодня", "yday" to "Вчера", "you" to "Вы", "attShot" to "📷 Сфотографировать", "attMedia" to "🖼 Фото и видео", "attFile" to "📄 Выбрать файл", "camNo" to "Камера недоступна", "noopen" to "Файл не открывается: он удалён или для него нет программы",
-        "viaGw" to "🌐 через интернет соседа", "dialT" to "Позвонить по номеру", "dialH" to "+34 612 345 678", "dialGo" to "Найти и позвонить", "dbad" to "Непонятный номер. Введите его целиком, например +34 612 345 678.", "dcc" to "Введите номер с кодом страны (+34…) или укажите свой номер в «Ещё»: код возьмём из него.", "dself" to "Это ваш собственный номер.", "doff" to "Этот человек есть в контактах, но сейчас не в сети.", "dwait" to "Ищем человека с номером", "dwait2" to "Когда он ответит, предложим позвонить. Найдётся, только если у него есть Talk Wi-Fi и он указал в программе этот номер.", "myph" to "Мой номер телефона", "myphinfo" to "Чтобы вас могли найти и вызвать по номеру, введите его с кодом страны. Контакты увидят его. СМС-проверки нет: номер каждый пишет сам, поэтому при первом знакомстве сверяйте человека голосом. Это звонки между программами Talk Wi-Fi: на обычные телефоны и в службу 112 позвонить нельзя.", "phone" to "Номер телефона", "foundQ" to "ответил на поиск по номеру. Номер он указал сам, проверки по СМС нет: убедитесь, что это нужный человек.", "byQ" to "ищет вас по номеру телефона. Добавить в контакты и разрешить звонки?", "callnow" to "📞 Добавить и позвонить", "book" to "Из телефонной книги",
+        "viaGw" to "🌐 через интернет соседа: только сообщения", "dialT" to "Позвонить по номеру", "dialH" to "+34 612 345 678", "dialGo" to "Найти и позвонить", "dbad" to "Непонятный номер. Введите его целиком, например +34 612 345 678.", "dcc" to "Введите номер с кодом страны (+34…) или укажите свой номер в «Ещё»: код возьмём из него.", "dself" to "Это ваш собственный номер.", "doff" to "Этот человек есть в контактах, но сейчас не в сети.", "dwait" to "Ищем человека с номером", "dwait2" to "Когда он ответит, предложим позвонить. Найдётся, только если у него есть Talk Wi-Fi и он указал в программе этот номер.", "myph" to "Мой номер телефона", "myphinfo" to "Чтобы вас могли найти и вызвать по номеру, введите его с кодом страны. Контакты увидят его. СМС-проверки нет: номер каждый пишет сам, поэтому при первом знакомстве сверяйте человека голосом. Это звонки между программами Talk Wi-Fi: на обычные телефоны и в службу 112 позвонить нельзя.", "phone" to "Номер телефона", "foundQ" to "ответил на поиск по номеру. Номер он указал сам, проверки по СМС нет: убедитесь, что это нужный человек.", "byQ" to "ищет вас по номеру телефона. Добавить в контакты и разрешить звонки?", "callnow" to "📞 Добавить и позвонить", "book" to "Из телефонной книги",
         "viaInet" to "🌐 через интернет",
         "inet" to "Связь через интернет",
-        "inetinfo" to "Когда контакт не рядом, сообщения, звонки и файлы идут через интернет (в том числе мобильный). Зашифрованные пакеты передаёт сервер Talk Wi-Fi (Cloudflare), а если он недоступен — запасные общедоступные узлы (HiveMQ, EMQX). Прочитать их они не могут, но видят ваш IP-адрес, размер и время.",
+        "inetinfo" to "Когда контакт не рядом, программа связывается с ним через интернет (в том числе мобильный). Сервер Talk Wi-Fi (Cloudflare; запасные узлы — HiveMQ, EMQX) только знакомит устройства и передаёт зашифрованные сообщения. Звук, видео и файлы идут напрямую между устройствами, через сервер — никогда. Сервер не может прочитать сообщения, но видит ваш IP-адрес, размер и время.",
         "inet_on" to "🌐 Интернет: на связи",
         "inet_off" to "🌐 Интернет: нет связи, подключаемся…",
         "reqT" to "👤 Запрос в контакты",
         "reqQ" to "хочет общаться с вами. Добавить в контакты? Имя мог написать кто угодно: если сомневаетесь, сверьте отпечаток.",
-        "f_wait" to "ждём связь, продолжим с этого места",
+        "f_wait" to "ждём прямую связь, продолжим с этого места",
         "f_ask" to "ждём согласия получателя",
         "f_big" to "больше 25 МБ: ждём прямую связь или общий Wi-Fi",
         "relink" to "Связь прервалась, восстанавливаем…",
-        "viaNode" to "Напрямую соединиться не удалось: голос идёт через узел связи, без видео",
         "share" to "📤 Отправить мой ID",
         "d_shade" to "Talk Wi-Fi висит в верхней шторке. Нажмите «Скрыть» и выключите там переключатель: звонки и сообщения будут приходить как раньше",
         "hide" to "Скрыть",
@@ -116,23 +116,23 @@ internal val S = mapOf(
         "rem" to "Запомнить устройство (потом без кода)", "trusted" to "Доверенные устройства", "myfp" to "Ваш отпечаток", "none" to "—",
         "alertT" to "⚠ Проверка подлинности не пройдена", "alertQ" to "не смог подтвердить личность. Возможна подмена, соединение разорвано. Если на том устройстве переустановили программу, нажмите зелёную кнопку и сверьте код ещё раз.", "retrust" to "Он переустановил — сверить код", "ok" to "OK"),
     "en" to mapOf(
+        "nodirect" to "Could not connect directly: the network of one of you does not allow it (this happens with mobile operators and guest Wi-Fi). Audio and video never go through the server. Try another network: home Wi-Fi instead of mobile data or the other way round. Messages work as usual.", "gw" to "A call is not possible: you or the other person have no internet of your own, the link goes through a neighbor. Messages and location work this way, but a call needs a direct connection.", "gwIn" to "Someone called you, but a call is not possible: you have no internet of your own now, the link goes through a neighbor. Messages work as usual.", "ndShort" to "no direct link",
         "pcall" to "Call", "pmic" to "Walkie-talkie", "pcam" to "Video call", "pdel" to "Delete",
         "askQ" to "is calling you. Add to this conversation?", "bzwait" to "They are in a call now. Waiting to be added to the conversation…",
         "place" to "Location", "attPlace" to "📍 My location", "plWait" to "Finding where you are…", "plAcc" to "accuracy, m:", "plOpen" to "🗺 Open in Google Maps", "plSet" to "⚙ Open settings", "plHint" to "Indoors this can take up to a minute. Go near a window or outside.", "plOff" to "Location is turned off on this phone.", "plNoPerm" to "No location permission. Allow it in the app settings.", "plRough" to "Accuracy is still low. Wait: it will improve.",
         "t_near" to "Chats", "chats" to "Chats and groups", "nochats" to "No conversations yet. Tap a contact to write.", "conOn" to "Contacts online:", "of" to "of", "nearNew" to "Nearby, not in contacts", "today" to "Today", "yday" to "Yesterday", "you" to "You", "attShot" to "📷 Take a photo", "attMedia" to "🖼 Photos and videos", "attFile" to "📄 Choose a file", "camNo" to "Camera is unavailable", "noopen" to "Cannot open the file: it was deleted or no app can open it",
-        "viaGw" to "🌐 via a neighbor's internet", "dialT" to "Call by number", "dialH" to "+34 612 345 678", "dialGo" to "Find and call", "dbad" to "Unclear number. Enter it in full, for example +34 612 345 678.", "dcc" to "Enter the number with the country code (+34…) or set your own number under More: the code will be taken from it.", "dself" to "This is your own number.", "doff" to "This person is in your contacts but is offline now.", "dwait" to "Looking for the person with number", "dwait2" to "When they answer, we will offer to call. They are found only if they have Talk Wi-Fi and entered this number in it.", "myph" to "My phone number", "myphinfo" to "To let people find and call you by number, enter it with the country code. Your contacts will see it. There is no SMS check: everyone types their own number, so verify a new person by voice. These are calls between Talk Wi-Fi apps: regular phones and emergency services (112) cannot be called.", "phone" to "Phone number", "foundQ" to "answered your search by number. They typed the number themselves, there is no SMS check: make sure this is the right person.", "byQ" to "is looking for you by phone number. Add to contacts and allow calls?", "callnow" to "📞 Add and call", "book" to "From phone book",
+        "viaGw" to "🌐 via a neighbor's internet: messages only", "dialT" to "Call by number", "dialH" to "+34 612 345 678", "dialGo" to "Find and call", "dbad" to "Unclear number. Enter it in full, for example +34 612 345 678.", "dcc" to "Enter the number with the country code (+34…) or set your own number under More: the code will be taken from it.", "dself" to "This is your own number.", "doff" to "This person is in your contacts but is offline now.", "dwait" to "Looking for the person with number", "dwait2" to "When they answer, we will offer to call. They are found only if they have Talk Wi-Fi and entered this number in it.", "myph" to "My phone number", "myphinfo" to "To let people find and call you by number, enter it with the country code. Your contacts will see it. There is no SMS check: everyone types their own number, so verify a new person by voice. These are calls between Talk Wi-Fi apps: regular phones and emergency services (112) cannot be called.", "phone" to "Phone number", "foundQ" to "answered your search by number. They typed the number themselves, there is no SMS check: make sure this is the right person.", "byQ" to "is looking for you by phone number. Add to contacts and allow calls?", "callnow" to "📞 Add and call", "book" to "From phone book",
         "viaInet" to "🌐 via the internet",
         "inet" to "Internet connection",
-        "inetinfo" to "When a contact is not nearby, messages, calls and files go over the internet (mobile data too). Encrypted packets travel through the Talk Wi-Fi server (Cloudflare) or, if it is unavailable, public backup nodes (HiveMQ, EMQX). They cannot read them, but they see your IP address, sizes and times.",
+        "inetinfo" to "When a contact is not nearby, the app reaches them over the internet (mobile data too). The Talk Wi-Fi server (Cloudflare; backup nodes HiveMQ, EMQX) only introduces the devices and passes encrypted messages. Audio, video and files go directly between devices, never through the server. The server cannot read messages, but it sees your IP address, sizes and times.",
         "inet_on" to "🌐 Internet: connected",
         "inet_off" to "🌐 Internet: no link, connecting…",
         "reqT" to "👤 Contact request",
         "reqQ" to "wants to talk to you. Add to contacts? Anyone can type any name: if in doubt, compare the fingerprint.",
-        "f_wait" to "waiting for a link, will continue from here",
+        "f_wait" to "waiting for a direct link, will continue from here",
         "f_ask" to "waiting for the recipient to accept",
         "f_big" to "over 25 MB: waiting for a direct link or shared Wi-Fi",
         "relink" to "Connection lost, reconnecting…",
-        "viaNode" to "A direct connection failed: voice goes through a relay node, no video",
         "share" to "📤 Send my ID",
         "d_shade" to "Talk Wi-Fi stays in the notification shade. Tap Hide and turn the switch off there: calls and messages will keep arriving",
         "hide" to "Hide",
@@ -481,7 +481,7 @@ class MainActivity : ComponentActivity() {
                                         GButton({ editName = ct.name; editPh = ct.phone; phErr = false; editAddr = ct.addr }, kind = GKind.Light, contentPadding = PaddingValues(10.dp, 6.dp)) { Text("✏") }
                                         }
                                         if (r >= 0 && c.state == "idle") Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(14.dp, Alignment.End), verticalAlignment = Alignment.CenterVertically) {
-                                            for (m in listOf("a", "w", "v")) if (m != "v" || !c.isFar(ct.addr)) CallPic(m, t, { c.targetFor(ct.addr)?.let { c.ring(it, m) } }, 42.dp)
+                                            for (m in listOf("a", "w", "v")) if (m != "v" || !c.isFar(ct.addr)) CallPic(m, t, { c.targetFor(ct.addr)?.let { c.ring(it, m) } }, 42.dp, c.canTalk(ct.addr))
                                         }
                                     }
                                 }
@@ -670,6 +670,7 @@ class MainActivity : ComponentActivity() {
 
         // ---- диалоги ----
         placeFor?.let { to -> PlaceDialog(t, { placeFor = null }) { x -> placeFor = null; c.sendText(to, x) } }
+        c.callFail?.let { (nm, why) -> AlertDialog(onDismissRequest = { c.callFail = null }, title = { Text("📞 $nm") }, text = { Text(t[why]!!) }, confirmButton = { GButton({ c.callFail = null }) { Text("OK") } }) }
         c.verifyQ.firstOrNull()?.let { (_, name, digits) ->
             AlertDialog(onDismissRequest = {}, title = { Text(t["vt"]!!) },
                 text = { Column { Text(name); Text(t["vq"]!!); Text(digits, style = MaterialTheme.typography.headlineLarge)
@@ -796,7 +797,6 @@ fun CallPanel(t: Map<String, String>, video: Boolean, full: Boolean, onSize: () 
             color = if (c.talking) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
         ) { Box(contentAlignment = Alignment.Center) { Text(if (c.talking) t["speak"]!! else t["hold"]!!, color = MaterialTheme.colorScheme.onPrimary, style = MaterialTheme.typography.titleMedium) } }
     }
-    if (c.viaNode) Text(t["viaNode"]!!, style = MaterialTheme.typography.bodySmall)
     if (c.state == "talk") CallButtons(t)
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         GButton({ c.endCall(true) }, Modifier.weight(1.4f), kind = GKind.Red) { Text(t["hang"]!!, maxLines = 1) }

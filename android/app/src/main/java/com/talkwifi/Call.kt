@@ -125,13 +125,12 @@ class Call(
         pc.getStats { rep -> ui { qBusy = false; if (!closed) try { judge(rep, peers, seeing, info) } catch (e: Exception) { } } }
     }
     private fun judge(rep: RTCStatsReport, peers: Int, seeing: Boolean, info: (String, Double) -> Unit) {
-        var out: Map<String, Any>? = null; var inn: Map<String, Any>? = null; var ms: Map<String, Any>? = null; var relay = false; val all = rep.statsMap; val now = System.currentTimeMillis()
+        var out: Map<String, Any>? = null; var inn: Map<String, Any>? = null; var ms: Map<String, Any>? = null; val all = rep.statsMap; val now = System.currentTimeMillis()
         fun num(m: Map<String, Any>?, k: String) = (m?.get(k) as? Number)?.toDouble() ?: 0.0
         all.values.forEach { s -> val m = s.members; when (s.type) {
             "outbound-rtp" -> if (m["kind"] == "video") out = m
             "inbound-rtp" -> if (m["kind"] == "video") inn = m
             "media-source" -> if (m["kind"] == "video") ms = m
-            "candidate-pair" -> if (m["nominated"] == true && m["state"] == "succeeded") relay = listOf("localCandidateId", "remoteCandidateId").any { all[m[it] as? String ?: ""]?.members?.get("candidateType") == "relay" }
         } }
         var text = ""
         if (seeing && inn != null && bad == 0L) {                      // собеседник должен знать, если до нас доходит меньше 30
@@ -140,7 +139,7 @@ class Call(
         } else seenAt = 0
         val src = num(ms, "framesPerSecond"); val h = minOf(num(ms, "width"), num(ms, "height")).toInt()
         if (cam() == null || out == null || h <= 0 || bad > 0) { q = null; info(text, 0.0); return }
-        info(text, src); val first = q == null; val set = (q ?: SendQ().also { q = it }).tick(src, num(out, "framesPerSecond"), if (now - rxAt < 7000) rx else null, h, peers, relay) ?: return
+        info(text, src); val first = q == null; val set = (q ?: SendQ().also { q = it }).tick(src, num(out, "framesPerSecond"), if (now - rxAt < 7000) rx else null, h, peers) ?: return
         val s = video()?.sender ?: return; val p = s.parameters; if (p.encodings.isEmpty()) { q = null; return }
         p.degradationPreference = RtpParameters.DegradationPreference.MAINTAIN_FRAMERATE
         p.encodings[0].let { it.scaleResolutionDownBy = set.scale; it.maxBitrateBps = set.rate; it.maxFramerate = 30 }; if (!s.setParameters(p)) q = null

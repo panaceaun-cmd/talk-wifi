@@ -2,7 +2,7 @@
 /* Окно Talk Wi-Fi: список рядом, контакты, чат, звонки (WebRTC). Всё, что приходит от других устройств, выводится как текст (не как HTML). */
 const T = {
   ru: { tagline: 'Чат, звонки и файлы: рядом без интернета, далеко — через интернет',
-viaGw: "через интернет соседа",
+viaGw: "через интернет соседа: только сообщения",
     dialT: "Позвонить по номеру",
     dialH: "+34 612 345 678",
     dialGo: "Найти и позвонить",
@@ -47,15 +47,18 @@ pcall: "Позвонить",
     pmic: "Рация",
     pcam: "Видеозвонок",
     pdel: "Удалить",
+nodirect: "Соединиться напрямую не удалось: сеть одного из вас этого не пускает (так бывает у мобильных операторов и в гостевом Wi-Fi). Через сервер звук и видео не идут. Попробуйте с другой сети: домашнего Wi-Fi вместо мобильного интернета или наоборот. Сообщения доходят как обычно.",
+    gw: "Звонок невозможен: у вас или у собеседника нет своего интернета, связь идёт через соседа. Так работают сообщения и местоположение, а для разговора нужна прямая связь.",
+    gwIn: "Вам звонили, но разговор невозможен: у вас сейчас нет своего интернета, связь идёт через соседа. Сообщения доходят как обычно.",
+    ndShort: "нет прямой связи",
     viaInet: "через интернет",
-    viaNode: "Соединиться напрямую через интернет не удалось: голос идёт через узел связи, без видео",
     inet: "Связь через интернет",
-    inetinfo: "Когда контакт не рядом, сообщения, звонки и файлы идут через интернет. Зашифрованные пакеты передаёт сервер Talk Wi-Fi (Cloudflare), а если он недоступен — запасные общедоступные узлы (HiveMQ, EMQX). Прочитать их они не могут, но видят ваш IP-адрес, размер и время.",
+    inetinfo: "Когда контакт не рядом, программа связывается с ним через интернет. Сервер Talk Wi-Fi (Cloudflare; запасные узлы — HiveMQ, EMQX) только знакомит устройства и передаёт зашифрованные сообщения. Звук, видео и файлы идут напрямую между устройствами, через сервер — никогда. Сервер не может прочитать сообщения, но видит ваш IP-адрес, размер и время.",
     inet_on: "🌐 интернет: на связи",
     inet_off: "🌐 интернет: нет связи, подключаемся…",
     reqT: "👤 Запрос в контакты",
     reqQ: "хочет общаться с вами. Добавить в контакты? Имя мог написать кто угодно: если сомневаетесь, сверьте отпечаток.",
-    f_wait: "ждём связь, продолжим с этого места",
+    f_wait: "ждём прямую связь, продолжим с этого места",
     f_ask: "ждём согласия получателя",
     f_big: "больше 25 МБ: ждём прямую связь или общий Wi-Fi",
     f_cancel: "Отменить передачу", nick: 'Ваш ник', go: 'Войти', near: 'Рядом', empty: 'Никого нет рядом…', tab_con: 'Контакты', tab_more: 'Ещё',
@@ -77,7 +80,7 @@ pcall: "Позвонить",
     filein: 'хочет отправить файл', openf: '📂 Папка с файлами', photo: '📷 Фото', rmphoto: 'Убрать фото', myqr: 'Мой QR-код: отсканируйте его телефоном (Контакты → ＋ Контакт → Сканировать)', micErr: 'Нет доступа к микрофону. Проверьте, что он подключён и разрешён: Параметры Windows → Конфиденциальность → Микрофон.', from: 'Звонит',
     relay: 'Работать как ретранслятор', relayinfo: 'Компьютер передаёт чужие зашифрованные пакеты дальше, чтобы сообщения и звонки доходили до тех, кто далеко, и делится интернетом программы с теми рядом, у кого его нет. Прочитать их он не может.', relayed: 'Передано через вас, КБ', auto: 'Запускать вместе с Windows (значок возле часов)', nosleep: 'Не давать компьютеру уснуть, пока он включён в розетку (спящий не примет звонок)', trayinfo: 'Крестик прячет окно в значок возле часов: звонки и сообщения продолжают приходить. Полный выход — правой кнопкой по значку → «Выйти».', quit: '⏻ Отключиться от сети' },
   en: { tagline: 'Chat, calls and files: offline nearby, over the internet far away',
-viaGw: "via a neighbor's internet",
+viaGw: "via a neighbor's internet: messages only",
     dialT: "Call by number",
     dialH: "+34 612 345 678",
     dialGo: "Find and call",
@@ -122,15 +125,18 @@ pcall: "Call",
     pmic: "Walkie-talkie",
     pcam: "Video call",
     pdel: "Delete",
+nodirect: "Could not connect directly: the network of one of you does not allow it (this happens with mobile operators and guest Wi-Fi). Audio and video never go through the server. Try another network: home Wi-Fi instead of mobile data or the other way round. Messages work as usual.",
+    gw: "A call is not possible: you or the other person have no internet of your own, the link goes through a neighbor. Messages and location work this way, but a call needs a direct connection.",
+    gwIn: "Someone called you, but a call is not possible: you have no internet of your own now, the link goes through a neighbor. Messages work as usual.",
+    ndShort: "no direct link",
     viaInet: "via the internet",
-    viaNode: "A direct internet connection failed: voice goes through a relay node, no video",
     inet: "Internet connection",
-    inetinfo: "When a contact is not nearby, messages, calls and files go over the internet. Encrypted packets travel through the Talk Wi-Fi server (Cloudflare) or, if it is unavailable, public backup nodes (HiveMQ, EMQX). They cannot read them, but they see your IP address, sizes and times.",
+    inetinfo: "When a contact is not nearby, the app reaches them over the internet. The Talk Wi-Fi server (Cloudflare; backup nodes HiveMQ, EMQX) only introduces the devices and passes encrypted messages. Audio, video and files go directly between devices, never through the server. The server cannot read messages, but it sees your IP address, sizes and times.",
     inet_on: "🌐 internet: connected",
     inet_off: "🌐 internet: no link, connecting…",
     reqT: "👤 Contact request",
     reqQ: "wants to talk to you. Add to contacts? Anyone can type any name: if in doubt, compare the fingerprint.",
-    f_wait: "waiting for a link, will continue from here",
+    f_wait: "waiting for a direct link, will continue from here",
     f_ask: "waiting for the recipient to accept",
     f_big: "over 25 MB: waiting for a direct link or shared Wi-Fi",
     f_cancel: "Cancel transfer", nick: 'Your nickname', go: 'Start', near: 'Nearby', empty: 'Nobody nearby…', tab_con: 'Contacts', tab_more: 'More',
@@ -203,7 +209,7 @@ function loginView() {
 }
 const ICONS = { a: '📞', w: '🎙', v: '🎥' };
 function callButtons(addr, link, name) {
-  return ['a', 'w', 'v'].map((m) => callPic(m, (e) => { e.stopPropagation(); if (link) ring(addr, link.id, name, m); }, { disabled: !link || !!call || (m === 'v' && isFar(addr)) }));
+  return ['a', 'w', 'v'].map((m) => callPic(m, (e) => { e.stopPropagation(); if (link) ring(addr, link.id, name, m); }, { disabled: !link || !!call || isGw(addr) || (m === 'v' && isFar(addr)) }));
 }
 function tabsBar() {
   const un = Object.keys(S.unread).length;
@@ -223,7 +229,7 @@ function nearTab() {
     return h('div', { class: 'card click chatrow', onclick: () => openChat(k) }, g ? h('div', { class: 'face' }, h('div', { class: 'avatar' }, '👥'), h('i', { class: 'dot' + (on ? ' on' : '') })) : face(k, nameOf(k), on),
       h('div', { class: 'grow', style: 'min-width:0' }, h('div', { class: 'nm' }, g ? g.name : nameOf(k)), h('div', { class: 'sub last' }, m ? (m.m ? (m.s ? MARK[m.s].trim() + ' ' : '') + t('you') + ': ' : '') + plain(m) : g ? g.members.map((x) => x.name).join(', ') : '')),
       h('div', { class: 'when' }, m ? (dayOf(m.t) === dayOf(Date.now()) ? fmtTime(m.t) : dayName(m.t)) : '', badge(k)),
-      g ? callPic('a', (e) => { e.stopPropagation(); ringGroup(g.id, 'a'); }, { disabled: !on || !!call }) : callPic('a', (e) => { e.stopPropagation(); const l = linkTo(k); if (l) ring(k, l.id, nameOf(k), 'a'); }, { disabled: !link || !!call }));
+      g ? callPic('a', (e) => { e.stopPropagation(); ringGroup(g.id, 'a'); }, { disabled: !on || !!call }) : callPic('a', (e) => { e.stopPropagation(); const l = linkTo(k); if (l) ring(k, l.id, nameOf(k), 'a'); }, { disabled: !link || !!call || isGw(k) }));
   };
   return h('div', { class: 'scroll', id: 'scroll' },
     S.contacts.length ? [h('h3', null, `👤 ${t('conOn')} ${S.contacts.filter((c) => c.online).length} ${t('of')} ${S.contacts.length}`),
@@ -368,6 +374,7 @@ function dialogs() {
   if (S.offer) out.push(dialog('📎 ' + S.offer.from + ' ' + t('filein'), h('p', null, S.offer.name + ' · ' + sizeOf(S.offer.size)), [btn(t('no'), 'red', () => cmd('offer', { accept: false })), btn(t('yes'), 'green', () => cmd('offer', { accept: true }))]));
   if (S.request) out.push(dialog(t('reqT'), h('div', null, h('p', null, '«' + S.request.n + '» ' + (S.request.ph ? '(' + S.request.ph + ') ' : '') + t(S.request.found ? 'foundQ' : S.request.by ? 'byQ' : 'reqQ')), h('p', { class: 'note' }, S.request.fp)), [btn(t('no'), 'red', () => cmd('request', { accept: false })), btn(t(S.request.found && S.request.call ? 'callnow' : 'yes'), 'green', () => cmd('request', { accept: true }))]));
   if (ui.micErr) out.push(dialog('🎤', h('p', null, t('micErr')), [btn(t('ok'), 'green', close('micErr', false))]));
+  if (callFail) out.push(dialog('📞 ' + callFail.name, h('p', null, t(callFail.why)), [btn(t('ok'), 'green', () => { callFail = null; render(); })]));
   if (S.alert) out.push(dialog(t('alertT'), h('p', null, '«' + S.alert + '» ' + t('alertQ')), [btn(t('cancel'), 'light', () => cmd('dismissAlert')), btn(t('retrust'), 'green', () => cmd('retrust'))]));
   if (S.verify) out.push(dialog(t('vt'), h('div', null, h('div', null, S.verify.name), h('div', null, t('vq')), h('div', { class: 'digits' }, S.verify.digits),
     h('label', null, h('input', { type: 'checkbox', checked: ui.remember, onchange: (e) => { ui.remember = e.target.checked; } }), ' ' + t('rem'))),

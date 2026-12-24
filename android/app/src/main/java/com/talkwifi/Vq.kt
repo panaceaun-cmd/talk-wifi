@@ -16,9 +16,9 @@ class SendQ {
     private var low = 0; private var good = 0; private var age = 0; private var now = 0; private var up = false; private var dark = false; private var base = 0.0; private var pr: Probe? = null
     private val wait = HashMap<Int, Wait>()
     /** src — кадров даёт камера, out — уходит от нас, rx — видит собеседник (null — не жалуется), h — высота картинки камеры. Возвращает новые настройки или null. */
-    fun tick(src: Double, out: Double, rx: Double?, h: Int, peers: Int = 1, relay: Boolean = false): Set? {
+    fun tick(src: Double, out: Double, rx: Double?, h: Int, peers: Int = 1): Set? {
         if (h <= 0) return null; now += 2; age += 2; val last = H.size - 1; val old = lvl
-        val cap = minOf(h, if (relay) 720 else 9999, if (peers > 2) 720 else if (peers > 1) 1080 else 9999); val top = H.indexOfFirst { it <= cap }.let { if (it < 0) last else it }      // нескольким собеседникам и через ретранслятор — скромнее
+        val cap = minOf(h, if (peers > 2) 720 else if (peers > 1) 1080 else 9999); val top = H.indexOfFirst { it <= cap }.let { if (it < 0) last else it }      // нескольким собеседникам — скромнее
         if (lvl < top) { lvl = top; age = 0; up = false }
         if (src >= 27) { dark = false; pr = null }
         if (lvl == old && age > 4) {
@@ -37,7 +37,7 @@ class SendQ {
         }
         if (lvl == old) return null; low = 0; good = 0; age = 0
         val to = if (lvl == top) cap else H[lvl]                 // у камеры 480 строк не превращаем их зря в 360
-        return Set(to, maxOf(1.0, h.toDouble() / to), minOf(RATE[lvl], if (relay) 2_500_000 else Int.MAX_VALUE))
+        return Set(to, maxOf(1.0, h.toDouble() / to), RATE[lvl])
     }
 }
 /** Камера сама не даёт 30 кадров: пробуем её размер поменьше; не помогло (просто темно) — возвращаем лучший. */

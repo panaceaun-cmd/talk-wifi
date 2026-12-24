@@ -14,7 +14,13 @@ class IceCandidate(@JvmField val sdpMid: String, @JvmField val sdpMLineIndex: In
 class SessionDescription(@JvmField val type: Type, @JvmField val description: String) { enum class Type { OFFER, ANSWER } }
 interface SdpObserver { fun onCreateSuccess(d: SessionDescription); fun onSetSuccess(); fun onCreateFailure(e: String?); fun onSetFailure(e: String?) }
 class MediaConstraints { @JvmField val mandatory = ArrayList<KeyValuePair>(); class KeyValuePair(a: String, b: String) }
-class DataChannel { enum class State { CONNECTING, OPEN, CLOSING, CLOSED }; class Init; class Buffer(@JvmField val data: java.nio.ByteBuffer, @JvmField val binary: Boolean); interface Observer { fun onBufferedAmountChange(n: Long); fun onStateChange(); fun onMessage(b: Buffer) }; fun registerObserver(o: Observer) {}; fun unregisterObserver() {}; fun state() = State.CONNECTING; fun send(b: Buffer) = true; fun close() {} }
+/** Имитация прямого канала: обычное соединение внутри машины. «Описание» — это «FAKE порт». -Dtw.nodirect=1 — сети не пускают напрямую. */
+class DataChannel { enum class State { CONNECTING, OPEN, CLOSING, CLOSED }; class Init; class Buffer(@JvmField val data: java.nio.ByteBuffer, @JvmField val binary: Boolean); interface Observer { fun onBufferedAmountChange(n: Long); fun onStateChange(); fun onMessage(b: Buffer) }
+  @Volatile private var o: Observer? = null; @Volatile private var st = State.CONNECTING; private var sk: java.net.Socket? = null; private val out = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r).apply { isDaemon = true } }
+  fun registerObserver(x: Observer) { o = x }; fun unregisterObserver() { o = null }; fun state() = st
+  fun send(b: Buffer): Boolean { val x = ByteArray(b.data.remaining()); b.data.get(x); out.execute { try { sk!!.getOutputStream().apply { write(x); write(10) } } catch (e: Exception) { } }; return true }
+  fun close() { st = State.CLOSED; try { sk?.close() } catch (e: Exception) { } }
+  fun run(s: java.net.Socket) { sk = s; st = State.OPEN; o?.onStateChange(); Thread { try { val r = s.getInputStream().bufferedReader(); while (true) { val l = r.readLine() ?: break; while (o == null && st == State.OPEN) Thread.sleep(5); o?.onMessage(Buffer(java.nio.ByteBuffer.wrap(l.toByteArray()), false)) } } catch (e: Exception) { }; st = State.CLOSED; o?.onStateChange() }.apply { isDaemon = true }.start() } }
 class PeerConnection {
   enum class SdpSemantics { UNIFIED_PLAN }
   enum class ContinualGatheringPolicy { GATHER_CONTINUALLY }
@@ -25,17 +31,18 @@ class PeerConnection {
   interface Observer { fun onIceCandidate(c: IceCandidate); fun onIceConnectionChange(s: IceConnectionState); fun onTrack(t: RtpTransceiver) {}; fun onAddTrack(r: RtpReceiver, s: Array<out MediaStream>) {}; fun onSignalingChange(s: SignalingState); fun onIceConnectionReceivingChange(b: Boolean); fun onIceGatheringChange(s: IceGatheringState); fun onIceCandidatesRemoved(c: Array<out IceCandidate>); fun onAddStream(s: MediaStream); fun onRemoveStream(s: MediaStream); fun onDataChannel(d: DataChannel); fun onRenegotiationNeeded() }
   val transceivers: List<RtpTransceiver> = ArrayList()
   fun addTransceiver(t: MediaStreamTrack.MediaType, i: RtpTransceiver.RtpTransceiverInit) = RtpTransceiver()
-  fun createDataChannel(n: String, i: DataChannel.Init) = DataChannel()
+  var obs: Observer? = null; private var srv: java.net.ServerSocket? = null; private var port = 0; private var ch: DataChannel? = null
+  fun createDataChannel(n: String, i: DataChannel.Init): DataChannel { val d = DataChannel(); ch = d; val s = java.net.ServerSocket(0, 1, java.net.InetAddress.getByName("127.0.0.1")); srv = s; Thread { try { d.run(s.accept()) } catch (e: Exception) { } }.apply { isDaemon = true }.start(); return d }
   fun setConfiguration(c: RTCConfiguration) = true
   fun addTrack(t: MediaStreamTrack, l: List<String>) {}
-  fun createOffer(o: SdpObserver, c: MediaConstraints) {}
-  fun createAnswer(o: SdpObserver, c: MediaConstraints) {}
-  fun setLocalDescription(o: SdpObserver, d: SessionDescription) {}
-  fun setRemoteDescription(o: SdpObserver, d: SessionDescription) {}
+  fun createOffer(o: SdpObserver, c: MediaConstraints) { srv?.let { o.onCreateSuccess(SessionDescription(SessionDescription.Type.OFFER, "FAKE ${it.localPort}")) } }
+  fun createAnswer(o: SdpObserver, c: MediaConstraints) { if (port > 0) o.onCreateSuccess(SessionDescription(SessionDescription.Type.ANSWER, "FAKE 0")) }
+  fun setLocalDescription(o: SdpObserver, d: SessionDescription) { if (port > 0 && System.getProperty("tw.nodirect") == null) { val p = port; port = 0; Thread { try { val s = java.net.Socket("127.0.0.1", p); val c = DataChannel(); ch = c; c.run(s); obs?.onDataChannel(c) } catch (e: Exception) { } }.start() } }
+  fun setRemoteDescription(o: SdpObserver, d: SessionDescription) { if (d.description.startsWith("FAKE ")) { port = d.description.substring(5).trim().toInt(); o.onSetSuccess() } }
   fun addIceCandidate(c: IceCandidate) = true
-  fun close() {}
+  fun close() { ch?.close(); try { srv?.close() } catch (e: Exception) { } }
   fun getStats(c: RTCStatsCollectorCallback) {}
   fun setBitrate(a: Int?, b: Int?, c: Int?) = true
   fun dispose() {}
 }
-class PeerConnectionFactory { fun createPeerConnection(c: PeerConnection.RTCConfiguration, o: PeerConnection.Observer): PeerConnection? = PeerConnection() }
+class PeerConnectionFactory { fun createPeerConnection(c: PeerConnection.RTCConfiguration, o: PeerConnection.Observer): PeerConnection? = PeerConnection().also { it.obs = o } }

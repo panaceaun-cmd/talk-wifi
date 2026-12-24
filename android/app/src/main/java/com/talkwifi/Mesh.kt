@@ -243,9 +243,10 @@ class Mesh(private val net: Net, private val main: Handler, private val contacts
         if (j.optString("t") in listOf("chat", "wipe")) { pending.getOrPut(dst) { ArrayDeque() }.let { if (it.size < 50) it.add(plain) }; until[dst] = now() + 90000 }
         pump(dst)
     }
+    /** Голос — только напрямую и по цепочке устройств рядом. Через сервер он не идёт никогда. */
     fun sendAudio(dst: String, frame: ByteArray) {
         val st = sess[dst] ?: return
-        if (st.authed && route(dst) != null) sendEnc(dst, st, byteArrayOf('A'.code.toByte()) + frame, true)
+        if (st.authed && near(dst) != null) sendEnc(dst, st, byteArrayOf('A'.code.toByte()) + frame, true)
     }
 
     /** Показать контактов, до которых есть защищённый путь, в общем списке устройств как «m:адрес». */

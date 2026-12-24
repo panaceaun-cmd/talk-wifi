@@ -6,9 +6,9 @@ const VQ_H = [2160, 1440, 1080, 720, 540, 360, 270, 180], VQ_RATE = [18e6, 11e6,
 class SendQ {
   constructor() { this.lvl = -1; this.low = 0; this.good = 0; this.wait = {}; this.age = 0; this.now = 0; this.up = false; this.dark = false; this.base = 0; this.pr = null; }
   /** src — кадров даёт камера, out — уходит от нас, rx — видит собеседник (null — не жалуется), h — высота картинки камеры. Возвращает новые настройки или null. */
-  tick({ src, out, rx, h, peers = 1, relay = false }) {
+  tick({ src, out, rx, h, peers = 1 }) {
     if (!h) return null; this.now += 2; this.age += 2; const last = VQ_H.length - 1, old = this.lvl;
-    const cap = Math.min(h, relay ? 720 : 9999, peers > 2 ? 720 : peers > 1 ? 1080 : 9999), f = VQ_H.findIndex((x) => x <= cap), top = f < 0 ? last : f;      // нескольким собеседникам и через ретранслятор — скромнее
+    const cap = Math.min(h, peers > 2 ? 720 : peers > 1 ? 1080 : 9999), f = VQ_H.findIndex((x) => x <= cap), top = f < 0 ? last : f;      // нескольким собеседникам — скромнее
     if (this.lvl < top) { this.lvl = top; this.age = 0; this.up = false; }
     if (src >= 27) { this.dark = false; this.pr = null; }
     if (this.lvl === old && this.age > 4) {
@@ -26,7 +26,7 @@ class SendQ {
       } else { this.low = 0; this.good += 2; const w = this.wait[this.lvl - 1]; if (this.good >= 12) { this.up = this.lvl > top && (!w || this.now >= w.t); if (this.up) this.lvl--; } }      // стало лучше — осторожно пробуем выше
     }
     if (this.lvl === old) return null; this.low = this.good = this.age = 0; const to = this.lvl === top ? cap : VQ_H[this.lvl];                              // у камеры 480 строк не превращаем их зря в 360
-    return { height: to, scale: Math.max(1, h / to), rate: Math.min(VQ_RATE[this.lvl], relay ? 25e5 : 1e9) };
+    return { height: to, scale: Math.max(1, h / to), rate: VQ_RATE[this.lvl] };
   }
 }
 /** Камера сама не даёт 30 кадров: пробуем её размер поменьше; не помогло (просто темно) — возвращаем лучший. */

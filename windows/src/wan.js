@@ -66,18 +66,16 @@ class Mqtt extends EventEmitter {
     const k = h >> 4;
     if (k === 2) {
       if (p[1] !== 0) { this.sock.destroy(); return; }
-      clearTimeout(this.dead); this.up = true; this.wait = 1000; this.ka = setInterval(() => { this._ping(8000); this._ice(); }, 25000);
+      clearTimeout(this.dead); this.up = true; this.wait = 1000; this.ka = setInterval(() => this._ping(8000), 25000);
       // Метка самому себе: всё, что пришло раньше неё, лежало на узле, пока нас не было. Из такого берём только «конверты», а старые вызовы и сигналы — нет.
       this.mark = 'tw1/m/' + crypto.randomBytes(12).toString('hex'); this._sub([...this.topics, this.mark]); this._w(frame(0x30, str(this.mark))); this.liveT = setTimeout(() => this._live(), 4000);
     } else if (k === 3 && p.length >= 2) {
       const tl = p.readUInt16BE(0); let o = 2 + tl; const topic = p.toString('utf8', 2, o);
       if (h & 6) { this._w(Buffer.concat([Buffer.from([0x40, 2]), p.subarray(o, o + 2)])); o += 2; }
-      if (topic === this.mark) this._live(); else if (topic === 'tw1/ice') { try { this.emit('ice', JSON.parse(p.toString('utf8', o))); } catch (e) { /* мусор */ } } else this.emit('msg', topic, p.subarray(o), this.live);
+      if (topic === this.mark) this._live(); else this.emit('msg', topic, p.subarray(o), this.live);
     }
   }
-  _live() { if (this.live || !this.up) return; this.live = true; clearTimeout(this.liveT); this._w(frame(0xa2, this._id(), str(this.mark))); this._ice(); this.emit('state'); }
-  /** Временный пропуск к ретранслятору видео: только на своём сервере, действует 6 часов, обновляем через 5. */
-  _ice() { if (this.kind[0] !== 'w' || !this.live || Date.now() - (this.iceAt || 0) < 5 * 3600 * 1000) return; this.iceAt = Date.now(); this._w(frame(0x30, str('tw1/ice'))); }
+  _live() { if (this.live || !this.up) return; this.live = true; clearTimeout(this.liveT); this._w(frame(0xa2, this._id(), str(this.mark))); this.emit('state'); }
   _sub(l) { for (let i = 0; i < l.length; i += 20) this._w(frame(0x82, this._id(), ...l.slice(i, i + 20).flatMap((t) => [str(t), Buffer.from([1])]))); }
   setTopics(want) {
     const add = [...want].filter((t) => !this.topics.has(t)), del = [...this.topics].filter((t) => !want.has(t)); this.topics = new Set(want); if (!this.up) return;
@@ -105,8 +103,8 @@ class Wan extends EventEmitter {
   /** contacts() -> { адрес: { ek } }; событие 'packet' (адрес, пакет, свежий), 'request' (конверт), 'state'. */
   constructor({ encPriv, me, contacts, id, servers }) {
     super(); Object.assign(this, { encPriv, me, contacts }); this.pairs = new Map(); this.byTopic = new Map(); this.last = new Map();
-    this.ice = []; this.iceT = 0; this.inbox = Wan.inboxOf(me); this.nodes = (servers || SERVERS).map((u) => new Mqtt(u, id)); this.near = new Near(this); this.list = [...this.nodes, this.near]; this.number = ''; this.guest = new Set();
-    this.list.forEach((c) => { c.on('state', () => { if (!c.up) this.last.forEach((l) => l.delete(c)); if (c !== this.near) this.near.check(); this.emit('state'); }); c.on('ice', (j) => { const l = (Array.isArray(j.iceServers) ? j.iceServers : []).filter((x) => x && x.username).map((x) => ({ urls: [].concat(x.urls).filter((u) => /^turns?:/.test(u) && !/:53[?]?/.test(u)), username: String(x.username), credential: String(x.credential) })); if (l.length) { this.ice = l; this.iceT = Date.now(); } this.emit('state'); }); c.on('msg', (t, b, live) => this._in(c, t, b, live)); });
+    this.inbox = Wan.inboxOf(me); this.nodes = (servers || SERVERS).map((u) => new Mqtt(u, id)); this.near = new Near(this); this.list = [...this.nodes, this.near]; this.number = ''; this.guest = new Set();
+    this.list.forEach((c) => { c.on('state', () => { if (!c.up) this.last.forEach((l) => l.delete(c)); if (c !== this.near) this.near.check(); this.emit('state'); }); c.on('msg', (t, b, live) => this._in(c, t, b, live)); });
   }
   static inboxOf(addr) { return 'tw1/i/' + crypto.createHash('sha256').update('tw-inbox|' + addr).digest('hex').slice(0, 40); }
   /** Есть ли свой интернет; иначе — через соседа. */

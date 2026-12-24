@@ -44,6 +44,7 @@ const addr = (x) => x.c.me; const texts = (x, k) => (x.c.d.chats[k] || []).map((
   for (let i = 0; i < 25; i++) A.c.cmd('voice', { addrs: [addr(V)], data: enc.encode(pcm) });
   await until(() => V.voice.length === 25); const back = Adpcm.decode(new Uint8Array(V.voice[24].data)); let err = 0; for (let i = 0; i < 640; i++) err += Math.abs(back[i] - pcm[i]);
   assert(err / 640 < 900, 'голос искажён: ' + err / 640); console.log('OK голос через цепочку, средняя ошибка', Math.round(err / 640), 'из 9000');
+  A.c.cmd('chat', { addr: addr(V), text: '📍 https://www.google.com/maps/search/?api=1&query=39.8890000,-0.0850000 ±12' }); await until(() => texts(V, addr(A)).some((x) => x.startsWith('📍'))); assert.strictEqual(A.c._way(addr(V)), null, 'файлы по цепочке не идут'); assert.strictEqual(A.c._way(addr(B)), 'lan'); console.log('OK координаты через цепочку; файл ждёт прямой связи');
   // ---- группа ----
   A.c.cmd('addContactNearby', { id: id(B) }); const gid = A.c.cmd('createGroup', { name: 'Семья', sel: [addr(B), addr(V)] });
   await until(() => B.c.d.groups[gid] && V.c.d.groups[gid]);

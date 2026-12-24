@@ -188,7 +188,8 @@ class Mesh {
     }
     this.pump(dst);
   }
-  sendAudio(dst, frame) { const st = this.sess.get(dst); if (st && st.authed && this.route(dst)) this._sendEnc(dst, st, 0x41, frame, { bulk: true }); }
+  /** Голос — только напрямую и по цепочке устройств рядом. Через сервер он не идёт никогда. */
+  sendAudio(dst, frame) { const st = this.sess.get(dst); if (st && st.authed && this.near(dst)) this._sendEnc(dst, st, 0x41, frame, { bulk: true }); }
 
   /** Контакты, до которых есть защищённый путь, попадают в список подключённых как «m:адрес». */
   refresh() {

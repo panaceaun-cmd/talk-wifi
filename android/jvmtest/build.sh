@@ -49,6 +49,7 @@ fun main() {
       "add" -> c.addContactNearby(c.directId(j.getString("a"))!!).toString()
       "ring" -> { c.ring(c.targetFor(j.getString("a"))!!, j.getString("m")); "ok" }
       "answer" -> { c.acceptRing(); "ok" }
+      "clrf" -> { c.callFail = null; "ok" }
       "end" -> { c.endCall(true); "ok" }
       "group" -> { val a = j.getJSONArray("s"); c.createGroup(j.getString("n"), (0 until a.length()).map { a.getString(it) }); c.groups.keys.first() }
       "ringg" -> { c.ringGroup(c.groups[j.getString("g")]!!, "a"); "ok" }
@@ -79,7 +80,7 @@ fun main() {
       "refresh" -> { c.refreshLinks(); "ok" }
       "quit" -> { kotlin.system.exitProcess(0) }
       else -> JSONObject().put("id", c.myId()).put("me", c.myAddr).put("verify", c.verifyQ.firstOrNull()?.third ?: "").put("state", c.state).put("mode", c.mode).put("ring", c.ringFrom != null).put("gring", c.ringGid ?: "").put("offer", c.offerIn?.name ?: "")
-        .put("conn", JSONArray(c.net?.connected?.toList() ?: listOf<String>())).put("addrs", JSONArray(c.net?.linkAddr?.values?.toList() ?: listOf<String>())).put("groups", JSONArray(c.groups.keys.toList())).put("peersIn", c.peersIn).put("gcall", c.gcall ?: "").put("inv", c.invited.size).put("note", c.callNote).put("req", c.reqs.firstOrNull()?.name ?: "").put("how", c.reqs.firstOrNull()?.how ?: "").put("gw", c.viaGw).put("ask", c.asks.firstOrNull()?.name ?: "").put("busy", c.peerBusy).put("people", JSONArray(c.people())).put("look", c.look.size).put("tel", JSONObject(c.contacts.mapValues { it.value.phone })).put("inet", c.inetUp).put("reach", JSONObject(c.contacts.keys.associateWith { c.reach(it) })).put("node", c.viaNode).put("xf", JSONArray(c.xfers.map { JSONObject().put("pos", it.pos).put("st", c.files!!.st(it)).put("n", it.name) })).put("cam", c.camOn).put("tmp", c.groups.values.count { it.tmp })
+        .put("conn", JSONArray(c.net?.connected?.toList() ?: listOf<String>())).put("addrs", JSONArray(c.net?.linkAddr?.values?.toList() ?: listOf<String>())).put("groups", JSONArray(c.groups.keys.toList())).put("peersIn", c.peersIn).put("gcall", c.gcall ?: "").put("inv", c.invited.size).put("note", c.callNote).put("req", c.reqs.firstOrNull()?.name ?: "").put("how", c.reqs.firstOrNull()?.how ?: "").put("gw", c.viaGw).put("ask", c.asks.firstOrNull()?.name ?: "").put("busy", c.peerBusy).put("people", JSONArray(c.people())).put("look", c.look.size).put("tel", JSONObject(c.contacts.mapValues { it.value.phone })).put("inet", c.inetUp).put("reach", JSONObject(c.contacts.keys.associateWith { c.reach(it) })).put("nlog", JSONArray(Notifs.log.toList())).put("fail", c.callFail?.second ?: "").put("xf", JSONArray(c.xfers.map { JSONObject().put("pos", it.pos).put("st", c.files!!.st(it)).put("n", it.name) })).put("cam", c.camOn).put("tmp", c.groups.values.count { it.tmp })
         .put("vgot", RelayVoice.last?.got ?: 0).put("vpeak", RelayVoice.last?.peak ?: 0).put("log", JSONArray(c.callLog.map { it.dir + ":" + it.mode }))
         .put("chat", if (j.has("k")) JSONArray(c.chat(j.getString("k")).toList().map { it.text + (if (it.mid.isNotEmpty()) c.status(it.mid) else "") }) else JSONArray()).toString()
     } }) } catch (e: Throwable) { o.put("e", (e.cause ?: e).toString()) }

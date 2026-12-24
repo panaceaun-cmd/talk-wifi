@@ -21,6 +21,7 @@
 ## Проверка интернет-режима
 - `node windows/test/wan_test.js` — ядро Windows через свой узел `test/broker.js` (обрывы, докачка); `npm run test:e2e:wan` — настоящие окна; `android/jvmtest/inet.js` — ядро Android ↔ Windows. `REAL=1` — настоящие узлы (из песочницы недоступны, идут в `device-test`).
 - `[inet]` в сообщении коммита ветки `device-test` — только проверка через настоящий интернет (`.github/device/inet.js`: шторка, вызов, видео, файлы с выключением сети).
+- Прямой канал на стенде имитируют `windows/test/fakepipe.js` и `android/jvmtest/stubs/Webrtc.kt`. Без интернета: `node android/jvmtest/lab.js isolated` (нужны root, pyroute2).
 - Номера телефонов и мост «рядом ↔ интернет»: `windows/test/phone_test.js` и `node android/jvmtest/number.js` (после `build.sh`, `LC_ALL=C.UTF-8`). Новые виды пакетов соседей — сверять с уже занятыми (`gm` — группа).
 - История: у каждого чата свой зашифрованный файл (`windows/src/store.js`, `Store.kt`), проверки `windows/test/history_test.js`, `android/jvmtest/history.js`. Файлы не сжимать и не переименовывать. Снимки экрана возможны только в сборке `-PallowShots=1`.
 - Звонки и файлы привязаны к адресу человека, а не к соединению: путь (рядом → цепочка → интернет) меняется на ходу.
@@ -31,7 +32,7 @@ Push в ветку `device-test` запускает `.github/workflows/device-te
 ## Правила
 - Не коммить ключи, пароли и файлы `*.jks`. Ключ Android создаёт и берёт `.github/signing.sh` из черновика релиза `signing-key` (не удаляй, не публикуй, не скачивай без нужды); отпечаток — `android/signing/fingerprint.txt`. Не меняй подпись: от неё зависят обновления.
 - Репозиторий должен оставаться публичным, иначе кнопка обновления не получит релизы.
-- Интернет: узлы MQTT (`wan.js`/`Wan.kt`: первый — свой сервер `talk-wifi.panacea-universal.workers.dev`, код в `server/`, Cloudflare Worker `talk-wifi`; HiveMQ и EMQX запасные), STUN Cloudflare и Google, обновление с GitHub. TURN — Cloudflare Realtime, секреты TURN_ID/TURN_KEY лежат только на сервере. Сервер при push НЕ обновляется: выкладывать через коннектор Cloudflare или `wrangler deploy`. Если меняешь сетевое поведение — обнови `docs/PRIVACY_POLICY.md`.
+- Интернет: узлы MQTT (`wan.js`/`Wan.kt`: первый — свой сервер `talk-wifi.panacea-universal.workers.dev`, код в `server/`, Cloudflare Worker `talk-wifi`; HiveMQ и EMQX запасные), STUN Cloudflare и Google, обновление с GitHub. **TURN нет намеренно** (решение владельца 24.12.2026): звук, видео и файлы никогда не идут через сервер, `sendAudio` смотрит только на `near`; не вышло напрямую — `nd` и объяснение. По цепочке соседей — голос, чат, место; через интернет соседа (98) — только чат и место. Сервер при push НЕ обновляется: выкладывать через коннектор Cloudflare или `wrangler deploy`. Если меняешь сетевое поведение — обнови `docs/PRIVACY_POLICY.md`.
 - Версия задаётся в CI (`0.15.<номер запуска>`), вручную её не правь.
 - Все тексты интерфейса — на русском и английском (Android: словарь `S` в `MainActivity.kt`; Windows: `T` в `renderer/app.js`).
 - Данные собеседников из сети выводи только как текст (не HTML).

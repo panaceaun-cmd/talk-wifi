@@ -35,7 +35,7 @@ class Files(private val ctx: Context, private val main: Handler, private val hos
     interface Host {
         fun send(a: String, j: JSONObject): Boolean
         fun sure(a: String, j: JSONObject)                       // с доставкой «на потом»
-        fun way(a: String): String?                              // lan | pipe | chain | wan | null; только в главном потоке
+        fun way(a: String): String?                              // lan | pipe | null; только в главном потоке
         fun chunk(a: String, way: String, j: JSONObject): Boolean   // кусок файла: вызывается из потока отправки
         fun note(a: String, text: String, mine: Boolean, uri: String = "")
         fun changed(save: Boolean)
@@ -44,7 +44,7 @@ class Files(private val ctx: Context, private val main: Handler, private val hos
         const val MAX = 4L * 1024 * 1024 * 1024; const val SLOW_MAX = 25L * 1024 * 1024; const val MONTH = 30L * 24 * 3600 * 1000
         var ASK = 5000L
         /** Путь → размер куска, сколько байт может быть «в дороге», сколько кусков подряд, пауза. wan — через общедоступный узел: бережно. */
-        private val WAY = mapOf("lan" to longArrayOf(16384, 2L shl 20, 4, 10), "pipe" to longArrayOf(16384, 1L shl 20, 4, 10), "chain" to longArrayOf(8192, 131072, 1, 30), "wan" to longArrayOf(12288, 98304, 1, 100))
+        private val WAY = mapOf("lan" to longArrayOf(16384, 2L shl 20, 4, 10), "pipe" to longArrayOf(16384, 1L shl 20, 4, 10))
     }
     val outs = LinkedHashMap<String, Xfer>(); val ins = LinkedHashMap<String, Xfer>(); private val done = LinkedHashSet<String>()
     private class Job(@Volatile var off: Long) { @Volatile var tick = System.currentTimeMillis() }

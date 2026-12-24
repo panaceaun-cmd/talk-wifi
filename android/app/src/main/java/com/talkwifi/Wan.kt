@@ -77,7 +77,6 @@ class Wan(private val main: Handler, private val me: String, clientId: String, p
     var onPacket: (String, ByteArray, Boolean) -> Unit = { _, _, _ -> }          // адрес, пакет, свежий ли
     var onRequest: (ByteArray) -> Unit = {}
     var onState: () -> Unit = {}
-    var onIce: (org.json.JSONObject) -> Unit = {}               // пропуск к ретранслятору видео от своего сервера
     private class Pair2(val ek: String, val key: SecretKeySpec, val out: String, val inn: String)
     private val pairs = HashMap<String, Pair2>()
     private val byTopic = HashMap<String, String>()
@@ -182,16 +181,14 @@ class Wan(private val main: Handler, private val me: String, clientId: String, p
         override val live get() = ses?.live == true
         private val pid = AtomicInteger()
         private val ws = kind.startsWith("w")
-        @Volatile private var iceAt = 0L
         /** Пропуск к ретранслятору действует 6 часов, обновляем через 5. */
-        private fun askIce(s: Ses) { val t = System.currentTimeMillis(); if (!ws || !s.live || t - iceAt < 5 * 3600 * 1000L) return; iceAt = t; s.put(frame(0x30, str("tw1/ice"))) }
 
         private inner class Ses(val s: Socket) {
             @Volatile var up = false; @Volatile var live = false; @Volatile var rx = System.currentTimeMillis(); @Volatile var pingAt = 0L; @Volatile var pingMs = 8000L
             val q = LinkedBlockingQueue<ByteArray>(); val bytes = AtomicInteger(); val mark = "tw1/m/" + hex(ByteArray(12).also { rnd.nextBytes(it) }); @Volatile var end = false
             fun put(b: ByteArray) { bytes.addAndGet(b.size); q.add(b) }
             fun close() { end = true; try { s.close() } catch (e: Exception) { } }
-            fun goLive() { if (live || !up || end) return; live = true; put(frame(0xa2, id(), str(mark))); askIce(this); if (ses === this) state() }
+            fun goLive() { if (live || !up || end) return; live = true; put(frame(0xa2, id(), str(mark))); if (ses === this) state() }
         }
         private fun str(s: String): ByteArray { val b = s.toByteArray(); return byteArrayOf((b.size shr 8).toByte(), b.size.toByte()) + b }
         private fun id(): ByteArray { val n = (pid.getAndIncrement() and 0x7fff) + 1; return byteArrayOf((n shr 8).toByte(), n.toByte()) }
@@ -247,7 +244,7 @@ class Wan(private val main: Handler, private val me: String, clientId: String, p
                     val h = try { inp.read() } catch (e: java.net.SocketTimeoutException) { -2 }; val t = System.currentTimeMillis()
                     if (s.up && !s.live && t - liveAt > 4000) event(s) { s.goLive() }
                     if (s.pingAt > 0 && s.rx < s.pingAt && t - s.pingAt > s.pingMs) break                                                   // молчит — связь мертва
-                    if (s.up && t - maxOf(s.pingAt, liveAt) > 25000) { s.pingMs = 8000; s.pingAt = t; s.put(byteArrayOf(0xc0.toByte(), 0)); askIce(s) }
+                    if (s.up && t - maxOf(s.pingAt, liveAt) > 25000) { s.pingMs = 8000; s.pingAt = t; s.put(byteArrayOf(0xc0.toByte(), 0)) }
                     if (h == -2) { if (!s.up && t - t0 > 10000) break; continue }
                     if (h < 0) break
                     sock.soTimeout = 15000; var n = 0; var m = 1; var i = 0; while (true) { val b = inp.readUnsignedByte(); n += (b and 127) * m; m *= 128; if (b and 128 == 0) break; if (++i > 3) return ok }
@@ -258,7 +255,7 @@ class Wan(private val main: Handler, private val me: String, clientId: String, p
                             sub(s, topics + s.mark); s.put(frame(0x30, str(s.mark))) }
                         3 -> { val tl = ((p[0].toInt() and 255) shl 8) or (p[1].toInt() and 255); var o = 2 + tl; val topic = String(p, 2, tl)
                             val rid = if (h and 6 != 0) p.copyOfRange(o, o + 2).also { o += 2 } else null; val body = p.copyOfRange(o, p.size)
-                            if (topic == s.mark) event(s) { s.goLive() } else if (topic == "tw1/ice") event(s) { try { onIce(org.json.JSONObject(String(body))) } catch (e: Exception) { } } else main.post { if (on && ses === s) { incoming(this, topic, body, s.live, nodes.indexOf(this)); if (rid != null) s.put(byteArrayOf(0x40, 2) + rid) } } }    // «принято» говорим узлу, только когда действительно приняли
+                            if (topic == s.mark) event(s) { s.goLive() } else main.post { if (on && ses === s) { incoming(this, topic, body, s.live, nodes.indexOf(this)); if (rid != null) s.put(byteArrayOf(0x40, 2) + rid) } } }    // «принято» говорим узлу, только когда действительно приняли
                     }
                 }
             } catch (e: Exception) { }
