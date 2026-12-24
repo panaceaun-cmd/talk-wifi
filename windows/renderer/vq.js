@@ -1,37 +1,40 @@
 'use strict';
-/* Качество видео: начинаем с лучшего, что даёт камера при 30 кадрах; не хватает связи или мощности — уменьшаем картинку, пока снова не станет 30.
-   Соответствует Vq.kt. Проверки раз в 2 секунды. */
-const VQ_H = [2160, 1440, 1080, 720, 540, 360, 270, 180], VQ_RATE = [18e6, 11e6, 7e6, 3.5e6, 2e6, 1e6, 5e5, 25e4];      // высота картинки и предел потока, бит/с
+/* Качество видео: чёткая картинка важнее ровно 30 кадров. Размер уменьшаем, только когда не справляется связь или само устройство; если камера даёт мало кадров
+   (вечером, в тёмной комнате), размер не трогаем: меньше картинка света не прибавит. Соответствует Vq.kt. Проверки раз в 2 секунды. */
+const VQ_H = [1080, 720, 540, 360, 270, 180], VQ_RATE = [8e6, 4.5e6, 2.5e6, 1.2e6, 5e5, 25e4], VQ_MIN = [2e6, 1e6, 55e4, 28e4, 14e4, 0];      // высота картинки, предел потока и сколько нужно, чтобы она оставалась чёткой, бит/с
+const VQ_FLOOR = 3;                                                                 // слабое устройство: не мельче 360
 /** Отправка одному собеседнику. */
 class SendQ {
-  constructor() { this.lvl = -1; this.low = 0; this.good = 0; this.wait = {}; this.age = 0; this.now = 0; this.up = false; this.dark = false; this.base = 0; this.pr = null; }
-  /** src — кадров даёт камера, out — уходит от нас, rx — видит собеседник (null — не жалуется), h — высота картинки камеры. Возвращает новые настройки или null. */
-  tick({ src, out, rx, h, peers = 1 }) {
+  constructor() { this.lvl = -1; this.low = 0; this.good = 0; this.wait = {}; this.age = 0; this.now = 0; this.up = false; }
+  /** src — кадров даёт камера, out — уходит от нас, rx — видит собеседник (null — не жалуется), h — высота картинки камеры,
+      net — кодировщику не хватает связи, bw — её оценка, бит/с (null — неизвестна), enc — мс на кадр. Возвращает новые настройки или null. */
+  tick({ src, out, rx, h, peers = 1, net = false, bw = null, enc = 0 }) {
     if (!h) return null; this.now += 2; this.age += 2; const last = VQ_H.length - 1, old = this.lvl;
-    const cap = Math.min(h, peers > 2 ? 720 : peers > 1 ? 1080 : 9999), f = VQ_H.findIndex((x) => x <= cap), top = f < 0 ? last : f;      // нескольким собеседникам — скромнее
+    const cap = Math.min(h, peers > 2 ? 720 : 1080), f = VQ_H.findIndex((x) => x <= cap), top = f < 0 ? last : f;                                   // нескольким собеседникам — скромнее
     if (this.lvl < top) { this.lvl = top; this.age = 0; this.up = false; }
-    if (src >= 27) { this.dark = false; this.pr = null; }
     if (this.lvl === old && this.age > 4) {
-      // Камера даёт меньше 30: либо устройство не успевает (тогда поможет картинка меньше), либо просто темно (dark: не поможет, и портить её незачем).
-      if (this.dark && !this.up) this.base = src;
-      const want = src > 0 && this.dark ? 0.9 * (this.up ? Math.max(src, this.base) : src) : 27, eff = Math.min(out, src > 0 ? src : 99, rx == null ? 99 : rx);
-      if (eff < want) {
+      const cam = src > 0 ? Math.min(src, 30) : 30, thin = net && ((bw != null && bw < VQ_MIN[this.lvl]) || out < 0.8 * cam), lost = rx != null && out > 0 && rx < 0.7 * Math.min(out, cam);
+      const slow = !net && (out < 0.8 * cam || (enc > 60 && src > 0 && src < 22)) && this.lvl < VQ_FLOOR;
+      if (thin || lost || slow) {
         this.good = 0;
-        if (++this.low >= (this.up || eff < want / 3 ? 1 : 2)) {
-          const sag = src > 0 && src < 27 && !this.dark; if (sag && (!this.pr || src >= Math.max(this.pr.src * 1.3, this.pr.src + 4))) this.pr = { from: this.lvl, src, n: 0 };
-          if (sag && (this.pr.n >= 2 || this.lvl === last)) { this.dark = true; this.base = src; this.lvl = this.pr.from; this.pr = null; this.low = this.age = 0; }       // дважды уменьшили, а камере всё равно: темно
-          else if (this.lvl < last) { const w = this.wait[this.lvl] || { n: 0 }; w.n++; w.t = this.now + Math.min(300, 20 * 2 ** (w.n - 1)); this.wait[this.lvl] = w; if (this.pr) this.pr.n++; this.lvl = Math.min(last, this.lvl + (eff < want / 3 ? 3 : eff < want / 2 ? 2 : 1)); }
-          this.up = false;
+        if (++this.low >= (this.up || out < cam / 3 ? 1 : 2) && this.lvl < last) {
+          const w = this.wait[this.lvl] || { n: 0 }; w.n++; w.t = this.now + Math.min(120, 15 * 2 ** (w.n - 1)); this.wait[this.lvl] = w;
+          let to = this.lvl + (out < cam / 3 && this.lvl + 2 <= (slow ? VQ_FLOOR : last) ? 2 : 1); if (thin && bw != null) { const i = VQ_MIN.findIndex((x) => x <= bw * 0.9); to = Math.max(to, i < 0 ? last : i); }
+          this.lvl = Math.min(last, to); this.up = false;
         }
-      } else { this.low = 0; this.good += 2; const w = this.wait[this.lvl - 1]; if (this.good >= 12) { this.up = this.lvl > top && (!w || this.now >= w.t); if (this.up) this.lvl--; } }      // стало лучше — осторожно пробуем выше
+      } else { this.low = 0; this.good += 2; const w = this.wait[this.lvl - 1]; if (this.good >= 8) { this.up = this.lvl > top && (!w || this.now >= w.t) && (bw == null || bw >= VQ_MIN[this.lvl - 1] * (this.good >= 14 ? 0.85 : 1.2)); if (this.up) this.lvl--; } }      // стало лучше — пробуем выше
     }
     if (this.lvl === old) return null; this.low = this.good = this.age = 0; const to = this.lvl === top ? cap : VQ_H[this.lvl];                              // у камеры 480 строк не превращаем их зря в 360
     return { height: to, scale: Math.max(1, h / to), rate: VQ_RATE[this.lvl] };
   }
 }
-/** Камера сама не даёт 30 кадров: пробуем её размер поменьше; не помогло (просто темно) — возвращаем лучший. */
+/** Камера еле тянет свой размер: один раз пробуем 720. Помогло — оставляем, нет (просто темно) — возвращаем лучший и больше не трогаем. */
 class CamQ {
-  constructor(h) { this.best = h; this.next = [1080, 720].filter((x) => x < h); this.low = 0; this.done = false; }
-  tick(src) { if (this.done || !(src > 0)) return 0; if (src >= 27) { this.low = 0; return 0; } if (++this.low < (src < 10 ? 2 : 4)) return 0; this.low = 0; if (this.next.length) return this.next.shift(); this.done = true; return this.best; }
+  constructor(h) { this.best = h; this.low = 0; this.was = 0; this.n = 0; this.done = h <= 720; }
+  tick(src) {
+    if (this.done || !(src > 0)) return 0;
+    if (this.was) { if (++this.n < 4) return 0; this.done = true; return src >= Math.max(20, this.was * 1.4) ? 0 : this.best; }
+    if (src >= 12) { this.low = 0; return 0; } if (++this.low < 4) return 0; this.was = src; return 720;
+  }
 }
-if (typeof module !== 'undefined') module.exports = { SendQ, CamQ, VQ_H };
+if (typeof module !== 'undefined') module.exports = { SendQ, CamQ, VQ_H, VQ_MIN };

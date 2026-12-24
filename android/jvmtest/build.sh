@@ -84,7 +84,7 @@ fun main() {
       "place" -> Place.parse(j.getString("x"))!!.let { "${it.lat} ${it.lon} ${it.acc} " + Place.short(j.getString("x")) }
       "ptext" -> Place.text(j.getDouble("a"), j.getDouble("o"), j.getDouble("r").toFloat())
       "ask" -> { c.answerAsk(c.asks.first().addr, j.optBoolean("y", true)); "ok" }
-      "vq" -> { val q = SendQ(); val cap = j.getInt("cam"); val net = j.getInt("net"); var cur = cap; var log = ""; repeat(j.getInt("n")) { val f = if (cur <= net) 30.0 else maxOf(3.0, Math.round(30.0 * net * net / cur / cur).toDouble()); q.tick(30.0, f, null, cap)?.let { cur = it.height; log += "$cur " } }; log.trim() }
+      "vq" -> { val q = SendQ(); val a = j.getJSONArray("s"); (0 until a.length()).joinToString(" ") { i -> val x = a.getJSONObject(i); q.tick(x.getDouble("src"), x.getDouble("out"), if (x.isNull("rx")) null else x.getDouble("rx"), x.getInt("h"), x.optInt("peers", 1), x.optBoolean("net"), if (x.isNull("bw")) null else x.getDouble("bw"), x.optDouble("enc", 0.0))?.let { "${it.height}/${it.rate}" } ?: "-" } }
       "net" -> { c.netChanged(); "ok" }
       "cancel" -> { c.files!!.cancel(c.xfers.first()); "ok" }
       "refresh" -> { c.refreshLinks(); "ok" }

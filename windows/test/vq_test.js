@@ -1,16 +1,28 @@
 'use strict';
-// Подбор качества видео на модели сети: пропускная способность задаёт, при какой высоте картинки получается 30 кадров.
-const assert = require('assert'); const { SendQ, CamQ } = require('../renderer/vq');
-const net = (h, ok) => (h <= ok ? 30 : Math.max(3, Math.round(30 * (ok / h) ** 2)));
-const run = (q, cam, ok, secs, o = {}) => { let h = 0, last = 0, changes = 0; for (let t = 0; t < secs; t += 2) { const cur = q.cur || cam, f = net(cur, typeof ok === 'function' ? ok(t) : ok), s = q.tick({ src: 30, out: o.rx ? 30 : f, rx: o.rx && f < 27 ? f : null, h: cam, ...o.x }); if (s) { q.cur = s.height; last = t; changes++; } } return { h: q.cur, last, changes }; };
-let worst = 0, r = run(new SendQ(), 2160, 9999, 60); assert.deepStrictEqual([r.h, r.changes], [2160, 1], 'хорошая связь — сразу лучшее и без скачков');
-for (const cam of [2160, 1080, 720]) for (const ok of [1080, 720, 540, 360, 180]) for (const rx of [false, true]) { const q = new SendQ(); r = run(q, cam, ok, 60, { rx }); let bad = 0, n = 0; for (let t = 0; t < 600; t += 2) { n++; if (q.cur > ok) bad++; run(q, cam, ok, 2, { rx }); } assert(bad / n < 0.12, `слишком часто пробует выше: ${bad}/${n}`); worst = Math.max(worst, bad / n); assert(q.cur >= Math.min(cam, ok) * 0.49 && q.cur <= ok * 2, `камера ${cam}, сеть ${ok}: слишком низко ${q.cur}`); }
-{ const q = new SendQ(); run(q, 1080, 360, 60); assert(q.cur >= 270 && q.cur <= 540, 'сеть на 360: ' + q.cur); r = run(q, 1080, 1080, 400); assert.strictEqual(r.h, 1080, 'связь наладилась — вернулись к лучшему'); }
-{ const q = new SendQ(); let cur = 0, c = 0; for (let t = 0; t < 300; t += 2) { const x = q.tick({ src: 15, out: 15, rx: null, h: 1080 }); if (x) { cur = x.height; c++; } } assert(cur === 1080 && c <= 4, `темно: картинку зря не портим: ${cur}, переключений ${c}`); }
-{ const q = new SendQ(); let cur = 0; for (let t = 0; t < 400; t += 2) { const f = t < 60 ? 30 : 14, x = q.tick({ src: f, out: f, rx: null, h: 1080 }); if (x) cur = x.height; } assert.strictEqual(cur, 1080, 'стемнело посреди разговора'); }
-{ const q = new SendQ(); let cur = 0, low = 0; for (let t = 0; t < 300; t += 2) { const f = 10 + (t / 2 * 7) % 4, x = q.tick({ src: f, out: f, rx: null, h: 1440 }); if (x) cur = x.height; if (t > 80 && cur < 720) low++; } assert(low < 25 && cur >= 720, `камера сама даёт 10–13: стоит ${cur}, низко ${low}`); }
-// устройство не успевает: вместе с отправкой проседает и сама камера; max — сколько камера даёт в лучшем случае
-for (const [ok, max] of [[720, 30], [540, 30], [360, 30], [540, 12]]) { const q = new SendQ(); let cur = 1440, bad = 0, n = 0, first = 0; for (let t = 0; t < 600; t += 2) { const f = Math.min(max, Math.max(1, Math.round(30 * Math.min(1, ok / cur) ** 2))), x = q.tick({ src: f, out: f, rx: null, h: 1440 }); if (x) cur = x.height; if (f >= Math.min(27, max * 0.9) && !first) first = t; if (t > 60) { n++; if (f < Math.min(27, max * 0.8)) bad++; } } assert(first && first <= 40 && bad / n < 0.12, `не успевает (${ok}, ${max}): первые хорошие через ${first} с, плохо ${(bad / n * 100).toFixed(1)}%, стоит ${cur}`); }
-{ const q = new SendQ();  const g = new SendQ(); assert.strictEqual(g.tick({ src: 30, out: 30, h: 2160, peers: 2 }).height, 1080); assert.strictEqual(g.tick({ src: 30, out: 30, h: 2160, peers: 4 }).height, 720); assert.strictEqual(new SendQ().tick({ src: 30, out: 30, h: 480 }).height, 480, 'камера 480 — отправляем 480'); }
-{ let c = new CamQ(2160), l = []; for (let i = 0; i < 40; i++) l.push(c.tick(15)); assert.deepStrictEqual(l.filter(Boolean), [1080, 720, 2160]); c = new CamQ(2160); l = []; let f = 15; for (let i = 0; i < 40; i++) { const x = c.tick(f); if (x) { l.push(x); if (x <= 1080) f = 30; } } assert.deepStrictEqual(l, [1080]); }
-console.log('OK кадров меньше 30 не дольше, чем', (worst * 100).toFixed(1) + '% времени за 10 минут'); console.log('КАЧЕСТВО ВИДЕО: ВСЕ ПРОВЕРКИ ПРОЙДЕНЫ');
+// Подбор качества видео на модели: связь (бит/с), сила устройства (какую высоту успевает кодировать) и камера (сколько кадров даёт).
+const assert = require('assert'); const { SendQ, CamQ, VQ_H, VQ_MIN } = require('../renderer/vq'); const steps = [];      // steps — те же входные данные для Vq.kt
+/** Одно устройство: bps — связь, pow — высота, которую успевает кодировать при 30 кадрах, cam — кадров даёт камера. */
+function sim(o) {
+  const q = new SendQ(), h = o.h || 1080, s = { cur: h, rate: 25e5, hist: [], changes: 0, q }; const at = (x, t) => (typeof x === 'function' ? x(t) : x), log = []; steps.push(log);
+  for (let t = 0; t < (o.secs || 300); t += 2) {
+    const bps = at(o.bps || 1e9, t), pow = at(o.pow || 9999, t), cam = at(o.cam || 30, t), i = VQ_H.findIndex((x) => x <= s.cur), need = VQ_MIN[i < 0 ? 5 : i] * 0.6;
+    const net = bps < s.rate, out = Math.min(cam, bps < need ? Math.max(2, Math.round(30 * bps / need)) : 30, s.cur > pow ? Math.max(3, Math.round(30 * (pow / s.cur) ** 2)) : 30);
+    const x = { src: cam, out, rx: o.rx && o.rx(s.cur, t) != null ? o.rx(s.cur, t) : null, h, peers: o.peers || 1, net, bw: o.nobw ? null : Math.min(bps, s.rate * 1.5), enc: s.cur > pow ? 80 : 15 }; log.push(x);
+    const r = q.tick(x); log.at(-1).want = r ? r.height + '/' + r.rate : '-'; if (r) { s.cur = r.height; s.rate = r.rate; s.changes++; } s.hist.push([s.cur, out]);
+  }
+  s.share = (h2) => s.hist.filter((x) => x[0] >= h2).length / s.hist.length; return s;
+}
+let s = sim({}); assert.deepStrictEqual([s.cur, s.changes], [1080, 1], 'хорошая связь: сразу 1080p и без скачков');
+for (const cam of [24, 20, 15, 11, 7]) { s = sim({ cam, secs: 900 }); assert.deepStrictEqual([s.cur, s.changes], [1080, 1], `темно, камера даёт ${cam}: картинка не портится`); }
+s = sim({ cam: (t) => 10 + (t / 2 * 7) % 9, secs: 900 }); assert.strictEqual(s.share(1080), 1, 'камера скачет 10–18: стоим на 1080p'); console.log('OK темнота и медленная камера картинку не уменьшают');
+for (const [bps, lo, hi] of [[15e5, 720, 720], [7e5, 540, 540], [4e5, 360, 360], [2e5, 270, 270], [8e4, 180, 180]]) for (const nobw of [false, true]) {
+  s = sim({ bps, nobw, secs: 600 }); const m = s.hist.slice(20).map((x) => x[0]).sort((a, b) => a - b)[Math.floor((s.hist.length - 20) / 2)], bad = s.hist.slice(15).filter((x) => x[1] < 24).length / (s.hist.length - 15);
+  assert(nobw ? m >= lo && bad < 0.12 : m >= lo && m <= hi && bad < 0.02, `связь ${bps}: чаще всего ${m}, рывков ${bad}`); }
+s = sim({ bps: (t) => (t < 60 ? 4e5 : 1e8), secs: 200 }); assert.strictEqual(s.hist[29][0], 360); assert.strictEqual(s.cur, 1080, 'связь наладилась: вернулись к лучшему'); assert(s.hist.findIndex((x, i) => i > 30 && x[0] === 1080) * 2 - 60 <= 80, 'и быстро'); console.log('OK слабая связь: чёткая картинка поменьше, потом обратно');
+for (const pow of [720, 540, 360]) { s = sim({ pow, secs: 600 }); const late = s.hist.slice(15), bad = late.filter((x) => x[1] < 24).length / late.length; assert(bad < 0.12, `слабое устройство ${pow}: рывков ${bad}`); assert(Math.min(...late.map((x) => x[0])) >= 360, 'не мельче 360'); }
+s = sim({ pow: 180, secs: 600 }); assert(Math.min(...s.hist.map((x) => x[0])) >= 360); console.log('OK слабое устройство: не мельче 360');
+s = sim({ rx: (h) => (h > 720 ? 12 : null), secs: 300 }); assert(s.share(720) > 0.95 && s.hist.slice(20).filter((x) => x[0] > 720).length < 20, 'собеседник не успевает 1080p'); s = sim({ cam: 14, rx: () => 14, secs: 300 }); assert.strictEqual(s.cur, 1080, 'он видит столько, сколько мы шлём');
+assert.strictEqual(new SendQ().tick({ src: 30, out: 30, h: 2160 }).height, 1080); assert.strictEqual(new SendQ().tick({ src: 30, out: 30, h: 2160, peers: 4 }).height, 720); assert.strictEqual(new SendQ().tick({ src: 30, out: 30, h: 480 }).height, 480, 'камеру 480 не уменьшаем');
+{ const run = (f) => { const c = new CamQ(1080), l = []; let cur = 1080; for (let i = 0; i < 40; i++) { const x = c.tick(f(cur)); if (x) { l.push(x); cur = x; } } return l; };
+  assert.deepStrictEqual(run(() => 11), [720, 1080], 'темно: попробовали один раз и вернули'); assert.deepStrictEqual(run((h) => (h > 720 ? 8 : 30)), [720], 'камера не тянет 1080: осталось 720'); assert.deepStrictEqual(run(() => 15), []); assert.deepStrictEqual(new CamQ(720).tick(5), 0); }
+console.log('OK камера'); if (process.env.VQ_OUT) require('fs').writeFileSync(process.env.VQ_OUT, JSON.stringify(steps)); console.log('КАЧЕСТВО ВИДЕО: ВСЕ ПРОВЕРКИ ПРОЙДЕНЫ');

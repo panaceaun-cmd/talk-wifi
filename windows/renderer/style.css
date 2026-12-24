@@ -121,3 +121,7 @@ input.grow, textarea.grow { flex: 1; }
 .ln { flex: 0 1 auto; min-width: 0; max-width: 34%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 4px 10px; border-radius: 14px; background: #1c3f5e; font-weight: 700; font-size: 13px; } .ln.ok { background: #14713a; } .ln.hop { background: #9a5a00; } .ln.net { background: #1654c0; }
 .lw { flex: 1 1 24px; min-width: 16px; height: 4px; position: relative; background: #22c55e; } .lw.hop { background: #ffa726; } .lw.net { background: #3ea6ff; } .lw.off { background: none; border-top: 3px dashed #7b8791; height: 0; }
 .lw i { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 0 8px; background: #0b1b2b; border-radius: 8px; font: 700 12px sans-serif; white-space: nowrap; }
+/* цвет видео */
+#callLayer .tile video { filter: saturate(var(--sat, 1.25)) brightness(var(--bri, 1)) contrast(var(--con, 1.05)); }
+.colorbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 16px; flex: none; width: 100%; padding: 4px 10px; background: #fff; border: 2px solid #86bfea; border-radius: 14px; }
+.cset { display: flex; align-items: center; gap: 6px; flex: 1 1 220px; max-width: 320px; font-size: 13px; } .cset span { white-space: nowrap; } .cset input { flex: 1; min-width: 60px; accent-color: #1654c0; } .cset b { width: 42px; text-align: right; }

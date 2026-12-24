@@ -48,6 +48,9 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.*
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import kotlin.math.roundToInt
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -65,6 +68,7 @@ import org.webrtc.VideoTrack
 
 internal val S = mapOf(
     "ru" to mapOf(
+        "cSat" to "Насыщенность", "cBri" to "Яркость", "cCon" to "Контраст", "cReset" to "Сбросить цвет", "cMore" to "Яркость и контраст",
         "addb" to "Позвать", "lkBt" to "Bluetooth", "lkCapAp" to "Без интернета, по Wi‑Fi. Сеть раздаёт", "lkCapBt" to "Напрямую по Bluetooth, без роутера и интернета", "lkCapGw" to "Своего интернета нет, голос и сообщения идут через интернет соседа:", "lkCapHis" to "Напрямую, без роутера: Wi‑Fi раздаёт собеседник", "lkCapInet" to "Через интернет: звук и видео идут напрямую между вами", "lkCapLan" to "Напрямую по местной сети, без интернета", "lkCapNear" to "Напрямую (Bluetooth или Wi‑Fi), без роутера", "lkCapOwn" to "Напрямую, без роутера и интернета", "lkCapP2p" to "Напрямую между телефонами по Wi‑Fi, без роутера", "lkCapRelay" to "Без интернета, через ретранслятор:", "lkCapRouter" to "Без интернета, по местной сети через роутер", "lkInet" to "Интернет", "lkNear" to "Рядом", "lkNoInet" to "нет связи", "lkNoLan" to "нет Wi‑Fi", "lkNoRelay" to "не нужен", "lkNoRouter" to "без роутера", "lkNobody" to "Сейчас никого нет на связи", "lkOff" to "выключен", "lkOffl" to "Сейчас не на связи", "lkOwn" to "есть", "lkRelay" to "Ретранс.", "lkRouter" to "Роутер", "lkShare" to "раздаём сами", "lkVia" to "через", "lkYou" to "Вы", "stNear" to "рядом, ещё не подключён: подключим и позовём", "stOn" to "на связи", "wantCode" to "сверьте код в окне на обоих устройствах", "wantWait" to "подключаем и зовём…",
         "addedBoth" to "теперь в контактах у вас обоих", "scanErr" to "Сканер не открылся. Проверьте интернет: при первом запуске Android загружает его.",
         "findH" to "Поиск по номеру", "findGo" to "Найти", "findW" to "Как только человек появится в сети, программа предложит добавить его.", "prof" to "Мой профиль", "profPic" to "🖼 Выбрать картинку", "profBad" to "Не удалось открыть эту картинку. Выберите JPG или PNG.", "profInfo" to "Ник и картинку видят ваши контакты. По номеру вас могут найти другие люди с Talk Wi-Fi.", "vdup" to "Устройство с таким именем у вас уже есть. Если это ваше второе устройство, сверьте код; потом можно дать ему другой ник.",
@@ -121,6 +125,7 @@ internal val S = mapOf(
         "rem" to "Запомнить устройство (потом без кода)", "trusted" to "Доверенные устройства", "myfp" to "Ваш отпечаток", "none" to "—",
         "alertT" to "⚠ Проверка подлинности не пройдена", "alertQ" to "не смог подтвердить личность. Возможна подмена, соединение разорвано. Если на том устройстве переустановили программу, нажмите зелёную кнопку и сверьте код ещё раз.", "retrust" to "Он переустановил — сверить код", "ok" to "OK"),
     "en" to mapOf(
+        "cSat" to "Saturation", "cBri" to "Brightness", "cCon" to "Contrast", "cReset" to "Reset colors", "cMore" to "Brightness and contrast",
         "addb" to "Invite", "lkBt" to "Bluetooth", "lkCapAp" to "Without internet, over Wi‑Fi shared by", "lkCapBt" to "Direct over Bluetooth, no router or internet", "lkCapGw" to "No internet of your own, voice and messages go through a neighbor's internet:", "lkCapHis" to "Direct, no router: the other person shares the Wi‑Fi", "lkCapInet" to "Over the internet: audio and video go directly between you", "lkCapLan" to "Direct over the local network, no internet", "lkCapNear" to "Direct (Bluetooth or Wi‑Fi), no router", "lkCapOwn" to "Direct, no router and no internet", "lkCapP2p" to "Direct phone-to-phone Wi‑Fi, no router", "lkCapRelay" to "Without internet, through a relay:", "lkCapRouter" to "Without internet, local network through the router", "lkInet" to "Internet", "lkNear" to "Nearby", "lkNoInet" to "no link", "lkNoLan" to "no Wi‑Fi", "lkNoRelay" to "not needed", "lkNoRouter" to "no router", "lkNobody" to "Nobody is connected right now", "lkOff" to "off", "lkOffl" to "Not connected right now", "lkOwn" to "yes", "lkRelay" to "Relay", "lkRouter" to "Router", "lkShare" to "we share it", "lkVia" to "via", "lkYou" to "You", "stNear" to "nearby, not connected yet: we will connect and invite", "stOn" to "connected", "wantCode" to "compare the code in the window on both devices", "wantWait" to "connecting and inviting…",
         "addedBoth" to "is now a contact on both devices", "scanErr" to "The scanner did not open. Check the internet: Android downloads it on first use.",
         "findH" to "Find by number", "findGo" to "Find", "findW" to "As soon as the person is online, the app will offer to add them.", "prof" to "My profile", "profPic" to "🖼 Choose a picture", "profBad" to "Could not open this picture. Choose a JPG or PNG.", "profInfo" to "Your contacts see your nickname and picture. Other people with Talk Wi-Fi can find you by number.", "vdup" to "You already have a device with this name. If this is your second device, compare the code; you can give it another nickname later.",
@@ -178,11 +183,11 @@ internal val S = mapOf(
         "alertT" to "⚠ Authentication failed", "alertQ" to "could not prove its identity. It may be an impostor; the connection was dropped. If the app was reinstalled on that device, press the green button and compare the code again.", "retrust" to "Reinstalled — compare code", "ok" to "OK"))
 
 @Composable
-fun VideoView(track: VideoTrack?, mirror: Boolean, overlay: Boolean, modifier: Modifier, fill: Boolean = false) {
+fun VideoView(track: VideoTrack?, mirror: Boolean, overlay: Boolean, modifier: Modifier, fill: Boolean = false, tint: Boolean = false) {
     val ctx = LocalContext.current
     val view = remember {
         SurfaceViewRenderer(ctx).apply {
-            init(Rtc.egl.eglBaseContext, null); setMirror(mirror); setEnableHardwareScaler(true)
+            if (tint) init(Rtc.egl.eglBaseContext, null, org.webrtc.EglBase.CONFIG_PLAIN, org.webrtc.ColorDrawer()) else init(Rtc.egl.eglBaseContext, null); setMirror(mirror); setEnableHardwareScaler(true)
             setScalingType(RendererCommon.ScalingType.SCALE_ASPECT_FIT); if (overlay) setZOrderMediaOverlay(true)
         }
     }
@@ -218,7 +223,7 @@ fun VideoGrid() {
         l.forEachIndexed { i, a -> key(a) {
             val h = maxHeight / rows; val w = if (cols == 2 && n % 2 == 1 && i == n - 1) maxWidth else maxWidth / cols; val nm = c.nameOf(a, g); val tr = c.remoteVideos["m:$a"]
             Box(Modifier.offset(if (i % cols == 1) w else 0.dp, h * (i / cols)).size(w, h).padding(1.dp)) {
-                if (tr != null) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { key(tr) { VideoView(tr, false, false, if (n > 1) Modifier.wrapContentSize() else Modifier.fillMaxSize(), n > 1) } }      // почти всё окно, но не срезая больше половины картинки
+                if (tr != null) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { key(tr) { VideoView(tr, false, false, if (n > 1) Modifier.wrapContentSize() else Modifier.fillMaxSize(), n > 1, true) } }      // почти всё окно, но не срезая больше половины картинки
                 else Box(Modifier.fillMaxSize().background(Color(0xFF16324A)), contentAlignment = Alignment.Center) { Avatar(a, nm, 72.dp) }
                 if (tr != null) c.vinfo[a]?.let { Text(it, Modifier.align(Alignment.BottomEnd).padding(8.dp).clip(CircleShape).background(Color(0x66000000)).padding(horizontal = 6.dp, vertical = 1.dp), color = Color.White, fontSize = 10.sp) }
                 if (n > 1) Text(nm, Modifier.align(Alignment.BottomStart).padding(6.dp).clip(CircleShape).background(Color(0x99000000)).padding(horizontal = 8.dp, vertical = 2.dp), color = Color.White, fontSize = 12.sp, maxLines = 1)
@@ -476,7 +481,7 @@ class MainActivity : ComponentActivity() {
                 VideoGrid()
                 c.localVideo?.let { lv -> key(lv) { VideoView(lv, true, true, Modifier.padding(6.dp).size(84.dp, 112.dp).align(Alignment.TopEnd)) } }
             }
-            Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).padding(horizontal = 10.dp, vertical = 6.dp)) { CallPanel(t, true, true) { callMin = true } }
+            Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).padding(horizontal = 10.dp, vertical = 6.dp)) { if (c.remoteVideos.isNotEmpty()) ColorBar(t); CallPanel(t, true, true) { callMin = true } }
         }
         else Column(Modifier.safeDrawingPadding().fillMaxSize()) {
             Banner(c.lang, t["tagline"]!!, { if (c.started) { MeBar(t, { c.open = it }) { prof = true }; LinkBar(t) } }, c.state != "idle") { c.changeLang(if (c.lang == "ru") "en" else "ru") }
@@ -913,6 +918,21 @@ fun CallPanel(t: Map<String, String>, video: Boolean, full: Boolean, onSize: () 
         GButton({ c.endCall(true) }, Modifier.weight(1.4f), kind = GKind.Red) { Text(t["hang"]!!, maxLines = 1) }
         if (c.camOn && c.state == "talk") GButton({ c.switchCamera() }, kind = GKind.Light) { Text("🔄") }
         if (video) GButton(onSize, Modifier.weight(1f), kind = GKind.Light) { Text(if (full) "💬 " + t["vmin"]!! else "🎥 " + t["vfull"]!!, maxLines = 1, fontSize = 13.sp) }
+    }
+}
+/** Под видео: насыщенность цветов; «⚙» — ещё яркость и контраст, «↺» — вернуть как было. Меняется только картинка на этом экране. */
+@Composable
+fun ColorBar(t: Map<String, String>) {
+    val c = Core; var more by rememberSaveable { mutableStateOf(false) }
+    @Composable fun One(ico: String, name: String, v: Int, r: ClosedFloatingPointRange<Float>, set: (Int) -> Unit, end: @Composable () -> Unit = {}) = Row(Modifier.fillMaxWidth().height(34.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text("$ico $name", Modifier.width(118.dp), fontSize = 12.sp, maxLines = 1)
+        Slider(v.toFloat(), { set((it / 5).roundToInt() * 5) }, Modifier.weight(1f).semantics { contentDescription = name }, valueRange = r)
+        Text("$v%", Modifier.width(44.dp).padding(start = 6.dp), fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1); end()
+    }
+    One("🎨", t["cSat"]!!, c.colSat, 0f..250f, { c.setColor(sat = it) }) { Text(if (more) "▾" else "⚙", Modifier.clip(CircleShape).clickable { more = !more }.padding(horizontal = 8.dp, vertical = 4.dp).semantics { contentDescription = t["cMore"]!! }, fontSize = 18.sp) }
+    if (more) {
+        One("☀️", t["cBri"]!!, c.colBri, 50f..160f, { c.setColor(bri = it) }); One("◐", t["cCon"]!!, c.colCon, 50f..160f, { c.setColor(con = it) })
+        Text("↺ " + t["cReset"]!!, Modifier.clickable { c.setColor(125, 100, 105) }.padding(vertical = 4.dp), fontSize = 13.sp, fontWeight = FontWeight.Bold)
     }
 }
 /** Кнопки во время разговора: громкая связь, микрофон, камера, добавить человека. */

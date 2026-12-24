@@ -156,6 +156,12 @@ object Core {
     private fun startRing() { try { if (ringtone == null) ringtone = android.media.RingtoneManager.getRingtone(app, android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_RINGTONE)); ringtone?.play() } catch (e: Exception) { } }
     private fun stopRing() { try { ringtone?.stop() } catch (e: Exception) { } }
     /** Автозапуск после перезагрузки телефона — только если пользователь не нажимал «Выйти». */
+    // ---- цвет видео собеседника: только на этом экране ----
+    var colSat by mutableIntStateOf(125); var colBri by mutableIntStateOf(100); var colCon by mutableIntStateOf(105)
+    fun setColor(sat: Int = colSat, bri: Int = colBri, con: Int = colCon) {
+        colSat = sat; colBri = bri; colCon = con; org.webrtc.ColorDrawer.sat = sat / 100f; org.webrtc.ColorDrawer.bri = bri / 100f; org.webrtc.ColorDrawer.con = con / 100f
+        prefs.edit().putInt("cSat", sat).putInt("cBri", bri).putInt("cCon", con).apply()
+    }
     fun shouldAutostart() = prefs.getBoolean("auto", false) && nick.isNotBlank()
 
     fun chat(k: String) = chats.getOrPut(k) { mutableStateListOf() }
@@ -208,6 +214,7 @@ object Core {
         if (inited) return
         inited = true; app = a
         lang = prefs.getString("l", null) ?: "ru"
+        setColor(prefs.getInt("cSat", 125), prefs.getInt("cBri", 100), prefs.getInt("cCon", 105))
         Notifs.init(a)
         if (prefs.getString("ver", "") != BuildConfig.VERSION_NAME) { prefs.edit().putString("ver", BuildConfig.VERSION_NAME).remove("updgo").apply(); Updater.clean(a) }
         nick = prefs.getString("n", "") ?: ""; myAv = prefs.getString("av", "") ?: ""
@@ -1058,7 +1065,7 @@ object Core {
         if (state != "talk") return
         if (wants.isNotEmpty()) checkWants()
         var weak = false; val t = now()
-        if (beat % 2 == 0) calls.toMap().forEach { (id, c) -> c.quality(calls.size, remoteVideos.containsKey(id), { ui(it) }) { x, src -> val a = id.removePrefix("m:"); if (x.isEmpty()) vinfo.remove(a) else vinfo[a] = x; if (src > 0 && id == calls.keys.firstOrNull()) media?.camFps(src) } }
+        if (beat % 2 == 0) calls.toMap().forEach { (id, c) -> c.quality(calls.size, reach(id.removePrefix("m:")) == 0 || directId(id) != null, remoteVideos.containsKey(id), { ui(it) }) { x, src -> val a = id.removePrefix("m:"); if (x.isEmpty()) vinfo.remove(a) else vinfo[a] = x; if (src > 0 && id == calls.keys.firstOrNull()) media?.camFps(src) } }
         calls.toMap().forEach { (id, c) ->
             val on = reach(id.removePrefix("m:")) >= 0 || (c.ok && c.bad == 0L)      // прямая связь есть — сервер для разговора не нужен
             if (!on) lost.getOrPut(id) { t } else if (lost.remove(id) != null) c.restartIce()
