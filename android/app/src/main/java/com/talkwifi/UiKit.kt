@@ -119,6 +119,9 @@ private const val LOGO_RATIO = 1.8141f
 /** Белая карточка с голубой рамкой для строк списков. */
 fun Modifier.card(): Modifier = this.padding(vertical = 3.dp).clip(RoundedCornerShape(14.dp))
     .background(Color.White.copy(alpha = 0.9f), RoundedCornerShape(14.dp)).border(1.5.dp, Color(0xFF86BFEA), RoundedCornerShape(14.dp))
+/** То же для высоких карточек: без обрезки содержимого по углам — так легче слабым видеочипам. */
+fun Modifier.panel(): Modifier = this.padding(vertical = 3.dp)
+    .background(Color.White.copy(alpha = 0.9f), RoundedCornerShape(14.dp)).border(1.5.dp, Color(0xFF86BFEA), RoundedCornerShape(14.dp))
 
 /** Тема: голубой «морской» фон, чёрный читаемый текст, голубые акценты. */
 @Composable

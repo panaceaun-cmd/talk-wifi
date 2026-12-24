@@ -634,7 +634,7 @@ val page = c.started && c.open == null                    // вкладки: в�
                             if (c.callLog.isNotEmpty()) item { GButton({ c.clearCallLog() }, Modifier.padding(top = 6.dp), kind = GKind.Light) { Text(t["clearcalls"]!!) } }
                         }
                         else -> { // ===== Ещё: ретранслятор, безопасность =====
-                                item { Column(Modifier.fillMaxWidth().card().padding(12.dp)) {
+                                item { Column(Modifier.fillMaxWidth().panel().padding(12.dp)) {
                                     Text(t["upd_title"]!!, style = MaterialTheme.typography.titleSmall)
                                     Text("${t["upd_ver"]}: ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.bodySmall)
                                     val us = when (c.upd) { "checking" -> t["upd_checking"]!!; "none" -> t["upd_none"]!!; "downloading" -> (if (c.updWait) t["upd_wait"]!! else "${t["upd_down"]} ${c.updInfo}") + ": ${c.updPct}%" + (if (c.updAll > 0) " · %.1f / %.1f MB".format(c.updDone / 1048576.0, c.updAll / 1048576.0) else "")
@@ -642,7 +642,8 @@ val page = c.started && c.open == null                    // вкладки: в�
                                     if (us.isNotEmpty()) Text(us, style = MaterialTheme.typography.bodySmall)
                                     GButton({ c.updateApp() }, Modifier.fillMaxWidth().padding(vertical = 6.dp), enabled = c.upd != "checking" && c.upd != "downloading", contentPadding = PaddingValues(12.dp)) {
                                         Text("🔄 " + t["upd_btn"]!!, fontSize = 16.sp) }
-                                    HorizontalDivider(Modifier.padding(vertical = 8.dp))
+                                } }
+                                item { Column(Modifier.fillMaxWidth().panel().padding(12.dp)) {
                                     Text("📱 " + t["myph"]!!, style = MaterialTheme.typography.titleSmall)
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         OutlinedTextField(myPh ?: c.myPhone, { myPh = it.take(24); myPhErr = false }, Modifier.weight(1f), placeholder = { Text(t["dialH"]!!) }, singleLine = true, isError = myPhErr,
@@ -651,7 +652,8 @@ val page = c.started && c.open == null                    // вкладки: в�
                                     }
                                     if (myPhErr) Text(t["dbad"]!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                                     Text(t["myphinfo"]!!, style = MaterialTheme.typography.bodySmall)
-                                    HorizontalDivider(Modifier.padding(vertical = 8.dp))
+                                } }
+                                item { Column(Modifier.fillMaxWidth().panel().padding(12.dp)) {
                                     @Suppress("UNUSED_VARIABLE") val rt = c.resumeTick
                                     val okN = NotificationManagerCompat.from(this@MainActivity).areNotificationsEnabled()
                                     val okB = getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName)
@@ -667,19 +669,24 @@ val page = c.started && c.open == null                    // вкладки: в�
                                         Switch(c.awakeOn, { c.setAwake(it) })
                                     }
                                     Text(t["awakeinfo"]!!, style = MaterialTheme.typography.bodySmall)
-                                    HorizontalDivider(Modifier.padding(vertical = 8.dp))
+                                } }
+                                item { Column(Modifier.fillMaxWidth().panel().padding(12.dp)) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Text(t["inet"]!!, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
                                         Switch(c.inetOn, { c.setInet(it) })
                                     }
                                     if (c.inetOn) Text(if (c.inetUp) t["inet_on"]!! else t["inet_off"]!!, style = MaterialTheme.typography.bodySmall)
                                     Text(t["inetinfo"]!!, Modifier.padding(bottom = 8.dp), style = MaterialTheme.typography.bodySmall)
+                                } }
+                                item { Column(Modifier.fillMaxWidth().panel().padding(12.dp)) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Text(t["relay"]!!, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
                                         Switch(c.relayOn, { c.setRelay(it) })
                                     }
                                     Text(t["relayinfo"]!!, style = MaterialTheme.typography.bodySmall)
                                     Text("${t["relayed"]} ${c.relayKb}", Modifier.padding(top = 4.dp), style = MaterialTheme.typography.bodySmall)
+                                } }
+                                item { Column(Modifier.fillMaxWidth().panel().padding(12.dp)) {
                                     Text(t["privnote"]!!, Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodySmall)
                                     Text("${t["myfp"]}: ${c.myFp}", Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodySmall)
                                     Text(t["trusted"]!!, Modifier.padding(top = 8.dp), style = MaterialTheme.typography.titleSmall)
