@@ -16,6 +16,7 @@ class Lan extends EventEmitter {
     this.tcpPort = 0; this.running = false;
   }
   isLinked(id) { return this.conns.has(id); }
+  ends(id) { const c = this.conns.get(id); return c ? [c.sock.localAddress || '', c.sock.remoteAddress || ''] : null; }
 
   start() {
     if (this.running) return;

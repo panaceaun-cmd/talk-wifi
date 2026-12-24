@@ -28,6 +28,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
@@ -64,6 +65,7 @@ import org.webrtc.VideoTrack
 
 internal val S = mapOf(
     "ru" to mapOf(
+        "addb" to "Позвать", "lkBt" to "Bluetooth, без роутера", "lkCapAp" to "Без интернета, по Wi‑Fi. Сеть раздаёт", "lkCapBt" to "Напрямую по Bluetooth, без роутера и интернета", "lkCapGw" to "Своего интернета нет, голос и сообщения идут через интернет соседа:", "lkCapHis" to "Напрямую, без роутера: Wi‑Fi раздаёт собеседник", "lkCapInet" to "Через интернет: звук и видео идут напрямую между вами", "lkCapLan" to "Напрямую по местной сети, без интернета", "lkCapNear" to "Напрямую (Bluetooth или Wi‑Fi), без роутера", "lkCapOwn" to "Напрямую, без роутера и интернета", "lkCapP2p" to "Напрямую между телефонами по Wi‑Fi, без роутера", "lkCapRelay" to "Без интернета, через ретранслятор:", "lkCapRouter" to "Без интернета, по местной сети через роутер", "lkInet" to "Интернет", "lkNear" to "Рядом", "lkNoInet" to "нет связи с сервером", "lkNoLan" to "Wi‑Fi не подключён", "lkNoRelay" to "не нужен", "lkNoRouter" to "без роутера", "lkNobody" to "Сейчас никого нет на связи", "lkNone" to "нет", "lkOff" to "выключен в «Ещё»", "lkOffl" to "Сейчас не на связи", "lkOwn" to "свой, связь есть", "lkRelay" to "Ретранс.", "lkRouter" to "Роутер", "lkShare" to "раздаём Wi‑Fi сами", "lkVia" to "через", "lkYou" to "Вы", "stNear" to "рядом, ещё не подключён: подключим и позовём", "stOn" to "на связи", "wantCode" to "сверьте код в окне на обоих устройствах", "wantWait" to "подключаем и зовём…",
         "addedBoth" to "теперь в контактах у вас обоих", "scanErr" to "Сканер не открылся. Проверьте интернет: при первом запуске Android загружает его.",
         "findH" to "Поиск по номеру", "findGo" to "Найти", "findW" to "Как только человек появится в сети, программа предложит добавить его.", "prof" to "Мой профиль", "profPic" to "🖼 Выбрать картинку", "profBad" to "Не удалось открыть эту картинку. Выберите JPG или PNG.", "profInfo" to "Ник и картинку видят ваши контакты. По номеру вас могут найти другие люди с Talk Wi-Fi.", "vdup" to "Устройство с таким именем у вас уже есть. Если это ваше второе устройство, сверьте код; потом можно дать ему другой ник.",
         "nodirect" to "Соединиться напрямую не удалось: сеть одного из вас этого не пускает (так бывает у мобильных операторов и в гостевом Wi-Fi). Через сервер звук и видео не идут. Попробуйте с другой сети: домашнего Wi-Fi вместо мобильного интернета или наоборот. Сообщения доходят как обычно.", "gw" to "Голос через соседа не прошёл: устройство соседа с интернетом не смогло соединиться с собеседником напрямую. Причина обычно в мобильной сети или в старой версии программы у соседа или собеседника. Попробуйте ещё раз или через другую сеть. Сообщения доходят как обычно.", "viaTun" to "Голос идёт через интернет соседа, без видео", "ndShort" to "нет прямой связи",
@@ -105,7 +107,7 @@ internal val S = mapOf(
         "relayed" to "Передано через вас, КБ:", "delme" to "Удалить у меня", "delboth" to "Удалить у обоих", "tocon" to "👤 В контакты",
         "dq1" to "Удалить переписку и журнал звонков с этим собеседником на этом телефоне?", "dq2" to "Удалить переписку и журнал звонков у вас и попросить собеседника удалить у себя? Если он не в сети, запрос дойдёт позже. Файлы в «Загрузках» не удаляются.",
         "privnote" to "Контакты, фото, переписка и журнал звонков хранятся только на этом телефоне в зашифрованном виде.", "novideo" to "Видео работает только с контактами рядом",
-        "ready" to "Готовность к звонкам", "r_notif" to "Уведомления разрешены", "r_batt" to "Без ограничений батареи (работа в фоне)", "r_fsi" to "Звонок на заблокированном экране", "fix" to "Исправить", "spk" to "Громкая связь", "vmin" to "Свернуть", "vfull" to "Видео", "cam_on" to "📷 Включить камеру", "cam_off" to "📹 Выкл. камеру", "camerr" to "Камера недоступна", "addp" to "Добавить", "addt" to "Добавить в разговор", "addnone" to "Больше никого нет в сети. Добавить можно контакт или устройство рядом.", "calling" to "Вызываем", "voiceonly" to "только голос", "mic_on" to "🎤 Микрофон", "mic_off" to "🔇 Выключен",
+        "ready" to "Готовность к звонкам", "r_notif" to "Уведомления разрешены", "r_batt" to "Без ограничений батареи (работа в фоне)", "r_fsi" to "Звонок на заблокированном экране", "fix" to "Исправить", "spk" to "Громкая связь", "vmin" to "Свернуть", "vfull" to "Видео", "cam_on" to "📷 Включить камеру", "cam_off" to "📹 Выкл. камеру", "camerr" to "Камера недоступна", "addp" to "Добавить", "addt" to "Добавить в разговор", "addnone" to "Рядом и в контактах больше никого нет. Откройте Talk Wi‑Fi на третьем устройстве: оно появится здесь само.", "calling" to "Вызываем", "voiceonly" to "только голос", "mic_on" to "🎤 Микрофон", "mic_off" to "🔇 Выключен",
         "d_title" to "Проверка связи", "d_batt" to "Телефон может усыпить программу: звонки не дойдут при погашенном экране", "d_notif" to "Уведомления запрещены: о звонке вы не узнаете", "d_fsi" to "Звонок не покажется на заблокированном экране", "d_mic" to "Нет доступа к микрофону", "awake" to "Всегда на связи", "awakeinfo" to "Телефон принимает звонки и сообщения с погашенным экраном. Расходует больше батареи; если выключить, звонок может не дойти, пока телефон спит.", "oem" to "Открыть «Автозапуск»", "d_perm" to "Нет разрешений «Устройства поблизости» / геолокации: поиск телефонов по Bluetooth не работает", "d_bt" to "Bluetooth выключен", "d_wifi" to "Wi-Fi выключен", "d_loc" to "Геолокация выключена: без неё поиск телефонов по Bluetooth не работает", "d_vpn" to "Включён VPN: он может мешать поиску по Wi-Fi", "d_near" to "Ошибка поиска Bluetooth:", "relayed_near" to "через соседнее устройство (сообщения и голос)",
         "r_oem" to "Если телефон всё равно «засыпает» (Xiaomi, Huawei, Samsung…) — включите автозапуск и снимите ограничения: dontkillmyapp.com",
         "scan" to "📷 Сканировать QR-код", "myqr" to "Мой QR-код: пусть собеседник отсканирует его. Контакт появится сразу у вас обоих.",
@@ -119,6 +121,7 @@ internal val S = mapOf(
         "rem" to "Запомнить устройство (потом без кода)", "trusted" to "Доверенные устройства", "myfp" to "Ваш отпечаток", "none" to "—",
         "alertT" to "⚠ Проверка подлинности не пройдена", "alertQ" to "не смог подтвердить личность. Возможна подмена, соединение разорвано. Если на том устройстве переустановили программу, нажмите зелёную кнопку и сверьте код ещё раз.", "retrust" to "Он переустановил — сверить код", "ok" to "OK"),
     "en" to mapOf(
+        "addb" to "Invite", "lkBt" to "Bluetooth, no router", "lkCapAp" to "Without internet, over Wi‑Fi shared by", "lkCapBt" to "Direct over Bluetooth, no router or internet", "lkCapGw" to "No internet of your own, voice and messages go through a neighbor's internet:", "lkCapHis" to "Direct, no router: the other person shares the Wi‑Fi", "lkCapInet" to "Over the internet: audio and video go directly between you", "lkCapLan" to "Direct over the local network, no internet", "lkCapNear" to "Direct (Bluetooth or Wi‑Fi), no router", "lkCapOwn" to "Direct, no router and no internet", "lkCapP2p" to "Direct phone-to-phone Wi‑Fi, no router", "lkCapRelay" to "Without internet, through a relay:", "lkCapRouter" to "Without internet, local network through the router", "lkInet" to "Internet", "lkNear" to "Nearby", "lkNoInet" to "no server connection", "lkNoLan" to "Wi‑Fi not connected", "lkNoRelay" to "not needed", "lkNoRouter" to "no router", "lkNobody" to "Nobody is connected right now", "lkNone" to "none", "lkOff" to "turned off under More", "lkOffl" to "Not connected right now", "lkOwn" to "own, connected", "lkRelay" to "Relay", "lkRouter" to "Router", "lkShare" to "we share the Wi‑Fi", "lkVia" to "via", "lkYou" to "You", "stNear" to "nearby, not connected yet: we will connect and invite", "stOn" to "connected", "wantCode" to "compare the code in the window on both devices", "wantWait" to "connecting and inviting…",
         "addedBoth" to "is now a contact on both devices", "scanErr" to "The scanner did not open. Check the internet: Android downloads it on first use.",
         "findH" to "Find by number", "findGo" to "Find", "findW" to "As soon as the person is online, the app will offer to add them.", "prof" to "My profile", "profPic" to "🖼 Choose a picture", "profBad" to "Could not open this picture. Choose a JPG or PNG.", "profInfo" to "Your contacts see your nickname and picture. Other people with Talk Wi-Fi can find you by number.", "vdup" to "You already have a device with this name. If this is your second device, compare the code; you can give it another nickname later.",
         "nodirect" to "Could not connect directly: the network of one of you does not allow it (this happens with mobile operators and guest Wi-Fi). Audio and video never go through the server. Try another network: home Wi-Fi instead of mobile data or the other way round. Messages work as usual.", "gw" to "Voice through the neighbor did not work: the neighbor's device could not connect to the other person directly. Usually the reason is a mobile network or an old app version on the neighbor's or the other person's device. Try again or use another network. Messages work as usual.", "viaTun" to "Voice goes through a neighbor's internet, no video", "ndShort" to "no direct link",
@@ -160,7 +163,7 @@ internal val S = mapOf(
         "relayed" to "Relayed through you, KB:", "delme" to "Delete for me", "delboth" to "Delete for both", "tocon" to "👤 Add to contacts",
         "dq1" to "Delete the conversation and call log with this person on this phone?", "dq2" to "Delete the conversation and call log here and ask the other person to delete theirs? If they are offline the request arrives later. Files in Downloads are not deleted.",
         "privnote" to "Contacts, photos, chats and call log are stored only on this phone, encrypted.", "novideo" to "Video works only with contacts nearby",
-        "ready" to "Call readiness", "r_notif" to "Notifications allowed", "r_batt" to "No battery restrictions (background work)", "r_fsi" to "Call on the lock screen", "fix" to "Fix", "spk" to "Speaker", "vmin" to "Minimise", "vfull" to "Video", "cam_on" to "📷 Camera on", "cam_off" to "📹 Camera off", "camerr" to "Camera is not available", "addp" to "Add", "addt" to "Add to the call", "addnone" to "Nobody else is online. You can add a contact or a nearby device.", "calling" to "Calling", "voiceonly" to "voice only", "mic_on" to "🎤 Mic on", "mic_off" to "🔇 Mic off",
+        "ready" to "Call readiness", "r_notif" to "Notifications allowed", "r_batt" to "No battery restrictions (background work)", "r_fsi" to "Call on the lock screen", "fix" to "Fix", "spk" to "Speaker", "vmin" to "Minimise", "vfull" to "Video", "cam_on" to "📷 Camera on", "cam_off" to "📹 Camera off", "camerr" to "Camera is not available", "addp" to "Add", "addt" to "Add to the call", "addnone" to "Nobody else nearby or in contacts. Open Talk Wi‑Fi on the third device: it will show up here.", "calling" to "Calling", "voiceonly" to "voice only", "mic_on" to "🎤 Mic on", "mic_off" to "🔇 Mic off",
         "d_title" to "Connection check", "d_batt" to "The phone may put the app to sleep: calls will not arrive with the screen off", "d_notif" to "Notifications are blocked: you will not know about a call", "d_fsi" to "Calls will not show on the lock screen", "d_mic" to "No microphone access", "awake" to "Always reachable", "awakeinfo" to "The phone receives calls and messages with the screen off. Uses more battery; if you turn it off, a call may not arrive while the phone sleeps.", "oem" to "Open Autostart settings", "d_perm" to "No Nearby devices / location permission: finding phones over Bluetooth does not work", "d_bt" to "Bluetooth is off", "d_wifi" to "Wi-Fi is off", "d_loc" to "Location is off: it is needed to find phones over Bluetooth", "d_vpn" to "VPN is on: it may block the Wi-Fi search", "d_near" to "Bluetooth search error:", "relayed_near" to "through a nearby device (messages and voice)",
         "r_oem" to "If your phone still puts the app to sleep (Xiaomi, Huawei, Samsung…) enable autostart and remove limits: dontkillmyapp.com",
         "scan" to "📷 Scan QR code", "myqr" to "My QR code: let the other person scan it. The contact appears on both devices at once.",
@@ -265,6 +268,56 @@ fun thumb(ctx: android.content.Context, u: Uri): android.graphics.Bitmap? = try 
 } catch (e: Throwable) { null }
 
 /** Под торговой маркой: поиск по номеру (или имени) и профиль — аватарка с ником. */
+private val L_OK = Color(0xFF22C55E); private val L_HOP = Color(0xFFFFA726); private val L_NET = Color(0xFF3EA6FF); private val L_NO = Color(0xFFFF5252); private val L_OFF = Color(0xFF6B7780); private val L_SUB = Color(0xFFC4DCF0)
+/** Полоса на всю ширину под ником: каким путём мы связаны. В разговоре и в открытой переписке — путь до этого человека, иначе — общая картина (нажмите — путь до каждого). */
+@Composable
+fun LinkBar(t: Map<String, String>, brief: Boolean = false) {
+    val c = Core; @Suppress("UNUSED_VARIABLE") val tk = c.tick; var all by rememberSaveable { mutableStateOf(false) }
+    val some = c.callWith().ifEmpty { listOfNotNull(c.open?.takeIf { it.startsWith("c:") }?.removePrefix("c:")) }
+    Column(Modifier.fillMaxWidth().background(Color(0xFF0B1B2B)).clickable(enabled = some.isEmpty()) { all = !all }.padding(horizontal = 8.dp, vertical = 5.dp)) {
+        if (some.isNotEmpty()) { some.take(if (brief) 2 else 3).forEach { LinkRow(t, it) }; val m = some.size - (if (brief) 2 else 3); if (m > 0) Text("＋$m", color = L_SUB, fontSize = 11.sp) }
+        else {
+            val ps = c.paths(); val near = ps.count { it.second.r == 0 }; val hop = ps.filter { it.second.r in 1 until WAN - 1 }; val far = ps.count { it.second.r >= WAN - 1 }; val inf = c.net?.lanInfo() ?: LanLink.Info()
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                val m = Modifier.weight(1f)
+                LinkCell(m, if (near > 0) L_OK else if (inf.net.isEmpty()) L_NO else L_OFF, if (inf.net == "cable") "🔌" else "📶", "${t["lkNear"]}: $near",
+                    if (inf.gw.isNotEmpty()) "🛜 " + t["lkRouter"] else if (inf.net == "ap") t["lkShare"]!! else if (inf.net.isEmpty()) t[if (near > 0) "lkBt" else "lkNoLan"]!! else t["lkNoRouter"]!!)
+                LinkCell(m, if (hop.isNotEmpty()) L_HOP else L_OFF, "🔁", "${t["lkRelay"]}: ${hop.size}", if (hop.isEmpty()) t["lkNoRelay"]!! else hop.map { it.second.via }.distinct().joinToString(", "))
+                LinkCell(m, if (c.viaGw) L_HOP else if (c.inetUp) L_NET else L_NO, "🌐", "${t["lkInet"]}: " + (if (c.inetUp || c.viaGw) "$far" else t["lkNone"]), if (c.viaGw) t["lkVia"] + " " + c.gwName() else if (c.inetUp) t["lkOwn"]!! else if (!c.inetOn) t["lkOff"]!! else t["lkNoInet"]!!)
+            }
+            if (all) Column(Modifier.padding(top = 4.dp).heightIn(max = 220.dp).verticalScroll(rememberScrollState())) { if (ps.isEmpty()) Text(t["lkNobody"]!!, color = L_SUB, fontSize = 12.sp); ps.take(12).forEach { LinkRow(t, it.first) } }
+        }
+    }
+}
+@Composable
+private fun LinkCell(m: Modifier, col: Color, ic: String, a: String, b: String) = Row(m.clip(RoundedCornerShape(8.dp)).background(Color(0xFF14304A)).height(IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically) {
+    Box(Modifier.width(4.dp).fillMaxHeight().background(col)); Text(ic, Modifier.padding(start = 4.dp), fontSize = 13.sp)
+    Column(Modifier.padding(horizontal = 4.dp, vertical = 3.dp)) { Text(a, color = Color.White, fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis); Text(b, color = L_SUB, fontSize = 10.sp, lineHeight = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+}
+/** Одна строка схемы: Вы — роутер — человек. */
+@Composable
+private fun LinkRow(t: Map<String, String>, a: String) {
+    val c = Core; val p = c.path(a)
+    // узлы между нами: подпись, цвет; и цвет линии перед каждым узлом
+    val mid = ArrayList<Pair<String, Color>>(); val wires = ArrayList<Color>(); val cap: String
+    if (p == null) { wires.add(L_NO); cap = "✖ " + t["lkOffl"] }
+    else if (p.r == WAN) { mid.add("🌐 " + t["lkInet"] to Color(0xFF1654C0)); wires.add(L_NET); wires.add(L_NET); cap = t["lkCapInet"]!! }
+    else if (p.r == WAN - 1) { mid.add("🔁 " + p.via to Color(0xFF9A5A00)); mid.add("🌐" to Color(0xFF1654C0)); wires.add(L_OK); wires.add(L_NET); wires.add(L_NET); cap = t["lkCapGw"] + " " + p.via }
+    else if (p.r > 0) { mid.add("🔁 " + p.via to Color(0xFF9A5A00)); wires.add(L_OK); if (p.h > 1) { mid.add("🔁 ×${p.h - 1}" to Color(0xFF9A5A00)); wires.add(L_HOP) }; wires.add(L_HOP); cap = t["lkCapRelay"] + " " + p.via + (if (p.h > 1) " ＋${p.h - 1}" else "") }
+    else { wires.add(L_OK); if (p.k == "router") { mid.add("🛜 " + p.via.ifEmpty { t["lkRouter"]!! } to Color(0xFF14713A)); wires.add(L_OK) }
+        cap = when (p.k) { "router" -> if (p.via.isNotEmpty()) t["lkCapAp"] + " " + p.via else t["lkCapRouter"] + " " + p.gw; "ap" -> t["lkCapHis"]!!; "own" -> t["lkCapOwn"]!!; "bt" -> t["lkCapBt"]!!; "p2p" -> t["lkCapP2p"]!!; "near" -> t["lkCapNear"]!!; else -> t["lkCapLan"]!! } }
+    Column(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            LinkChip("📱 " + t["lkYou"], Color(0xFF1C3F5E))
+            wires.forEachIndexed { i, w -> Box(Modifier.weight(1f).height(4.dp).background(w)); mid.getOrNull(i)?.let { (x, col) -> LinkChip(x, col) } }
+            LinkChip("👤 " + c.nameFor(a), Color(0xFF1C3F5E))
+        }
+        Text(cap, Modifier.fillMaxWidth(), color = L_SUB, fontSize = 11.sp, lineHeight = 14.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    }
+}
+@Composable
+private fun LinkChip(x: String, col: Color) = Text(x, Modifier.widthIn(max = 104.dp).clip(CircleShape).background(col).padding(horizontal = 8.dp, vertical = 3.dp), color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+
 @Composable
 fun MeBar(t: Map<String, String>, open: (String) -> Unit, profile: () -> Unit) {
     val c = Core; var q by rememberSaveable { mutableStateOf("") }; var msg by remember { mutableStateOf("") }; val focus = androidx.compose.ui.platform.LocalFocusManager.current
@@ -417,6 +470,7 @@ class MainActivity : ComponentActivity() {
         BackHandler(video && !callMin) { callMin = true }
         // ---- видеоразговор: на весь экран, кнопки всегда на виду; «Свернуть» возвращает к переписке ----
         if (video && !callMin) Column(Modifier.background(Color.Black).safeDrawingPadding().fillMaxSize()) {
+            LinkBar(t, true)
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 VideoGrid()
                 c.localVideo?.let { lv -> key(lv) { VideoView(lv, true, true, Modifier.padding(6.dp).size(84.dp, 112.dp).align(Alignment.TopEnd)) } }
@@ -424,7 +478,7 @@ class MainActivity : ComponentActivity() {
             Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).padding(horizontal = 10.dp, vertical = 6.dp)) { CallPanel(t, true, true) { callMin = true } }
         }
         else Column(Modifier.safeDrawingPadding().fillMaxSize()) {
-            Banner(c.lang, t["tagline"]!!, { if (c.started) MeBar(t, { c.open = it }) { prof = true } }) { c.changeLang(if (c.lang == "ru") "en" else "ru") }
+            Banner(c.lang, t["tagline"]!!, { if (c.started) { MeBar(t, { c.open = it }) { prof = true }; LinkBar(t) } }) { c.changeLang(if (c.lang == "ru") "en" else "ru") }
             Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
             if (!c.started) {
                 OutlinedTextField(c.nick, { c.nick = it.filter { ch -> !ch.isISOControl() && ch != '|' }.take(20) }, label = { Text(t["nick"]!!) }, singleLine = true, modifier = Modifier.fillMaxWidth())
@@ -891,10 +945,17 @@ fun CallButtons(t: Map<String, String>) {
     }
     if (add) {
         @Suppress("UNUSED_VARIABLE") val tk = c.tick
-        val l = c.callCandidates()
+        val l = c.callPeople()
         AlertDialog(onDismissRequest = { add = false }, title = { Text(t["addt"]!!) }, text = {
-            if (l.isEmpty()) Text(t["addnone"]!!) else LazyColumn(Modifier.heightIn(max = 320.dp)) {
-                items(l) { (a, n) -> GButton({ add = false; c.addToCall(a) }, Modifier.fillMaxWidth().padding(vertical = 3.dp), kind = GKind.Light) { Text("📞 $n" + (if (c.isFar(a)) " · ${t["voiceonly"]}" else "")) } }
+            if (l.isEmpty()) Text(t["addnone"]!!) else LazyColumn(Modifier.heightIn(max = 360.dp)) {
+                items(l) { x -> val w = c.wants.containsKey(x.key)
+                    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f).padding(end = 6.dp)) {
+                            Text(x.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(if (w) "⏳ " + t[if (c.verifyQ.isNotEmpty()) "wantCode" else "wantWait"] else when (x.st) { "on" -> "🟢 " + t[if (c.isFar(x.key)) "voiceonly" else "stOn"]; "near" -> "🟡 " + t["stNear"]; else -> "⚪ " + t["lkOffl"] }, style = MaterialTheme.typography.bodySmall)
+                        }
+                        GButton({ c.callThem(x); if (x.st == "on") add = false }, enabled = !w, kind = if (x.st == "off") GKind.Light else GKind.Green) { Text("📞 " + t["addb"]) }
+                    } }
             }
         }, confirmButton = { GButton({ add = false }, kind = GKind.Light) { Text(t["cancel"]!!) } })
     }

@@ -8,7 +8,7 @@
   "private": true,
   "scripts": {
     "start": "electron .",
-    "test": "node test/selftest.js && node test/controller_test.js && node test/features_test.js && node test/wan_test.js && node test/phone_test.js && node test/qr_test.js && node test/history_test.js && node test/vq_test.js && node test/updater_test.js && node test/ui_smoke.js",
+    "test": "node test/selftest.js && node test/controller_test.js && node test/features_test.js && node test/wan_test.js && node test/phone_test.js && node test/qr_test.js && node test/route_test.js && node test/history_test.js && node test/vq_test.js && node test/updater_test.js && node test/ui_smoke.js",
     "test:interop": "node test/interop.js",
     "dist": "electron-builder --win --publish never",
     "test:e2e": "node test/e2e.js && node test/e2e_group.js && node test/e2e_vq.js",

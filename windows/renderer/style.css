@@ -111,3 +111,13 @@ input.grow, textarea.grow { flex: 1; }
 .mebar .found { position: absolute; top: 100%; left: 0; right: 0; z-index: 20; margin-top: 4px; padding: 6px; border-radius: 12px; background: #e9f7ff; box-shadow: 0 6px 20px rgba(0,0,0,.4); }
 .mebar .me { display: flex; align-items: center; gap: 8px; min-width: 0; max-width: 45%; padding: 3px 12px 3px 3px; border: 1px solid #5ba9ff; border-radius: 24px; background: #12263a; color: #fff; cursor: pointer; font: inherit; } .mebar .me .avatar { width: 36px; height: 36px; color: #111; } .mebar .me .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
 #toast { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 60; max-width: 90%; padding: 12px 20px; border-radius: 24px; background: #0f7a35; color: #fff; font-weight: 700; box-shadow: 0 6px 20px rgba(0,0,0,.35); cursor: pointer; }
+/* полоса связи */
+.overlay.over { z-index: 40; }
+.links { width: 100%; padding: 6px 10px; background: #0b1b2b; color: #fff; border-top: 1px solid #1f4a6e; flex: none; } #callLayer .links { border-radius: 12px; border: 1px solid #1f4a6e; }
+.lcells { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; } .lcell { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 5px 10px; border-radius: 10px; background: #14304a; border-left: 5px solid #6b7780; }
+.lcell > div { min-width: 0; } .lcell b, .lcell small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .lcell b { font-size: 13px; } .lcell small { font-size: 12px; color: #c4dcf0; } .lic { font-size: 18px; }
+.lcell.ok { border-color: #22c55e; } .lcell.hop { border-color: #ffa726; } .lcell.net { border-color: #3ea6ff; } .lcell.no { border-color: #ff5252; }
+.lall { margin-top: 6px; } .lrow { padding: 4px 0; } .lpath { display: flex; align-items: center; } .lcap { font-size: 12px; color: #c4dcf0; text-align: center; margin-top: 2px; }
+.ln { flex: 0 1 auto; min-width: 0; max-width: 34%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 4px 10px; border-radius: 14px; background: #1c3f5e; font-weight: 700; font-size: 13px; } .ln.ok { background: #14713a; } .ln.hop { background: #9a5a00; } .ln.net { background: #1654c0; }
+.lw { flex: 1 1 24px; min-width: 16px; height: 4px; position: relative; background: #22c55e; } .lw.hop { background: #ffa726; } .lw.net { background: #3ea6ff; } .lw.off { background: none; border-top: 3px dashed #7b8791; height: 0; }
+.lw i { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 0 8px; background: #0b1b2b; border-radius: 8px; font: 700 12px sans-serif; white-space: nowrap; }

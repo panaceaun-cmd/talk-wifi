@@ -62,6 +62,7 @@ class Net(
         }
         override fun onData(id: String, b: ByteArray) { onBytes(id, b) }
         override fun onClosed(id: String) { dropped(id) }
+        override fun onInfo() { onChange() }
     })
     private val service = "com.talkwifi.v1"
     private val uids = mutableMapOf<String, String>()          // id соединения Nearby -> uid устройства (одинаков для Nearby и Wi-Fi)
@@ -77,6 +78,22 @@ class Net(
     val viaAddrs = mutableSetOf<String>()                      // адреса этих устройств: показываем в списке «Рядом»
     var onIntro: (ByteArray, String, String) -> Unit = { _, _, _ -> }
     var nearbyErr = ""                                         // последняя ошибка поиска Bluetooth/Nearby — для «Проверки связи»
+    private val bw = mutableMapOf<String, Int>()                // скорость связи Nearby: по ней видно, Bluetooth это или Wi-Fi без роутера
+    fun lanInfo() = lan.info
+    /** Вид прямой связи для полосы: router | ap | own | lan — местная сеть; bt | p2p | near — без роутера. */
+    fun way(id: String): LanLink.Way = if (isLan(id)) lan.info.ways[id] ?: LanLink.Way("lan", "", "") else LanLink.Way(when (bw[id]) { BandwidthInfo.Quality.LOW -> "bt"; BandwidthInfo.Quality.MEDIUM, BandwidthInfo.Quality.HIGH -> "p2p"; else -> "near" }, "", "")
+    /** Начало адреса устройства, видного рядом, но ещё не подключённого (у старых версий его нет). */
+    fun tagOf(id: String) = uidOf(id).let { if (it.length == 16) it.drop(8) else "" }
+    fun uid(id: String) = uidOf(id)
+    /** Подключить того, кто рядом, прямо сейчас: забыть отказ и неудачи, не ждать очереди. */
+    fun wake(id: String, tag: String) {
+        forceUntil = maxOf(forceUntil, System.currentTimeMillis() + 20000); val u = if (id.isEmpty()) "" else uidOf(id)
+        fun hit(x: String) = (u.isNotEmpty() && x == u) || (tag.isNotEmpty() && x.length == 16 && x.drop(8) == tag)
+        rejected.removeAll { hit(it) }
+        lan.known().forEach { k -> val x = k[0] as String; val lid = "L:$x"; if (hit(x)) { fails.remove(lid); failAt.remove(lid); if (canTry(lid, x)) { pend(lid); lan.connect(lid) } } }
+        found.toMap().forEach { (i, x) -> if (hit(x)) { triedAt.remove(i); tryNearby(i, x) } }
+        lan.look()
+    }
     private fun nm(id: String) = names[id] ?: tnames[id]
     private fun isTun(id: String) = id.startsWith("T:")
     /** Обычно подключается тот, чей номер меньше; если за 3 секунды не вышло — пробует и второй (бывает, что один не слышит другого). */
@@ -179,7 +196,7 @@ class Net(
     private fun dropped(id: String) {
         val was = id in connected
         connected -= id; pubs.remove(id); encPubs.remove(id); linkAddr.remove(id); lastRx.remove(id); firstSeen.remove(id); via.entries.removeAll { it.value == id }; onUnverify(id); if (was) onDown(id)
-        pending.remove(id); sess.remove(id); remember.remove(id); lanWait.remove(id); heldId.remove(id); okd.remove(id); asking.remove(id); prov.remove(id); onChange()
+        pending.remove(id); sess.remove(id); remember.remove(id); lanWait.remove(id); heldId.remove(id); okd.remove(id); asking.remove(id); prov.remove(id); bw.remove(id); onChange()
     }
     private fun b64(b: ByteArray) = Base64.encodeToString(b, Base64.NO_WRAP)
 
@@ -239,6 +256,7 @@ class Net(
             onChange()
         }
         override fun onDisconnected(id: String) { dropped(id) }
+        override fun onBandwidthChanged(id: String, b: BandwidthInfo) { bw[id] = b.quality; onChange() }
     }
     private val payloadCb = object : PayloadCallback() {
         override fun onPayloadReceived(id: String, p: Payload) { p.asBytes()?.let { onBytes(id, it) } }

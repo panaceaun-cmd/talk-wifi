@@ -60,6 +60,12 @@ class Net extends EventEmitter {
   }
   /** Сменить ник на ходу. */
   rename(nick) { this.nick = nick; this.lan.nick = nick; this.lan._sendBeacon(); for (const id of this.connected) if (!id.startsWith('m:')) this.send(id, { t: 'hb', n: nick }); }
+  /** Подключить того, кто рядом, прямо сейчас: забыть отказ и неудачи, не ждать очереди. tag — начало адреса контакта. */
+  wake(id, tag) {
+    const t = Date.now(); this.forceUntil = Math.max(this.forceUntil || 0, t + 20000);
+    for (const k of this.lan.known()) { const i = 'L:' + k.i; if (i !== id && !(tag && this._tag(i) === tag)) continue; this.rejected.delete(i); this.fails.delete(i); this.failAt.delete(i); this._try(i, k.i); }
+    this.lan._sendBeacon(); this.lan.sweep();
+  }
   _name(id) { return this.names.get(id) || this.tnames.get(id) || ''; }
   _close(id) { if (!id.startsWith('T:')) { this.lan.disconnect(id); return; } if (this.sess.has(id)) this._raw(id, { t: 'x' }); this._dropTunnel(id); }
   _dropTunnel(id) { const was = this.sess.delete(id); this.remember.delete(id); this.lanWait.delete(id); this.heldId.delete(id); if (was) this.emit('unverify', id); }

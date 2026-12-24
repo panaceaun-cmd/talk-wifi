@@ -4,6 +4,7 @@ const T = {
   ru: { tagline: 'Чат, звонки и файлы: рядом без интернета, далеко — через интернет',
 viaGw: "через интернет соседа: голос и сообщения",
     addedBoth: "теперь в контактах у вас обоих", idEmpty: "Вставьте ID собеседника в поле выше или просто отсканируйте QR-код телефоном.",
+    stOn: "на связи", stNear: "рядом, ещё не подключён: подключим и позовём", wantWait: "подключаем и зовём…", wantCode: "сверьте код в окне на обоих устройствах", wantNo: "не удалось подключить. Откройте Talk Wi‑Fi на том устройстве и проверьте, что оно в той же сети Wi‑Fi", lkYou: "Вы", lkMore: "Нажмите, чтобы увидеть путь до каждого", lkCable: "Кабель", lkNet: "Местная сеть", lkNear: "рядом", lkNone: "нет", lkNoLan: "не подключён", lkRouter: "Роутер", lkNoRouter: "без роутера", lkDirect: "напрямую", lkRelay: "Ретранслятор", lkVia: "через", lkNoRelay: "не нужен", lkInet: "Интернет", lkOwn: "свой, есть связь", lkOff: "выключен в «Ещё»", lkNoInet: "нет связи с сервером", lkNobody: "Сейчас никого нет на связи", lkOffl: "Сейчас не на связи", lkCapInet: "Через интернет. Звук, видео и файлы идут напрямую между вами, сервер только знакомит", lkCapGw: "Своего интернета нет, голос и сообщения идут через интернет соседа:", lkCapRelay: "Без интернета, через ретранслятор:", lkCapAp: "Без интернета, по Wi‑Fi. Сеть раздаёт", lkCapRouter: "Без интернета, по местной сети через роутер", lkCapHis: "Напрямую, без роутера: Wi‑Fi раздаёт собеседник", lkCapOwn: "Напрямую, без роутера и интернета", lkCapLan: "Напрямую по местной сети, без интернета",
     findH: "Поиск по номеру",
     findGo: "Найти",
     findW: "Как только человек появится в сети, программа предложит добавить его.",
@@ -87,12 +88,13 @@ nodirect: "Соединиться напрямую не удалось: сеть
     upd_title: 'Обновление', upd_ver: 'Версия', upd_btn: 'Обновить приложение', upd_restart: 'Перезапустить и установить', upd_checking: 'Проверяем наличие новой версии…', upd_none: 'Установлена последняя версия', upd_down: 'Скачиваем версию', upd_ready: 'Скачано. Программа сейчас сама перезапустится с новой версией (если идёт разговор — после него).', upd_portable: 'Это версия без установки: кнопка откроет страницу, где можно скачать новую.', upd_dev: 'Обновление недоступно в этой сборке (запуск из исходников или сборка не через GitHub).', upd_err: 'Не удалось обновиться:',
     firewall: 'При первом запуске Windows спросит про доступ к сети — разрешите «частные сети».',
     tab_calls: 'Звонки', nocalls: 'Звонков пока нет', clearcalls: 'Очистить журнал звонков', groups: 'Группы', nogroups: 'Групп пока нет', newg: '＋ Новая группа', gname: 'Название группы', pick: 'Участники (контакты и устройства рядом):', create: 'Создать', nopick: 'Сначала добавьте контакт или подключитесь к кому-нибудь рядом.', delg: 'Удалить группу у меня', dqg: 'Удалить группу и её переписку на этом компьютере?',
-    via: 'через сеть, переходов:', queued: 'Не в сети: сообщение сохранится и будет доставлено позже (⏳ → ✓, до 7 дней).', nokey: 'Не в сети. Писать «на потом» можно только контактам, с которыми вы уже соединялись.', viaNet: 'Звонок идёт через сеть устройств (только голос)', incall: 'Участников в звонке', mute: 'Микрофон', unmute: 'Микрофон выключен', camon: 'Включить камеру', camoff: 'Выключить камеру', snd: 'Громкая связь', sndwhere: 'Куда выводить звук', sndout: 'Устройство', vol: 'Громкость', addp: 'Добавить в разговор', addb: 'Позвать', addnone: 'Больше никого нет в сети. Добавить можно контакт или устройство рядом.', voiceonly: 'только голос', calling: 'Вызываем', declined: 'не может ответить', noanswer: 'не отвечает', relink: 'Связь прервалась, восстанавливаем…', 
+    via: 'через сеть, переходов:', queued: 'Не в сети: сообщение сохранится и будет доставлено позже (⏳ → ✓, до 7 дней).', nokey: 'Не в сети. Писать «на потом» можно только контактам, с которыми вы уже соединялись.', viaNet: 'Звонок идёт через сеть устройств (только голос)', incall: 'Участников в звонке', mute: 'Микрофон', unmute: 'Микрофон выключен', camon: 'Включить камеру', camoff: 'Выключить камеру', snd: 'Громкая связь', sndwhere: 'Куда выводить звук', sndout: 'Устройство', vol: 'Громкость', addp: 'Добавить в разговор', addb: 'Позвать', addnone: 'Рядом и в контактах больше никого нет. Откройте Talk Wi‑Fi на третьем устройстве: оно появится здесь само.', voiceonly: 'только голос', calling: 'Вызываем', declined: 'не может ответить', noanswer: 'не отвечает', relink: 'Связь прервалась, восстанавливаем…', 
     filein: 'хочет отправить файл', openf: '📂 Папка с файлами', photo: '📷 Фото', rmphoto: 'Убрать фото', myqr: 'Отсканируйте этот QR-код телефоном: Контакты → ＋ Контакт → Сканировать QR-код. Контакт появится сразу у вас обоих, здесь больше ничего нажимать не нужно.', micErr: 'Нет доступа к микрофону. Проверьте, что он подключён и разрешён: Параметры Windows → Конфиденциальность → Микрофон.', from: 'Звонит',
     relay: 'Работать как ретранслятор', relayinfo: 'Компьютер передаёт чужие зашифрованные пакеты дальше, чтобы сообщения и звонки доходили до тех, кто далеко, и делится интернетом программы с теми рядом, у кого его нет. Прочитать их он не может.', relayed: 'Передано через вас, КБ', auto: 'Запускать вместе с Windows (значок возле часов)', nosleep: 'Не давать компьютеру уснуть, пока он включён в розетку (спящий не примет звонок)', trayinfo: 'Крестик прячет окно в значок возле часов: звонки и сообщения продолжают приходить. Полный выход — правой кнопкой по значку → «Выйти».', quit: '⏻ Отключиться от сети' },
   en: { tagline: 'Chat, calls and files: offline nearby, over the internet far away',
 viaGw: "via a neighbor's internet: voice and messages",
     addedBoth: "is now a contact on both devices", idEmpty: "Paste the other person's ID above, or just scan the QR code with a phone.",
+    stOn: "connected", stNear: "nearby, not connected yet: we will connect and invite", wantWait: "connecting and inviting…", wantCode: "compare the code in the window on both devices", wantNo: "could not connect. Open Talk Wi‑Fi on that device and check it is on the same Wi‑Fi", lkYou: "You", lkMore: "Click to see the path to everyone", lkCable: "Cable", lkNet: "Local network", lkNear: "nearby", lkNone: "none", lkNoLan: "not connected", lkRouter: "Router", lkNoRouter: "no router", lkDirect: "direct", lkRelay: "Relay", lkVia: "via", lkNoRelay: "not needed", lkInet: "Internet", lkOwn: "own, connected", lkOff: "turned off under More", lkNoInet: "no server connection", lkNobody: "Nobody is connected right now", lkOffl: "Not connected right now", lkCapInet: "Over the internet. Audio, video and files go directly between you, the server only introduces", lkCapGw: "No internet of your own, voice and messages go through a neighbor's internet:", lkCapRelay: "Without internet, through a relay:", lkCapAp: "Without internet, over Wi‑Fi shared by", lkCapRouter: "Without internet, local network through the router", lkCapHis: "Direct, no router: the other person shares the Wi‑Fi", lkCapOwn: "Direct, no router and no internet", lkCapLan: "Direct over the local network, no internet",
     findH: "Find by number",
     findGo: "Find",
     findW: "As soon as the person is online, the app will offer to add them.",
@@ -176,13 +178,13 @@ nodirect: "Could not connect directly: the network of one of you does not allow 
     upd_title: 'Update', upd_ver: 'Version', upd_btn: 'Update the app', upd_restart: 'Restart and install', upd_checking: 'Checking for a new version…', upd_none: 'You have the latest version', upd_down: 'Downloading version', upd_ready: 'Downloaded. The app will now restart with the new version (after the call, if there is one).', upd_portable: 'This is the portable version: the button opens the page with the new one.', upd_dev: 'Updating is unavailable in this build (run from source or not built on GitHub).', upd_err: 'Update failed:',
     firewall: 'On first start Windows will ask about network access — allow "private networks".',
     tab_calls: 'Calls', nocalls: 'No calls yet', clearcalls: 'Clear call log', groups: 'Groups', nogroups: 'No groups yet', newg: '＋ New group', gname: 'Group name', pick: 'Members (contacts and nearby devices):', create: 'Create', nopick: 'First add a contact or connect to someone nearby.', delg: 'Delete group for me', dqg: 'Delete the group and its messages on this computer?',
-    via: 'via network, hops:', queued: 'Offline: the message is saved and will be delivered later (⏳ → ✓, up to 7 days).', nokey: 'Offline. You can leave messages only for contacts you have connected to before.', viaNet: 'The call goes through a chain of devices (voice only)', incall: 'In the call', mute: 'Microphone', unmute: 'Microphone off', camon: 'Camera on', camoff: 'Camera off', snd: 'Speaker', sndwhere: 'Play sound on', sndout: 'Device', vol: 'Volume', addp: 'Add to the call', addb: 'Invite', addnone: 'Nobody else is online. You can add a contact or a nearby device.', voiceonly: 'voice only', calling: 'Calling', declined: 'cannot answer', noanswer: 'no answer', relink: 'Connection lost, reconnecting…', 
+    via: 'via network, hops:', queued: 'Offline: the message is saved and will be delivered later (⏳ → ✓, up to 7 days).', nokey: 'Offline. You can leave messages only for contacts you have connected to before.', viaNet: 'The call goes through a chain of devices (voice only)', incall: 'In the call', mute: 'Microphone', unmute: 'Microphone off', camon: 'Camera on', camoff: 'Camera off', snd: 'Speaker', sndwhere: 'Play sound on', sndout: 'Device', vol: 'Volume', addp: 'Add to the call', addb: 'Invite', addnone: 'Nobody else nearby or in contacts. Open Talk Wi‑Fi on the third device: it will show up here.', voiceonly: 'voice only', calling: 'Calling', declined: 'cannot answer', noanswer: 'no answer', relink: 'Connection lost, reconnecting…', 
     filein: 'wants to send a file', openf: '📂 Received files', photo: '📷 Photo', rmphoto: 'Remove photo', myqr: 'Scan this QR code with the phone: Contacts → ＋ Contact → Scan QR code. The contact appears on both devices at once; nothing else to press here.', micErr: 'No access to the microphone. Check that it is connected and allowed: Windows Settings → Privacy → Microphone.', from: 'Calling',
     relay: 'Work as a relay', relayinfo: 'This computer forwards other people\'s encrypted packets so messages and calls reach farther, and shares the app\'s internet connection with nearby devices that have none. It cannot read them.', relayed: 'Relayed through you, KB', auto: 'Start with Windows (icon near the clock)', nosleep: 'Keep the computer awake while plugged in (a sleeping one cannot take calls)', trayinfo: 'Closing the window hides it to the icon near the clock: calls and messages keep arriving. To exit, right-click the icon → Quit.', quit: '⏻ Go offline' },
 };
 
 let S = null, lastJson = '', photos = {}, photoVer = -1;
-const ui = { toast: '', toastT: 0, addedT: 0, find: '', findMsg: '', prof: false, profNick: '', profPh: '', profErr: false, tab: 0, chat: null, draft: '', add: false, paste: '', addErr: false, edit: null, editName: '', wipe: null, menu: false, refreshing: false, remember: true, confirmClear: false, newg: false, gname: '', att: false, sel: new Set(), micErr: false, dial: '', dialMsg: '', myph: null, myphErr: false, editPh: '', phErr: false };
+const ui = { links: false, toast: '', toastT: 0, addedT: 0, find: '', findMsg: '', prof: false, profNick: '', profPh: '', profErr: false, tab: 0, chat: null, draft: '', add: false, paste: '', addErr: false, edit: null, editName: '', wipe: null, menu: false, refreshing: false, remember: true, confirmClear: false, newg: false, gname: '', att: false, sel: new Set(), micErr: false, dial: '', dialMsg: '', myph: null, myphErr: false, editPh: '', phErr: false };
 const t = (k) => (T[S ? S.lang : 'ru'][k]) || k;
 
 function h(tag, props, ...kids) {
@@ -222,8 +224,31 @@ function openChat(key) { ui.chat = key; ui.draft = ''; ui.menu = ui.att = false;
 function banner() {
   return h('div', { id: 'banner' },
     h('div', { class: 'top' }, h('img', { class: 'logo', src: 'logo.png', alt: 'Panacea Universal' }), h('div', { class: 'mid' }, h('img', { class: 'art', src: 'banner.jpg', alt: 'Talk Wi-Fi' }))),
-    S.started ? meBar() : null,
+    S.started ? meBar() : null, S.started ? linkBar() : null,
     h('div', { class: 'strip' }, h('div', { class: 'tag' }, t('tagline')), h('button', { class: 'lang', onclick: () => cmd('lang', { lang: S.lang === 'ru' ? 'en' : 'ru' }) }, S.lang === 'ru' ? 'EN' : 'RU')));
+}
+/** Полоса на всю ширину: каким путём мы связаны. В разговоре и в открытой переписке — путь до этого человека, иначе — общая картина (нажмите — путь до каждого). */
+function linkBar() {
+  const c = call, some = c ? (c.gid ? [...new Set([...c.peers.keys(), ...c.vparts])] : [c.addr]) : ui.chat && !isG(ui.chat) ? [ui.chat] : null, P = S.paths || {};
+  if (some && some.length) return h('div', { class: 'links' }, some.slice(0, 3).map(linkRow), some.length > 3 ? h('div', { class: 'lcap' }, '＋' + (some.length - 3)) : null);
+  const all = Object.values(P), near = all.filter((p) => p.r === 0).length, N0 = S.net || {}, N = { ...N0, k: N0.k || (near ? 'net' : '') }, hop = all.filter((p) => p.r > 0 && p.r < WAN - 1), net = all.filter((p) => p.r >= WAN - 1).length;
+  const cell = (cls, ic, a, b) => h('div', { class: 'lcell ' + cls }, h('span', { class: 'lic' }, ic), h('div', null, h('b', null, a), h('small', null, b)));
+  return h('div', { class: 'links click', title: t('lkMore'), onclick: () => { ui.links = !ui.links; render(); } }, h('div', { class: 'lcells' },
+    cell(N.k ? 'ok' : 'no', N.k === 'cable' ? '🔌' : '📶', (N.k === 'cable' ? t('lkCable') : N.k === 'net' ? t('lkNet') : 'Wi‑Fi') + ': ' + (N.k ? t('lkNear') + ' ' + near : t('lkNone')), !N.k ? t('lkNoLan') : N.gw ? '🛜 ' + t('lkRouter') + ' ' + N.gw : N.known ? t('lkNoRouter') : t('lkDirect')),
+    cell(hop.length ? 'hop' : 'off', '🔁', t('lkRelay') + ': ' + (hop.length || t('lkNone')), hop.length ? t('lkVia') + ' ' + [...new Set(hop.map((p) => p.via))].join(', ') : t('lkNoRelay')),
+    cell(N.inet === 'own' ? 'net' : N.inet === 'gw' ? 'hop' : 'no', '🌐', t('lkInet') + ': ' + (N.inet === 'own' || N.inet === 'gw' ? net : t('lkNone')), N.inet === 'own' ? t('lkOwn') : N.inet === 'gw' ? t('lkVia') + ' ' + N.gwn : t(N.inet === 'off' ? 'lkOff' : 'lkNoInet'))),
+    ui.links ? h('div', { class: 'lall' }, Object.keys(P).length ? Object.keys(P).slice(0, 12).map(linkRow) : h('div', { class: 'lcap' }, t('lkNobody'))) : null);
+}
+/** Одна строка схемы: Вы — роутер — человек. */
+function linkRow(a) {
+  const p = (S.paths || {})[a], me = h('span', { class: 'ln' }, '💻 ' + t('lkYou')), him = h('span', { class: 'ln' }, '👤 ' + nameOf(a)), chip = (x, c2) => h('span', { class: 'ln ' + c2 }, x), wire = (c2, x) => h('span', { class: 'lw ' + c2 }, x ? h('i', null, x) : null), row = (c2, cap, ...k) => h('div', { class: 'lrow ' + c2, 'data-k': c2 }, h('div', { class: 'lpath' }, me, ...k, him), h('div', { class: 'lcap' }, cap));
+  if (!p) return row('off', t('lkOffl'), wire('off', '✖'));
+  if (p.r === WAN) return row('net', t('lkCapInet'), wire('net'), chip('🌐 ' + t('lkInet'), 'net'), wire('net'));
+  if (p.r === WAN - 1) return row('hop', t('lkCapGw') + ' ' + p.via, wire('ok'), chip('🔁 ' + p.via, 'hop'), wire('net'), chip('🌐', 'net'), wire('net'));
+  if (p.r > 0) return row('hop', t('lkCapRelay') + ' ' + p.via + (p.h > 1 ? ' ＋' + (p.h - 1) : ''), wire('ok'), chip('🔁 ' + p.via, 'hop'), ...(p.h > 1 ? [wire('hop'), chip('🔁 ×' + (p.h - 1), 'hop')] : []), wire('hop'));
+  const m = p.m === 'cable' ? t('lkCable') : p.m === 'net' ? '' : 'Wi‑Fi';
+  if (p.k === 'router') return row('ok', p.ap ? t('lkCapAp') + ' ' + p.ap : t('lkCapRouter') + ' ' + p.gw, wire('ok', m), chip('🛜 ' + (p.ap || t('lkRouter')), 'ok'), wire('ok'));
+  return row('ok', p.k === 'ap' ? t('lkCapHis') : p.k === 'own' ? t('lkCapOwn') : t('lkCapLan'), wire('ok', m || t('lkDirect')));
 }
 /** Под торговой маркой: поиск по номеру (или имени) и профиль — аватарка с ником. */
 function meBar() {
@@ -375,6 +400,8 @@ function chatView() {
       h('input', { type: 'text', id: 'draft', class: 'grow', maxlength: 2000, placeholder: t('msg'), value: ui.draft, disabled: !can,
         oninput: (e) => { ui.draft = e.target.value; }, onkeydown: (e) => { if (e.key === 'Enter' && !e.isComposing) send(); } }), btn(t('send'), 'green', send, { disabled: !can })));
 }
+/** Важное окно должно быть видно и поверх экрана разговора. */
+function topmost(d) { d.className = 'overlay over'; return d; }
 function dialog(title, content, buttons) { return h('div', { class: 'overlay' }, h('div', { class: 'dlg' }, h('h2', null, title), content, h('div', { class: 'btns' }, buttons))); }
 /** Выбранное фото сжимается до квадрата 256×256 прямо здесь и хранится только на этом компьютере. */
 async function setPhoto(addr, file) {
@@ -427,12 +454,13 @@ function dialogs() {
   if (S.request) out.push(dialog(t('reqT'), h('div', null, h('p', null, '«' + S.request.n + '» ' + (S.request.ph ? '(' + S.request.ph + ') ' : '') + t(S.request.found ? 'foundQ' : S.request.by ? 'byQ' : 'reqQ')), h('p', { class: 'note' }, S.request.fp)), [btn(t('no'), 'red', () => cmd('request', { accept: false })), btn(t(S.request.found && S.request.call ? 'callnow' : 'yes'), 'green', () => cmd('request', { accept: true }))]));
   if (ui.micErr) out.push(dialog('🎤', h('p', null, t('micErr')), [btn(t('ok'), 'green', close('micErr', false))]));
   if (callFail) out.push(dialog('📞 ' + callFail.name, h('p', null, t(callFail.why)), [btn(t('ok'), 'green', () => { callFail = null; render(); })]));
+  const sys = out.length;                                                   // дальше — вопросы, которых ждёт другое устройство: видны и во время разговора
   if (S.alert) out.push(dialog(t('alertT'), h('p', null, '«' + S.alert + '» ' + t('alertQ')), [btn(t('cancel'), 'light', () => cmd('dismissAlert')), btn(t('retrust'), 'green', () => cmd('retrust'))]));
   if (S.verify) out.push(dialog(t('vt'), h('div', null, h('div', null, S.verify.name), S.verify.dup ? h('p', { class: 'note' }, t('vdup')) : null, h('div', null, t('vq')), h('div', { class: 'digits' }, S.verify.digits),
     h('label', null, h('input', { type: 'checkbox', checked: ui.remember, onchange: (e) => { ui.remember = e.target.checked; } }), ' ' + t('rem'))),
     [btn(t('vn'), 'red', () => cmd('verify', { accept: false })), btn(t('vy'), 'green', () => cmd('verify', { accept: true, remember: ui.remember }))]));
   if (incoming) out.push(dialog(t('inc_' + incoming.mode) + ': ' + incoming.name, h('p', null, incoming.gid ? t('from') + ': ' + incoming.from : '📞'), [btn(t('no'), 'red', declineCall), btn(t('yes'), 'green', acceptCall)]));
-  return out;
+  out.slice(sys).forEach(topmost); return out;
 }
 function render() {
   if (!S) return;
@@ -464,7 +492,7 @@ function onState(s) {
   if (!S.started || (ui.chat && isG(ui.chat) && !groupBy(ui.chat))) ui.chat = null;
   if (ui.chat && S.unread[ui.chat] && document.hasFocus()) cmd('read', { key: ui.chat });
   if (S.photoVer !== photoVer) { photoVer = S.photoVer; cmd('photos').then((p) => { photos = p || {}; render(); }); }
-  render(); if (call && call.panel === 'add') renderCall();
+  render(); if (call && call.panel === 'add') renderCall(); else if (call) { const l = document.querySelector('#callLayer .links'); if (l) l.replaceWith(linkBar()); }
 }
 window.addEventListener('focus', () => { if (S && ui.chat && S.unread[ui.chat]) cmd('read', { key: ui.chat }); });
 setInterval(() => { if (ui.add) cmd('qrShow'); }, 60000);                                // код на экране — метка в нём действует

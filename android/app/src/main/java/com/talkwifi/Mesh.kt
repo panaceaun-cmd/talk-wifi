@@ -71,6 +71,8 @@ class Mesh(private val net: Net, private val main: Handler, private val contacts
         when (kind) { 1 -> { onHello(a); wan?.send(a, pkt(2, 1, me, a, 0, ByteArray(0))); if (fresh) pump(a) }; 2 -> pump(a); 3 -> data(a, b.copyOfRange(43, b.size)) }
         refresh()
     }
+    /** Через чьё соединение идём к человеку по цепочке. */
+    fun via(a: String): String? = near(a)?.via
     fun hops(a: String): Int? = route(a)?.hops
 
     private fun pkt(kind: Int, ttl: Int, src: String, dst: String, hops: Int, payload: ByteArray): ByteArray {

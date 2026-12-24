@@ -63,7 +63,10 @@ fun main() {
       "addc" -> { c.addToCall(j.getString("a")); "ok" }
       "cam" -> { c.toggleCamera(); "ok" }
       "decline" -> { c.declineRing(); "ok" }
-      "cands" -> c.callCandidates().joinToString(",") { it.first }
+      "cands" -> c.callPeople().filter { it.st == "on" }.joinToString(",") { it.key }
+      "people" -> c.callPeople().joinToString(",") { it.name + ":" + it.st }
+      "want" -> { val x = c.callPeople().first { it.name == j.getString("n") }; c.callThem(x); x.st }
+      "paths" -> c.paths().joinToString(",") { (a, p) -> c.nameFor(a) + ":" + p.r + ":" + p.k + ":" + p.via + ":" + p.h }
       "frame" -> { val pcm = ShortArray(640) { (9000 * kotlin.math.sin(it / 8.0)).toInt().toShort() }; val e = Adpcm(); repeat(20) { RelayVoice.last!!.onFrame(e.encode(pcm)) }; "ok" }
       "file" -> { c.files!!.offer(android.net.Uri(j.getString("p")), c.fileTo(j.getString("k"))); "ok" }
       "take" -> { c.answerOffer(true); "ok" }

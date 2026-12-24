@@ -9,6 +9,7 @@ const { EventEmitter } = require('events');
 const { Store } = require('./store');
 const { Ident, Trust } = require('./ident');
 const { Net } = require('./net');
+const { Routes } = require('./route');
 const { Mesh, WAN } = require('./mesh');
 const { Wan } = require('./wan');
 const phone = require('./phone');
@@ -45,7 +46,7 @@ class Controller extends EventEmitter {
     for (const g of Object.values(d.groups)) if (g.tmp) delete d.groups[g.id];          // временные группы звонков прошлого запуска
     this.ident = new Ident(this.store); this.trust = new Trust(this.store); this.me = Ident.addr(this.ident.pub());
     this.net = null; this.mesh = null; this.files = null;
-    this.wan = null; this.shown = { key: '', n: 200 }; this.gws = new Map(); this.gwSubs = new Map(); this.flSeen = new Map(); this.dialing = null; this.pipes = new Map(); this.profAt = new Set(); this.qr1 = { v: '', t: 0 }; this.qTok = new Map(); this.added = null; this.verifyQ = []; this.alertNick = null; this.unread = {}; this.photoVer = 0; this.timer = null;
+    this.routes = new Routes(() => this.push()); this.wan = null; this.shown = { key: '', n: 200 }; this.gws = new Map(); this.gwSubs = new Map(); this.flSeen = new Map(); this.dialing = null; this.pipes = new Map(); this.profAt = new Set(); this.qr1 = { v: '', t: 0 }; this.qTok = new Map(); this.added = null; this.verifyQ = []; this.alertNick = null; this.unread = {}; this.photoVer = 0; this.timer = null;
   }
   get d() { return this.store.data; }
   get offers() { return this.d.offers; }
@@ -99,7 +100,8 @@ class Controller extends EventEmitter {
     const n = this.net;
     const peers = n ? [...n.names.entries()].map(([id, name]) => {
       const addr = n.linkAddr.get(id) || null, c = addr && this.d.contacts[addr];
-      return { id, name, connected: n.connected.has(id), addr, isContact: !!(c && !c.implicit), reach: 0 };
+      const tag = addr ? '' : n._tag(id), of = tag ? Object.values(this.d.contacts).find((x) => !x.implicit && x.addr.startsWith(tag)) : null;      // контакт, которого видно, но связи ещё нет
+      return { id, name, connected: n.connected.has(id), addr, isContact: !!(c && !c.implicit), reach: 0, ...(of ? { of: of.addr } : {}), ...(tag ? { tag } : {}) };
     }) : [];
     if (n) for (const a of n.viaAddrs) { const c = this.d.contacts[a], r = this.reach(a); if (c && r > 0) peers.push({ id: 'm:' + a, name: c.name, connected: true, addr: a, isContact: true, reach: r }); }
     const contacts = Object.values(this.d.contacts).filter((c) => !c.implicit).map((c) => {
@@ -111,7 +113,7 @@ class Controller extends EventEmitter {
     return {
       lang: this.d.lang, nick: this.d.nick, added: this.added, me: this.me, myAv: !!this.d.myAv.d, fw: !!this.d.fwAsk, started: !!n, encrypted: this.store.encrypted,
       fp: Ident.short(Ident.fpFull(this.ident.pub())), myId: this.d.nick ? this.myId() : '', qr: this.d.nick ? this._qr() : '',
-      peers, contacts, groups, chats, calls: this.d.calls.slice(0, 200), unread: { ...this.unread }, counts: Object.fromEntries(Object.entries(this.d.chats).map(([k, v]) => [k, v.length])), names: { ...this.d.names }, photoVer: this.photoVer,
+      peers, contacts, groups, net: this._netInfo(), paths: this._paths(), known: Object.values(this.d.contacts).filter((c) => c.implicit && this.reach(c.addr) > 0).map((c) => ({ addr: c.addr, name: c.name, reach: this.reach(c.addr) })), chats, calls: this.d.calls.slice(0, 200), unread: { ...this.unread }, counts: Object.fromEntries(Object.entries(this.d.chats).map(([k, v]) => [k, v.length])), names: { ...this.d.names }, photoVer: this.photoVer,
       verify: this.verifyQ[0] || null, alert: this.alertNick, offer: this.offers[0] ? { ...this.offers[0], from: this.title(this.offers[0].addr) } : null, request: this.d.reqs[0] || null, phone: this.d.phone, look: this.d.look.map((l) => l.ph), tun: this.tun ? this.tun.list() : [], viaNear: !!(this.wan && this.wan.viaNear),
       progress: this.files ? this.files.list() : [], inet: !!this.d.inet, inetUp: !!(this.wan && this.wan.up), 
       relay: this.d.relay, relayKb: this.mesh ? Math.floor(this.mesh.relayedBytes / 1024) : 0, autostart: !!this.d.autostart, noSleep: !!this.d.noSleep,
@@ -119,6 +121,19 @@ class Controller extends EventEmitter {
       trusted: Object.entries(this.trust.all()).map(([nick, fp]) => ({ nick, fp: Ident.short(fp) })),
     };
   }
+  // ---- полоса связи: каким путём мы связаны с каждым ----
+  _who(id) { const a = this.net && this.net.linkAddr.get(id); return a ? this.title(a) : (this.net && this.net.names.get(id)) || '?'; }
+  _netInfo() {
+    const m = this.routes.mine(), w = this.wan; return { k: m.k, gw: m.gw, known: !!this.routes.gw, inet: !this.d.inet ? 'off' : w && w.direct ? 'own' : w && w.viaNear ? 'gw' : '', gwn: w && !w.direct && w.viaNear ? this._who(w.near.id) : '' };
+  }
+  /** r — как в reach; k — вид прямой связи (route.js); via — через кого идём; h — сколько устройств между нами. */
+  _path(a) {
+    const r = this.reach(a), n = this.net; if (r < 0) return null;
+    if (r === 0) { const id = this.directId(a), e = n.lan.ends(id), l = e ? this.routes.link(e[0], e[1]) : { k: 'lan', m: 'net', gw: '' }; let ap = ''; if (l.k === 'router') for (const x of n.connected) { const y = n.lan.ends(x); if (y && String(y[1]).replace(/^::ffff:/, '') === l.gw) ap = this._who(x); } return { r, ...l, ap }; }
+    if (r === WAN) return { r }; if (r === WAN - 1) return { r, via: this._who(this.wan.near.id) };
+    const x = this.mesh.near(a); return { r, via: x ? this._who(x.via) : '?', h: Math.max(1, r - 1) };
+  }
+  _paths() { const o = {}; if (!this.net) return o; for (const a of new Set([...this.net.linkAddr.values(), ...Object.keys(this.d.contacts)])) { const p = this._path(a); if (p) o[a] = p; } return o; }
   push() { if (this.timer) return; this.timer = setTimeout(() => { this.timer = null; this.host.push(this.snapshot()); }, 60); }
 
   // ---- запуск ----
@@ -127,7 +142,7 @@ class Controller extends EventEmitter {
     this.d.nick = nick; this.d.auto = true; this.store.save(); if (this.host.setAutostart) this.host.setAutostart(this.d.autostart);
     const n = this.net = new Net(this.ident, this.trust, nick, { ...this.netOpts, mine: () => Object.values(this.d.contacts).filter((c) => !c.implicit).map((c) => c.addr),
       tokFor: (g) => { const e = g && [...this.qTok].find(([x]) => x.startsWith(g)); return e ? e[1].q : ''; }, scanned: (q, pub, ek, nm) => this._scanned(q, pub.toString('base64'), ek, nm) });
-    const m = this.mesh = new Mesh(n, this.ident, () => this.d.contacts, this.netOpts); this._wanStart();
+    const m = this.mesh = new Mesh(n, this.ident, () => this.d.contacts, this.netOpts); this.routes.tick(true); this._wanStart();
     m.relay = this.d.relay; n.relay = this.d.relay;
     m.onJson = (addr, j) => this._safe(() => this._onMsg('m:' + addr, j));
     m.onAudio = (addr, b) => this.host.signal({ voice: true, addr, data: b });
@@ -135,7 +150,7 @@ class Controller extends EventEmitter {
     this.tun = m.tun = new Tun(this.me, { near: (id, o) => n.send(id, o), far: (a, o) => this._sendTo(a, o), recv: (a, b) => this._safe(() => m.handleTun(a, b)), change: () => this.push(), may: (z) => m._canRelay(z),
       gate: () => { const w = this.wan; return !w ? null : w.direct ? 'me' : w.viaNear ? w.near.id : null; },
       pipe: (k, o) => this.host.signal({ pipe: k, ...o }) });
-    m.onTick = () => { this.tun.tick(); this._profTick(); this._qrTell(); this._retryWipes(); this._pumpOutbox(); this._lookup(); this._autoDial(); for (const [a, p] of this.pipes) if (p.on && !this.files.busy(a) && Date.now() - (p.t || 0) > 120000) this._pipeEnd(a); };
+    m.onTick = () => { this.tun.tick(); this._profTick(); this._qrTell(); this.routes.tick(); this._retryWipes(); this._pumpOutbox(); this._lookup(); this._autoDial(); for (const [a, p] of this.pipes) if (p.on && !this.files.busy(a) && Date.now() - (p.t || 0) > 120000) this._pipeEnd(a); };
     this.files = new Files({ send: (a, j) => this._fsend(a, j), sure: (a, j) => this._deliver(a, j), way: (a) => this._way(a) },
       { dir: this.downloads, store: this.store, askMs: this.netOpts.askMs, note: (a, x, mine, f) => { this._add(a, mine, x, '', f); if (!mine) this._notify(a, x); this.push(); }, change: () => this.push() });
     n.routeJson = (addr, j) => m.sendJson(addr, j);
@@ -445,6 +460,7 @@ class Controller extends EventEmitter {
       case 'retrust': { const nk = this.alertNick; this.alertNick = null; if (nk) this.trust.forget(nk); if (n) n.refresh(); this.push(); return true; }      // «он переустановил программу»: забыть старый ключ и сверить код заново
       case 'dismissAlert': this.alertNick = null; this.push(); return true;
       case 'send': if (n && a.obj && SIGNAL.has(a.obj.t)) n.send(String(a.id), a.obj); return true;       // только служебные сообщения звонка
+      case 'wake': { if (!n) return false; const ad = String(a.addr || ''); n.wake(String(a.id || ''), ad.slice(0, 8)); if (ad) { this.mesh._wrq(ad); this.mesh.refreshAll(); } return true; }      // позвать в разговор того, кто рядом, но ещё не подключён
       case 'sendAddr': if (n && a.obj && SIGNAL.has(a.obj.t)) return this._sendTo(String(a.addr), a.obj); return false;
       case 'voice': if (n) { const b = Buffer.from(a.data); if (b.length <= 2000) for (const x of (a.addrs || []).slice(0, 20)) { const id = this.directId(x); if (id) n.sendBin(id, Buffer.concat([Buffer.from([0x41]), b])); else this.mesh.sendAudio(x, b); } } return true;
       case 'chat': return this._text(String(a.addr), a.text);

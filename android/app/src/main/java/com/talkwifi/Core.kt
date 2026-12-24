@@ -875,7 +875,7 @@ object Core {
     private fun startMedia(m: String, relay: Boolean = false) {
         val mm = if (relay && m == "v") "a" else m              // видео через цепочку телефонов не поддерживается
         if (!relay) { media = LocalMedia(app, mm == "v"); if (mm == "w") media!!.mute(true); localVideo = media!!.video }
-        gRelay = relay; camOn = localVideo != null; camErr = mm == "v" && localVideo == null; callNote = ""; invited.clear(); had = false; rtracks.clear()
+        gRelay = relay; camOn = localVideo != null; camErr = mm == "v" && localVideo == null; callNote = ""; invited.clear(); wants.clear(); had = false; rtracks.clear()
         mode = mm; state = "talk"; ndAt.clear(); tw.clear(); relink = false; main.removeCallbacks(callLoop); main.postDelayed(callLoop, 1000); talkStart = now(); wake(true); muted = false; lost.clear()
         speaker = mm != "a" && !AudioRoute.headset(app); AudioRoute.enter(app, speaker); TalkService.instance?.refresh()
     }
@@ -895,7 +895,7 @@ object Core {
         if (inTalk) AudioRoute.leave(app)
         gcall?.let { gj.remove(it); if (groups[it]?.tmp == true) groups.remove(it) }
         ringGid?.let { if (groups[it]?.tmp == true) groups.remove(it) }
-        rtracks.clear(); invited.clear(); camOn = false; muted = false; had = false
+        rtracks.clear(); invited.clear(); wants.clear(); camOn = false; muted = false; had = false
         remoteVideos.clear(); vinfo.clear(); localVideo = null; peersIn = 0
         relink = false; main.removeCallbacks(callLoop); state = "idle"; peer = null; ringFrom = null; ringGid = null; gcall = null; mode = "a"; talking = false
         Notifs.cancel(app, 2); stopRing(); wake(false); TalkService.instance?.refresh()
@@ -916,10 +916,47 @@ object Core {
         tick++
     }
     /** Кого можно позвать в разговор: контакты и устройства рядом, кто в сети и ещё не участвует. */
-    fun callCandidates(): List<Pair<String, String>> {
-        val busy = vparts + calls.keys.mapNotNull { addrOf(it) } + invited.keys + listOfNotNull(peer?.let { addrOf(it) })
-        return groupCandidates().filter { it.first !in busy && canTalk(it.first) }
+    /** Кого можно позвать: st = on — на связи, near — рядом, но ещё не подключён, off — не в сети. Уже участвующих нет. */
+    class Cand(val key: String, val name: String, val reach: Int, val st: String)
+    fun callPeople(): List<Cand> {
+        val n = net ?: return emptyList(); val busy = vparts + calls.keys.mapNotNull { addrOf(it) } + invited.keys + listOfNotNull(peer?.let { addrOf(it) })
+        val l = LinkedHashMap<String, Cand>(); val seen = n.names.keys.filter { !it.startsWith("m:") && it !in n.connected && n.linkAddr[it] == null }      // видны рядом, связи ещё нет
+        n.linkAddr.forEach { (id, a) -> if (id in n.connected && a !in busy) l[a] = Cand(a, contacts[a]?.name ?: n.names[id] ?: "?", 0, "on") }
+        contacts.values.forEach { c -> val r = reach(c.addr); if (c.addr !in busy && c.addr !in l && (r >= 0 || !c.implicit)) l[c.addr] = Cand(c.addr, c.name, r, if (r >= 0) "on" else if (seen.any { n.tagOf(it).let { g -> g.isNotEmpty() && c.addr.startsWith(g) } }) "near" else "off") }
+        val uids = HashSet<String>(); val have = busy + l.keys + n.linkAddr.values
+        seen.forEach { id -> val g = n.tagOf(id); if (uids.add(n.uid(id)) && (g.isEmpty() || have.none { it.startsWith(g) })) l[id] = Cand(id, n.names[id] ?: "?", -1, "near") }
+        return l.values.sortedWith(compareBy({ listOf("on", "near", "off").indexOf(it.st) }, { it.name.lowercase() }))
     }
+    /** Кого подключаем, чтобы сразу позвать: ключ -> (имя, когда нажали). */
+    val wants = mutableStateMapOf<String, Pair<String, Long>>()
+    fun callThem(x: Cand) { if (x.st == "on") addToCall(x.key) else { wants[x.key] = x.name to now(); wake(x.key) } }
+    private fun wake(k: String) { val direct = k.length == 32 && contacts.containsKey(k); net?.wake(if (direct) "" else k, if (direct) k.take(8) else ""); if (direct) mesh?.refreshAll() }
+    private fun checkWants() {
+        val n = net ?: return
+        wants.toMap().forEach { (k, w) ->
+            // пока сверяли код, соединение могло смениться (Bluetooth ↔ Wi-Fi): ищем то же устройство по его номеру
+            val a = if (contacts.containsKey(k)) k else n.linkAddr[k]?.takeIf { k in n.connected } ?: n.linkAddr.entries.firstOrNull { it.key in n.connected && n.uid(it.key) == n.uid(k) }?.value
+            if (a != null && (a in vparts || a in invited || calls.keys.any { addrOf(it) == a })) wants.remove(k)
+            else if (a != null && canTalk(a)) { wants.remove(k); addToCall(a); return }
+            else if (now() - w.second > 90000) { wants.remove(k); callNote = w.first + " — " + Notifs.s("wantno") }
+            else if (verifyQ.isEmpty() && (now() - w.second) / 1000 % 10 == 9L) wake(k)
+        }
+    }
+    // ---- полоса связи: каким путём мы связаны ----
+    /** r — как в reach; k — вид прямой связи; via — через кого идём; h — сколько устройств между нами. */
+    class Path(val r: Int, val k: String = "", val gw: String = "", val via: String = "", val h: Int = 0)
+    private fun who(id: String?): String = id?.let { i -> addrOf(i)?.let { contacts[it]?.name } ?: net?.names?.get(i) } ?: "?"
+    fun path(a: String): Path? {
+        val n = net ?: return null; val r = reach(a); if (r < 0) return null
+        if (r == 0) { val w = n.way(directId(a) ?: return null); val ap = if (w.k == "router") n.lanInfo().ways.entries.firstOrNull { it.value.peer == w.gw && it.key in n.connected }?.key else null; return Path(0, w.k, w.gw, if (ap != null) who(ap) else "") }
+        if (r == WAN) return Path(r); if (r == WAN - 1) return Path(r, via = who(wan?.near?.gate)); return Path(r, via = who(mesh?.via(a)), h = maxOf(1, r - 1))
+    }
+    /** Все, с кем сейчас есть связь: адрес -> путь. */
+    fun paths(): List<Pair<String, Path>> = ((net?.linkAddr?.values ?: emptyList<String>()) + contacts.keys).distinct().mapNotNull { a -> path(a)?.let { a to it } }
+    fun nameFor(a: String) = contacts[a]?.name ?: net?.linkAddr?.entries?.firstOrNull { it.value == a }?.key?.let { net?.names?.get(it) } ?: gcall?.let { nameOf(a, groups[it]) } ?: "?"
+    /** С кем разговор: кого показывать в полосе. */
+    fun callWith(): List<String> = if (state == "idle") emptyList() else if (gcall != null) (calls.keys.mapNotNull { addrOf(it) } + vparts).distinct() else listOfNotNull(peer?.let { addrOf(it) })
+    fun gwName() = if (viaGw) who(wan?.near?.gate) else ""
     /** Добавить человека в разговор. */
     fun addToCall(addr: String) {
         if (state != "talk" || net == null) return
@@ -1019,6 +1056,7 @@ object Core {
     private fun watchCall() {
         if (state == "ringing") { val p = peer ?: return; if (reach(p.removePrefix("m:")) >= 0) lost.remove(p) else if (now() - lost.getOrPut(p) { now() } > 10000) endCall(false); return }
         if (state != "talk") return
+        if (wants.isNotEmpty()) checkWants()
         var weak = false; val t = now()
         if (beat % 2 == 0) calls.toMap().forEach { (id, c) -> c.quality(calls.size, remoteVideos.containsKey(id), { ui(it) }) { x, src -> val a = id.removePrefix("m:"); if (x.isEmpty()) vinfo.remove(a) else vinfo[a] = x; if (src > 0 && id == calls.keys.firstOrNull()) media?.camFps(src) } }
         calls.toMap().forEach { (id, c) ->

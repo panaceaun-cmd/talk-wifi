@@ -9,7 +9,8 @@ class ConnectionResolution(val status: Status)
 class DiscoveredEndpointInfo(val endpointName: String)
 class PayloadTransferUpdate
 class Payload(private val b: ByteArray) { fun asBytes(): ByteArray? = b; companion object { @JvmStatic fun fromBytes(b: ByteArray) = Payload(b) } }
-abstract class ConnectionLifecycleCallback { abstract fun onConnectionInitiated(id: String, info: ConnectionInfo); abstract fun onConnectionResult(id: String, r: ConnectionResolution); abstract fun onDisconnected(id: String) }
+abstract class ConnectionLifecycleCallback { abstract fun onConnectionInitiated(id: String, info: ConnectionInfo); abstract fun onConnectionResult(id: String, r: ConnectionResolution); abstract fun onDisconnected(id: String); open fun onBandwidthChanged(id: String, b: BandwidthInfo) {} }
+class BandwidthInfo(val quality: Int) { object Quality { const val LOW = 1; const val MEDIUM = 2; const val HIGH = 3 } }
 abstract class PayloadCallback { abstract fun onPayloadReceived(id: String, p: Payload); abstract fun onPayloadTransferUpdate(id: String, u: PayloadTransferUpdate) }
 abstract class EndpointDiscoveryCallback { abstract fun onEndpointFound(id: String, info: DiscoveredEndpointInfo); abstract fun onEndpointLost(id: String) }
 class Strategy { companion object { @JvmField val P2P_CLUSTER = Strategy() } }

@@ -60,7 +60,7 @@ function applyMic(c) {
   if (c.stream) c.stream.getAudioTracks().forEach((x) => { x.enabled = on; });
   if (c.voice) c.voice.muted = !on;
 }
-function newCall(p) { return { peers: new Map(), vparts: new Set(), gid: null, relay: false, muted: false, talking: false, cam: null, invited: new Map(), tmp: false, panel: '', started: 0, at: Date.now(), lost: 0, ...p }; }
+function newCall(p) { return { peers: new Map(), vparts: new Set(), gid: null, relay: false, muted: false, talking: false, cam: null, invited: new Map(), want: new Map(), tmp: false, panel: '', started: 0, at: Date.now(), lost: 0, ...p }; }
 function beginTalk(c) {
   c.state = 'talk'; c.started = Date.now(); Ringer.stop(); cmd('inCall', { on: true });
   c.ready = getMedia(c).then(async () => {
@@ -317,6 +317,7 @@ function watch() {
   if (incoming && S) { if (upTo(incoming.addr)) incoming.gone = 0; else if (!incoming.gone) incoming.gone = Date.now(); else if (Date.now() - incoming.gone > 10000) missIncoming(false); }
   const c = call; if (!c || !S) return;
   if (c.state === 'ringing') { if (upTo(c.addr)) c.gone = 0; else if (!c.gone) c.gone = Date.now(); if (Date.now() - c.at > 50000 || (c.gone && Date.now() - c.gone > 10000)) endCall(true); return; }
+  if (c.want.size) { checkWant(c); if (call !== c) return; }
   const s = Math.floor((Date.now() - c.started) / 1000), el = document.getElementById('ctimer'), now = Date.now(); let weak = false;
   for (const p of [...c.peers.values()]) {
     const u = upTo(p.addr) || (p.ok && !p.bad);                                                    // прямая связь есть — сервер для разговора не нужен
@@ -349,16 +350,34 @@ function videoEl(holder, stream, muted, id) {
   if (holder.el.srcObject !== stream) holder.el.srcObject = stream; return holder.el;
 }
 const nameIn = (c, a) => { const m = othersOf(c.gid).find((x) => x.addr === a); return m ? m.name : '?'; };
-/** Кого можно добавить: контакты и устройства рядом, кто в сети и ещё не в разговоре. */
+/** Кого можно добавить: st = on — на связи, near — рядом, но ещё не подключён, off — не в сети. Уже участвующих нет. */
 function candidates(c) {
-  const busy = (a) => a === c.addr && !c.gid ? true : inCall(c, a) || c.invited.has(a);
-  return S.contacts.filter((x) => x.online).map((x) => [x.addr, x.name, x.reach]).concat(S.peers.filter((p) => p.connected && p.addr && !p.isContact).map((p) => [p.addr, p.name, p.reach || 0])).filter(([a, , r]) => !busy(a) && canTalk(r));
+  const busy = (a) => (a === c.addr && !c.gid) || inCall(c, a) || c.invited.has(a), l = [], seen = new Set(), put = (key, name, reach, st) => { if (busy(key) || seen.has(key)) return; seen.add(key); l.push({ key, name, reach, st }); };
+  for (const p of S.peers) if (p.connected && p.addr) put(p.addr, p.name, p.reach || 0, 'on');
+  for (const x of S.contacts) if (x.online) put(x.addr, x.name, x.reach, 'on'); for (const x of S.known || []) put(x.addr, x.name, x.reach, 'on');
+  for (const x of S.contacts) if (!x.online) put(x.addr, x.name, -1, S.peers.some((p) => p.of === x.addr) ? 'near' : 'off');
+  const parts = [c.gid ? '' : c.addr, ...c.peers.keys(), ...c.vparts, ...c.invited.keys()].filter(Boolean);
+  for (const p of S.peers) if (!p.connected && !p.addr && !p.of && !(p.tag && parts.concat([...seen]).some((a) => a.startsWith(p.tag)))) put(p.id, p.name, -1, 'near');
+  return l.sort((a, b) => ['on', 'near', 'off'].indexOf(a.st) - ['on', 'near', 'off'].indexOf(b.st));
+}
+/** Позвать: кто на связи — сразу; кто рядом или не в сети — подключаем (до 90 секунд) и зовём, как только появится. */
+function callThem(x) {
+  const c = call; if (!c) return; if (x.st === 'on') { addToCall(x.key); return; }
+  c.want.set(x.key, { t: Date.now(), name: x.name }); cmd('wake', /^L:/.test(x.key) ? { id: x.key } : { addr: x.key }); renderCall();
+}
+function checkWant(c) {
+  for (const [k, w] of [...c.want]) {
+    const p = /^L:/.test(k) ? S.peers.find((x) => x.id === k && x.connected && x.addr) : null, a = p ? p.addr : /^L:/.test(k) ? '' : k;
+    if (a && (inCall(c, a) || c.invited.has(a))) c.want.delete(k); else if (a && linkTo(a)) { if (!c.adding) { c.want.delete(k); addToCall(a); } return; }
+    else if (Date.now() - w.t > 90000) { c.want.delete(k); c.note = w.name + ' — ' + t('wantNo'); renderCall(); }
+    else if (!S.verify && Math.floor((Date.now() - w.t) / 1000) % 10 === 9) cmd('wake', /^L:/.test(k) ? { id: k } : { addr: k });
+  }
 }
 function callPanel(c) {
   const shut = btn('✖', 'light', () => { c.panel = ''; renderCall(); }, { cls: 'small' });
   if (c.panel === 'add') {
     const l = candidates(c);
-    return h('div', { class: 'cpanel', id: 'addPanel' }, h('div', { class: 'row' }, h('h3', { class: 'grow' }, t('addp')), shut), l.length ? l.map(([a, n, r]) => h('div', { class: 'row' }, h('span', { class: 'grow nm' }, n + (r > 0 && r < WAN ? ' · ' + t('voiceonly') : '')), btn('📞 ' + t('addb'), 'green', () => addToCall(a), { cls: 'small' }))) : h('p', { class: 'note' }, t('addnone')));
+    return h('div', { class: 'cpanel', id: 'addPanel' }, h('div', { class: 'row' }, h('h3', { class: 'grow' }, t('addp')), shut), l.length ? l.map((x) => { const w = c.want.has(x.key); return h('div', { class: 'row' }, h('div', { class: 'grow' }, h('div', { class: 'nm' }, x.name), h('div', { class: 'note' }, w ? '⏳ ' + t(S.verify ? 'wantCode' : 'wantWait') : x.st === 'on' ? (x.reach > 0 && x.reach < WAN ? '🟢 ' + t('voiceonly') : '🟢 ' + t('stOn')) : x.st === 'near' ? '🟡 ' + t('stNear') : '⚪ ' + t('offl'))), btn('📞 ' + t('addb'), x.st === 'off' ? 'light' : 'green', () => callThem(x), { cls: 'small', disabled: w })); }) : h('p', { class: 'note' }, t('addnone')));
   }
   if (c.panel === 'sound') {
     return h('div', { class: 'cpanel', id: 'soundPanel' }, h('div', { class: 'row' }, h('h3', { class: 'grow' }, t('sndwhere')), shut),
@@ -375,7 +394,7 @@ function renderCall() {
   if (!c) { layer.replaceChildren(); return; }
   const tiles = [...c.peers.values()].filter((p) => p.vt && p.camOn), video = c.state === 'talk' && (tiles.length > 0 || !!c.cam);
   if (c.tmp && c.gid && groupOf(c.gid)) c.name = '👥 ' + groupOf(c.gid).name;                      // добавили ещё кого-то
-  const kids = [h('div', { class: 'callname' }, (video ? '🎥 ' : c.mode === 'w' ? '🎙 ' : '📞 ') + c.name),
+  const kids = [linkBar(), h('div', { class: 'callname' }, (video ? '🎥 ' : c.mode === 'w' ? '🎙 ' : '📞 ') + c.name),
     h('div', { id: 'ctimer' }, c.state === 'ringing' ? t(c.busy ? 'bzwait' : 'ringing') : t('talk')),
     c.gid ? h('div', { class: 'note' }, t('incall') + ': ' + (1 + c.peers.size + c.vparts.size)) : null, c.vparts.size && [...c.vparts].some((a) => reachOf(a) >= WAN - 1 || tunOn(a)) ? h('div', { class: 'note', id: 'viaTun' }, t('viaTun')) : c.relay ? h('div', { class: 'note' }, t('viaNet')) : null,
     c.noCam || c.camErr ? h('div', { class: 'note' }, t('nocam')) : null, c.invited.size ? h('div', { class: 'note' }, '📞 ' + t('calling') + ': ' + [...c.invited.keys()].map((a) => nameIn(c, a)).join(', ')) : c.note ? h('div', { class: 'note' }, c.note) : null];

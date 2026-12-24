@@ -33,6 +33,7 @@ class LanLink(ctx: Context, private val myId: String, @Volatile var nick: String
         fun onLinked(id: String, nick: String)
         fun onData(id: String, b: ByteArray)
         fun onClosed(id: String)
+        fun onInfo() {}                                          // изменилось, через что мы подключены (роутер, раздача Wi-Fi)
     }
     companion object { const val PORT = 47600; const val MAX = 65536 }
 
@@ -58,6 +59,26 @@ class LanLink(ctx: Context, private val myId: String, @Volatile var nick: String
     private var tcpPort = 0
 
     fun isLinked(id: String) = conns.containsKey(id)
+    // ---- полоса связи: через что идёт местная сеть (то же в windows/src/route.js) ----
+    /** k: router — через роутер, ap — собеседник сам раздаёт сеть, own — без роутера, lan — не определено; gw — адрес роутера. */
+    data class Way(val k: String, val gw: String, val peer: String)
+    /** net: wifi | cable | ap (раздаём сами) | пусто — местной сети нет. */
+    data class Info(val net: String = "", val gw: String = "", val ways: Map<String, Way> = emptyMap())
+    @Volatile var info = Info(); private set
+    /** Телефон сам раздаёт Wi-Fi: такая сеть среди обычных не числится, видна по имени. */
+    private fun sharing() = try { NetworkInterface.getNetworkInterfaces()?.toList()?.any { ni -> ni.isUp && Regex("^(ap|swlan|wlan|softap|wifi_ap|p2p)").containsMatchIn(ni.name) && ni.interfaceAddresses.any { it.address is Inet4Address } } == true } catch (e: Exception) { false }
+    private fun lookInfo() {
+        val nets = wifiNets(); val gws = HashMap<String, String>()
+        nets.forEach { n -> cm?.getLinkProperties(n)?.let { lp ->
+            val g = lp.routes.firstOrNull { it.isDefaultRoute && it.gateway is Inet4Address && it.gateway?.isAnyLocalAddress == false }?.gateway?.hostAddress ?: ""
+            lp.linkAddresses.forEach { if (it.address is Inet4Address) gws[it.address.hostAddress ?: ""] = g } } }
+        val ways = conns.mapValues { (_, c) ->
+            val me = c.sock.localAddress?.hostAddress ?: ""; val peer = c.sock.inetAddress?.hostAddress ?: ""; val g = gws[me]
+            when { cm == null || me.startsWith("127.") || me.isEmpty() -> Way("lan", "", peer); g.isNullOrEmpty() -> Way("own", "", peer); g == peer -> Way("ap", g, peer); else -> Way("router", g, peer) } }
+        val cable = nets.isNotEmpty() && nets.none { cm?.getNetworkCapabilities(it)?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true }
+        val x = Info(if (cable) "cable" else if (nets.isNotEmpty()) "wifi" else if (sharing()) "ap" else "", gws.values.firstOrNull { it.isNotEmpty() } ?: "", ways)
+        if (x != info) { info = x; main.post { cb.onInfo() } }
+    }
 
     fun start() {
         if (running) return
@@ -81,6 +102,8 @@ class LanLink(ctx: Context, private val myId: String, @Volatile var nick: String
     /** «Обновить связь»: забыть найденных и сразу разослать маячок. */
     fun refresh() { peers.clear(); replied.clear(); Thread { sendBeacon(); sweep() }.start() }
 
+    /** Поискать ещё раз, не забывая уже найденных. */
+    fun look() { Thread { sendBeacon(); sweep() }.start() }
     /** Известные адреса устройств в этой сети — ими делимся с уже проверенными собеседниками. */
     fun known(): List<Array<Any>> = peers.values.map { arrayOf<Any>(it.uid, it.nick, it.addr.hostAddress ?: "", it.port) }
     /** Адрес, о котором рассказал проверенный собеседник (например, ноутбук). Только адреса домашних сетей. */
@@ -155,6 +178,7 @@ class LanLink(ctx: Context, private val myId: String, @Volatile var nick: String
         var n = 0
         while (running) {
             try { dropStale() } catch (e: Exception) { }
+            try { lookInfo() } catch (e: Exception) { }
             sendBeacon()
             if (n in setOf(0, 4, 9) || n % 20 == 19 || (conns.isEmpty() && n % 5 == 4)) sweep(); n++          // в начале и пока никого нет — чаще, потом раз в минуту
             val now = System.currentTimeMillis()
@@ -218,6 +242,7 @@ class LanLink(ctx: Context, private val myId: String, @Volatile var nick: String
             val id = "L:$uid"; c.id = id
             s.soTimeout = 0
             if (!register(c)) { c.silent = true; close(c); lost(want, id); return }
+            try { lookInfo() } catch (e: Exception) { }
             main.post { cb.onLinked(id, nm) }
             while (running && !c.silent) { val f = readFrame(inp); main.post { cb.onData(id, f) } }
         } catch (e: Exception) { }
