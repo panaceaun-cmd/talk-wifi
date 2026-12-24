@@ -478,7 +478,7 @@ class MainActivity : ComponentActivity() {
             Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).padding(horizontal = 10.dp, vertical = 6.dp)) { CallPanel(t, true, true) { callMin = true } }
         }
         else Column(Modifier.safeDrawingPadding().fillMaxSize()) {
-            Banner(c.lang, t["tagline"]!!, { if (c.started) { MeBar(t, { c.open = it }) { prof = true }; LinkBar(t) } }) { c.changeLang(if (c.lang == "ru") "en" else "ru") }
+            Banner(c.lang, t["tagline"]!!, { if (c.started) { MeBar(t, { c.open = it }) { prof = true }; LinkBar(t) } }, c.state != "idle") { c.changeLang(if (c.lang == "ru") "en" else "ru") }
             Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
             if (!c.started) {
                 OutlinedTextField(c.nick, { c.nick = it.filter { ch -> !ch.isISOControl() && ch != '|' }.take(20) }, label = { Text(t["nick"]!!) }, singleLine = true, modifier = Modifier.fillMaxWidth())
