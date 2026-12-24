@@ -38,8 +38,13 @@ object Updater {
         try {
             val to = c.getHeaderField("Location") ?: throw RuntimeException("HTTP ${c.responseCode}")
             val v = Regex("/releases/tag/v(\\d+(?:\\.\\d+)+)$").find(to)?.groupValues?.get(1) ?: return null
-            return Release(v, "https://github.com/${repo()}/releases/download/v$v/TalkWifi-$v.apk", null)
+            val apk = "https://github.com/${repo()}/releases/download/v$v/TalkWifi-$v.apk"
+            return Release(v, apk, try { sumOf("$apk.sha256") } catch (e: Exception) { null })
         } finally { c.disconnect() }
+    }
+    private fun sumOf(u: String): String? {
+        val c = URL(u).openConnection() as HttpURLConnection; c.connectTimeout = 10000; c.readTimeout = 10000; c.setRequestProperty("User-Agent", "TalkWifi-updater")
+        try { return if (c.responseCode == 200) c.inputStream.bufferedReader().readText().trim().takeIf { Regex("[0-9a-f]{64}").matches(it) } else null } finally { c.disconnect() }
     }
     private fun viaApi(): Release? {
         val c = URL("https://api.github.com/repos/${repo()}/releases/latest").openConnection() as HttpURLConnection

@@ -1,2 +1,2 @@
-windows=0.15.28
-android=0.15.28
+windows=0.15.29
+android=0.15.29

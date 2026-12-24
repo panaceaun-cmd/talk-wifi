@@ -36,6 +36,7 @@ try:
     sh(f'am start -W -n {P}/.MainActivity'); time.sleep(3); sh('input keyevent 187'); time.sleep(3); sh('input swipe 160 320 160 20 150'); time.sleep(12); ok('смахнули из недавних: работает', svc())
     sh(f'am start -W -n {P}/.MainActivity'); time.sleep(4); ok('открывается сразу, без ввода ника', any('Контакты' in x for x in texts()))
     tap(find('^Ещё$')); print('Ещё:', texts()); tap(find('Обновить приложение')); seen = []; tries = 0
+    rx = lambda: sum(int(l.split()[1]) for l in sh('cat /proc/net/dev').replace(':', ': ').splitlines() if re.match(r'\s*(wlan|eth|rmnet|radio)', l)); r0 = rx()
     for _ in range(150):
         t = texts(); pk = sh('dumpsys activity activities | grep -m1 -i topResumedActivity')
         s = ([x for x in t if re.search('Скачиваем|Проверяем|подтвердите|старым|последняя|Не удалось|Разрешите', x)] or [pk.strip()[-90:]])[0]
@@ -44,6 +45,7 @@ try:
         if 'packageinstaller' in pk or re.search('старым|последняя|Не удалось', s): break
         time.sleep(1)
     ok('кнопка скачала обновление и дошла до установки/проверки ключа', 'packageinstaller' in pk or 'старым' in seen[-1])
+    print('получено из сети за время обновления, МБ:', round((rx() - r0) / 1048576, 1))
     if 'packageinstaller' in pk:
         for _ in range(2):
             for x in ('^(Update|Install|UPDATE|INSTALL)$',):
