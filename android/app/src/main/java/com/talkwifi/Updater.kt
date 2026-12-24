@@ -10,7 +10,6 @@ import org.json.JSONObject
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
-import java.security.MessageDigest
 
 /**
  * Обновление из GitHub Releases (репозиторий задаётся при сборке в GitHub Actions). Сеть используется только после нажатия кнопки.
@@ -62,25 +61,14 @@ object Updater {
         } finally { c.disconnect() }
     }
 
-    /** Скачивает APK только с github.com / githubusercontent.com; если GitHub указал контрольную сумму — сверяет её. */
-    fun download(ctx: Context, r: Release, onProgress: (Int) -> Unit): File {
-        val dir = File(ctx.cacheDir, "updates").apply { mkdirs(); listFiles()?.forEach { it.delete() } }
-        val out = File(dir, "TalkWifi.apk")
-        val c = URL(r.apkUrl).openConnection() as HttpURLConnection
-        c.connectTimeout = 10000; c.readTimeout = 20000; c.setRequestProperty("User-Agent", "TalkWifi-updater")
-        try {
-            if (c.responseCode != 200) throw RuntimeException("HTTP ${c.responseCode}")
-            val host = c.url.host
-            if (!(host == "github.com" || host.endsWith(".github.com") || host.endsWith(".githubusercontent.com"))) throw SecurityException("host")
-            val total = c.contentLengthLong; val md = MessageDigest.getInstance("SHA-256")
-            c.inputStream.use { ins -> out.outputStream().use { os ->
-                val buf = ByteArray(32768); var n = 0L
-                while (true) { val k = ins.read(buf); if (k < 0) break; os.write(buf, 0, k); md.update(buf, 0, k); n += k; if (total > 0) onProgress((n * 100 / total).toInt()) }
-            } }
-            if (r.sha256 != null && !md.digest().joinToString("") { "%02x".format(it) }.equals(r.sha256, true)) { out.delete(); throw SecurityException("sha256") }
-            return out
-        } finally { c.disconnect() }
+    /** Скачивает APK только с github.com / githubusercontent.com. Обрыв не страшен: см. Fetch. */
+    fun download(ctx: Context, r: Release, note: (Long, Long, Boolean) -> Unit): File {
+        File(ctx.cacheDir, "updates").deleteRecursively()                     // здесь лежали закачки прежних версий
+        return Fetch(File(ctx.filesDir, "updates"), r.apkUrl, r.sha256, File(ctx.packageCodePath), { u ->
+            u.protocol == "https" && (u.host == "github.com" || u.host.endsWith(".github.com") || u.host.endsWith(".githubusercontent.com")) }, note).run()
     }
+    /** Обновление установлено: скачанный файл больше не нужен. */
+    fun clean(ctx: Context) { try { File(ctx.filesDir, "updates/TalkWifi.apk").delete() } catch (e: Exception) { } }
 
     /** Подписан ли скачанный файл тем же ключом, что установленное приложение. Иначе Android покажет лишь непонятное «Приложение не установлено». */
     @Suppress("DEPRECATION")

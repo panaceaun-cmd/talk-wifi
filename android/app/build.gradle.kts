@@ -12,6 +12,7 @@ android {
     namespace = "com.talkwifi"
     compileSdk = 36
     defaultConfig { applicationId = "com.talkwifi"; minSdk = 24; targetSdk = 36; versionCode = appVersionCode; versionName = appVersionName
+        if (project.findProperty("allowShots") != "1") ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }      // в выпусках только процессоры телефонов; проверочная сборка — и для эмулятора
         buildConfigField("boolean", "SHOTS", (project.findProperty("allowShots") == "1").toString())      // снимки экрана: только в проверочной сборке, в выпусках всегда запрещены
         buildConfigField("String", "UPDATE_REPO", "\"$repoSlug\"") }
     signingConfigs {
@@ -23,14 +24,15 @@ android {
     kotlinOptions { jvmTarget = "17" }
     buildTypes {
         release {
-            // R8 (сжатие и обфускация) пока выключен: включим, когда первая сборка и проверка на телефонах пройдут без ошибок.
-            isMinifyEnabled = false
+            // R8 выбрасывает неиспользуемый код (меньше качать при обновлении). Имена не меняются: см. proguard-rules.pro.
+            isMinifyEnabled = true; isShrinkResources = false
             // Без ключа из секретов GitHub подписываем отладочным ключом: APK ставится, но обновления поверх такой сборки не пройдут.
             signingConfig = signingConfigs.getByName(if (hasKey) "release" else "debug")
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
     buildFeatures { compose = true; buildConfig = true }
+    packaging { jniLibs { useLegacyPackaging = true } }                // библиотеки внутри APK сжаты: файл обновления намного меньше
     lint { abortOnError = false; checkReleaseBuilds = false }
 }
 dependencies {

@@ -15,4 +15,5 @@ public class Context {
   public boolean stopService(Intent i) { return true; }
   public android.content.pm.PackageManager getPackageManager() { return null; } public void startActivity(Intent i) {}
   public String getPackageName() { return "com.talkwifi"; }
+  public String getPackageCodePath() { return ""; }
 }

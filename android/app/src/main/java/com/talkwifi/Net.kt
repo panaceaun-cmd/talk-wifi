@@ -276,9 +276,15 @@ class Net(
         if (isTun(id)) txDisconnect(id) else if (isLan(id)) { lanWait.remove(id); heldId.remove(id); sess.remove(id); remember.remove(id); lan.disconnect(id) } else client.rejectConnection(id)
     }
     fun start() {
-        nearbyErr = ""; gen++; advertise(gen); discover(gen)
+        nearbyErr = ""; gen++; if (!hush) { advertise(gen); discover(gen) }
         lan.start()
         main.removeCallbacks(beat); main.postDelayed(beat, 5000)
+    }
+    @Volatile private var hush = false
+    /** Пауза поиска по Bluetooth на время закачки обновления. Уже установленные связи и Wi-Fi не затрагиваются. */
+    fun quiet(on: Boolean) {
+        if (hush == on) return; hush = on
+        if (on) { gen++; try { client.stopDiscovery(); client.stopAdvertising() } catch (e: Exception) { } } else { gen++; advertise(gen); discover(gen) }
     }
     // Bluetooth/Wi-Fi могли быть выключены или разрешение ещё не выдано: пробуем снова, пока не получится.
     private fun advertise(g: Int) {

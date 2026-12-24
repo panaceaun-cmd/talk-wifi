@@ -93,6 +93,7 @@ object Core {
     var upd by mutableStateOf("")                             // "" | checking | none | available | downloading | ready | need_perm | error | norepo
     var updInfo by mutableStateOf("")
     var updPct by mutableIntStateOf(0)
+    var updDone by mutableStateOf(0L); var updAll by mutableStateOf(0L); var updWait by mutableStateOf(false)      // байты закачки; ждём связь
     private var updRel: Updater.Release? = null
     private var updFile: java.io.File? = null
     private val updIo = Executors.newSingleThreadExecutor()
@@ -207,6 +208,7 @@ object Core {
         inited = true; app = a
         lang = prefs.getString("l", null) ?: "ru"
         Notifs.init(a)
+        if (prefs.getString("ver", "") != BuildConfig.VERSION_NAME) { prefs.edit().putString("ver", BuildConfig.VERSION_NAME).remove("updgo").apply(); Updater.clean(a) }
         nick = prefs.getString("n", "") ?: ""
         relayOn = prefs.getBoolean("relay", true)
         awakeOn = prefs.getBoolean("awake", true)
@@ -241,20 +243,23 @@ object Core {
         if (upd == "checking" || upd == "downloading") return
         if (Updater.repo().isEmpty()) { upd = "norepo"; return }
         val f = updFile
-        if (upd == "need_perm" && f != null) { installUpdate(f); return }
+        if ((upd == "need_perm" || upd == "loaded") && f != null) { installUpdate(f); return }
         upd = "checking"; updInfo = ""
         updIo.execute {
             try {
                 val r = Updater.latest()
-                if (r == null || !Updater.newer(r.version, BuildConfig.VERSION_NAME)) { ui { upd = "none" }; return@execute }
-                ui { updRel = r; updInfo = r.version; upd = "downloading"; updPct = 0 }
-                val file = Updater.download(app, r) { p -> ui { updPct = p } }
-                ui { updFile = file; installUpdate(file) }
-            } catch (e: Exception) { ui { upd = "error"; updInfo = (e.message ?: e.javaClass.simpleName).take(80) } }
+                if (r == null || !Updater.newer(r.version, BuildConfig.VERSION_NAME)) { ui { prefs.edit().remove("updgo").apply(); upd = "none" }; return@execute }
+                ui { prefs.edit().putBoolean("updgo", true).apply(); updRel = r; updInfo = r.version; upd = "downloading"; updPct = 0 }
+                ui { net?.quiet(true) }                                      // поиск по Bluetooth делит антенну с Wi-Fi и сильно замедляет закачку, особенно на старых телефонах
+                val lock = app.getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "talkwifi:update"); lock.acquire(2 * 3600 * 1000L)
+                val file = try { Updater.download(app, r) { d, n, w -> ui { updPct = if (n > 0) (d * 100 / n).toInt() else 0; updDone = d; updAll = n; updWait = w } } }
+                    finally { try { lock.release() } catch (e: Exception) { }; ui { net?.quiet(false) } }
+                ui { prefs.edit().remove("updgo").apply(); updFile = file; if (appVisible) installUpdate(file) else { upd = "loaded"; Notifs.post(app, 8, Notifs.simple(app, "Talk Wi-Fi ${r.version}", Notifs.s("updok"))) } }
+            } catch (e: Exception) { ui { prefs.edit().remove("updgo").apply(); upd = "error"; updInfo = (e.message ?: e.javaClass.simpleName).take(80) } }
         }
     }
     /** Вернулись из настроек, где разрешили установку: продолжаем сами, второй раз нажимать не нужно. */
-    fun resumeUpdate() { val f = updFile; if (upd == "need_perm" && f != null && Updater.canInstall(app)) installUpdate(f) }
+    fun resumeUpdate() { val f = updFile; if (upd == "loaded" && f != null) { Notifs.cancel(app, 8); installUpdate(f) } else if (upd == "need_perm" && f != null && Updater.canInstall(app)) installUpdate(f) }
     private fun installUpdate(f: java.io.File) {
         if (!Updater.sameKey(app, f)) { upd = "badkey"; f.delete(); updFile = null; return }
         if (!Updater.canInstall(app)) { upd = "need_perm"; Updater.openInstallSettings(app); return }
@@ -470,6 +475,7 @@ object Core {
         n.routeJson = { addr, j -> ui { m.sendJson(addr, j) } }
         files = Files(app, main, fhost).apply { load(savedFiles) }; refreshXfers(); shotsGc()
         n.start(); m.start(); started = true
+        if (prefs.getBoolean("updgo", false)) main.postDelayed({ if (started) updateApp() }, 8000)      // закачку обновления прервали: продолжаем с того же места
     }
     // ---- интернет: те же контакты, когда рядом их нет ----
     private fun startTun(m: Mesh) {

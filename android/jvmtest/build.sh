@@ -9,7 +9,7 @@ HERE="$(cd "$(dirname "$0")" && pwd)"; K="$HERE/../app/src/main/java/com/talkwif
 [ -d ap ] || { git clone -q --depth 1 --filter=blob:none --sparse https://github.com/Sable/android-platforms ap; git -C ap sparse-checkout set android-37; }
 rm -rf kt2 classes; mkdir kt2 classes; JAR=ap/android-37/android.jar
 javac -nowarn -d classes -cp $JAR $(find "$HERE/android-src" json/src/main/java -name '*.java')
-for f in Vq Wan Tun Phone Place Pipe Net LanLink Core Call Files Mesh Sealed Secure Ident Store Updater AudioRoute; do cp "$K/$f.kt" kt2/; done
+for f in Vq Fetch Wan Tun Phone Place Pipe Net LanLink Core Call Files Mesh Sealed Secure Ident Store Updater AudioRoute; do cp "$K/$f.kt" kt2/; done
 python3 -I - "$K" <<'P'
 import sys,re
 K=sys.argv[1]
@@ -49,6 +49,8 @@ fun main() {
       "add" -> c.addContactNearby(c.directId(j.getString("a"))!!).toString()
       "ring" -> { c.ring(c.targetFor(j.getString("a"))!!, j.getString("m")); "ok" }
       "answer" -> { c.acceptRing(); "ok" }
+      "fetch" -> { Fetch.READ = 1500; Fetch.GIVEUP = j.optLong("give", 60000); val f = Fetch(java.io.File(j.getString("d")), j.getString("u"), j.optString("h").ifEmpty { null }, j.optString("i").ifEmpty { null }?.let { java.io.File(it) }, { true }) { a, b, w -> if (b > 0) System.out.println("P ${a * 100 / b} $w") }
+          Thread { try { val r = f.run(); System.out.println("F ok ${r.length()} ${f.fetched} ${f.reused}") } catch (e: Exception) { System.out.println("F err ${e.message}") } }.start(); "ok" }
       "clrf" -> { c.callFail = null; "ok" }
       "end" -> { c.endCall(true); "ok" }
       "group" -> { val a = j.getJSONArray("s"); c.createGroup(j.getString("n"), (0 until a.length()).map { a.getString(it) }); c.groups.keys.first() }
