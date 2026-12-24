@@ -15,7 +15,7 @@ class SessionDescription(@JvmField val type: Type, @JvmField val description: St
 interface SdpObserver { fun onCreateSuccess(d: SessionDescription); fun onSetSuccess(); fun onCreateFailure(e: String?); fun onSetFailure(e: String?) }
 class MediaConstraints { @JvmField val mandatory = ArrayList<KeyValuePair>(); class KeyValuePair(a: String, b: String) }
 /** Имитация прямого канала: обычное соединение внутри машины. «Описание» — это «FAKE порт». -Dtw.nodirect=1 — сети не пускают напрямую. */
-class DataChannel { enum class State { CONNECTING, OPEN, CLOSING, CLOSED }; class Init; class Buffer(@JvmField val data: java.nio.ByteBuffer, @JvmField val binary: Boolean); interface Observer { fun onBufferedAmountChange(n: Long); fun onStateChange(); fun onMessage(b: Buffer) }
+class DataChannel { enum class State { CONNECTING, OPEN, CLOSING, CLOSED }; class Init { @JvmField var ordered = true; @JvmField var maxRetransmits = -1 }; class Buffer(@JvmField val data: java.nio.ByteBuffer, @JvmField val binary: Boolean); interface Observer { fun onBufferedAmountChange(n: Long); fun onStateChange(); fun onMessage(b: Buffer) }
   @Volatile private var o: Observer? = null; @Volatile private var st = State.CONNECTING; private var sk: java.net.Socket? = null; private val out = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r).apply { isDaemon = true } }
   fun registerObserver(x: Observer) { o = x }; fun unregisterObserver() { o = null }; fun state() = st
   fun send(b: Buffer): Boolean { val x = ByteArray(b.data.remaining()); b.data.get(x); out.execute { try { sk!!.getOutputStream().apply { write(x); write(10) } } catch (e: Exception) { } }; return true }

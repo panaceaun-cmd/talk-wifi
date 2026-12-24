@@ -12,7 +12,7 @@
     "test:interop": "node test/interop.js",
     "dist": "electron-builder --win --publish never",
     "test:e2e": "node test/e2e.js && node test/e2e_group.js && node test/e2e_vq.js",
-    "test:e2e:wan": "node test/e2e_wan.js"
+    "test:e2e:wan": "node test/e2e_wan.js && node test/e2e_tun.js"
   },
   "dependencies": {
     "electron-updater": "^6.3.9",

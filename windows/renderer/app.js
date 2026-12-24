@@ -2,7 +2,7 @@
 /* Окно Talk Wi-Fi: список рядом, контакты, чат, звонки (WebRTC). Всё, что приходит от других устройств, выводится как текст (не как HTML). */
 const T = {
   ru: { tagline: 'Чат, звонки и файлы: рядом без интернета, далеко — через интернет',
-viaGw: "через интернет соседа: только сообщения",
+viaGw: "через интернет соседа: голос и сообщения",
     dialT: "Позвонить по номеру",
     dialH: "+34 612 345 678",
     dialGo: "Найти и позвонить",
@@ -48,8 +48,7 @@ pcall: "Позвонить",
     pcam: "Видеозвонок",
     pdel: "Удалить",
 nodirect: "Соединиться напрямую не удалось: сеть одного из вас этого не пускает (так бывает у мобильных операторов и в гостевом Wi-Fi). Через сервер звук и видео не идут. Попробуйте с другой сети: домашнего Wi-Fi вместо мобильного интернета или наоборот. Сообщения доходят как обычно.",
-    gw: "Звонок невозможен: у вас или у собеседника нет своего интернета, связь идёт через соседа. Так работают сообщения и местоположение, а для разговора нужна прямая связь.",
-    gwIn: "Вам звонили, но разговор невозможен: у вас сейчас нет своего интернета, связь идёт через соседа. Сообщения доходят как обычно.",
+    gw: "Голос через соседа не прошёл: устройство соседа с интернетом не смогло соединиться с собеседником напрямую. Причина обычно в мобильной сети или в старой версии программы у соседа или собеседника. Попробуйте ещё раз или через другую сеть. Сообщения доходят как обычно.", viaTun: "Голос идёт через интернет соседа, без видео",
     ndShort: "нет прямой связи",
     viaInet: "через интернет",
     inet: "Связь через интернет",
@@ -80,7 +79,7 @@ nodirect: "Соединиться напрямую не удалось: сеть
     filein: 'хочет отправить файл', openf: '📂 Папка с файлами', photo: '📷 Фото', rmphoto: 'Убрать фото', myqr: 'Мой QR-код: отсканируйте его телефоном (Контакты → ＋ Контакт → Сканировать)', micErr: 'Нет доступа к микрофону. Проверьте, что он подключён и разрешён: Параметры Windows → Конфиденциальность → Микрофон.', from: 'Звонит',
     relay: 'Работать как ретранслятор', relayinfo: 'Компьютер передаёт чужие зашифрованные пакеты дальше, чтобы сообщения и звонки доходили до тех, кто далеко, и делится интернетом программы с теми рядом, у кого его нет. Прочитать их он не может.', relayed: 'Передано через вас, КБ', auto: 'Запускать вместе с Windows (значок возле часов)', nosleep: 'Не давать компьютеру уснуть, пока он включён в розетку (спящий не примет звонок)', trayinfo: 'Крестик прячет окно в значок возле часов: звонки и сообщения продолжают приходить. Полный выход — правой кнопкой по значку → «Выйти».', quit: '⏻ Отключиться от сети' },
   en: { tagline: 'Chat, calls and files: offline nearby, over the internet far away',
-viaGw: "via a neighbor's internet: messages only",
+viaGw: "via a neighbor's internet: voice and messages",
     dialT: "Call by number",
     dialH: "+34 612 345 678",
     dialGo: "Find and call",
@@ -126,8 +125,7 @@ pcall: "Call",
     pcam: "Video call",
     pdel: "Delete",
 nodirect: "Could not connect directly: the network of one of you does not allow it (this happens with mobile operators and guest Wi-Fi). Audio and video never go through the server. Try another network: home Wi-Fi instead of mobile data or the other way round. Messages work as usual.",
-    gw: "A call is not possible: you or the other person have no internet of your own, the link goes through a neighbor. Messages and location work this way, but a call needs a direct connection.",
-    gwIn: "Someone called you, but a call is not possible: you have no internet of your own now, the link goes through a neighbor. Messages work as usual.",
+    gw: "Voice through the neighbor did not work: the neighbor's device could not connect to the other person directly. Usually the reason is a mobile network or an old app version on the neighbor's or the other person's device. Try again or use another network. Messages work as usual.", viaTun: "Voice goes through a neighbor's internet, no video",
     ndShort: "no direct link",
     viaInet: "via the internet",
     inet: "Internet connection",
@@ -187,7 +185,8 @@ const groupBy = (key) => S.groups.find((g) => 'g:' + g.id === key) || null;
 const contact = (addr) => S.contacts.find((x) => x.addr === addr) || null;
 const nameOf = (key) => { if (isG(key)) { const g = groupBy(key); return '👥 ' + (g ? g.name : '?'); } const c = contact(key); if (c) return c.name; const p = S.peers.find((x) => x.addr === key); return p ? p.name : S.names[key] || '?'; };
 /** Связь с адресом: { id, reach } — напрямую или через сеть; null — не в сети. */
-const linkTo = (addr) => { const c = contact(addr); if (c) return c.id ? { id: c.id, reach: c.reach } : null; const p = S.peers.find((x) => x.addr === addr && x.connected); return p ? { id: p.id, reach: 0 } : null; };
+const linkTo = (addr) => { const c = contact(addr); if (c) return c.id ? { id: c.id, reach: c.reach } : null; const p = S.peers.find((x) => x.addr === addr && x.connected); if (p) return { id: p.id, reach: p.reach || 0 };
+  for (const g of S.groups) { const m = g.members.find((x) => x.addr === addr && !x.me); if (m && m.reach >= 0) return { id: 'm:' + addr, reach: m.reach }; } return null; };      // участник группы, которого нет в контактах
 const fmtTime = (ts) => new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 const fmtDate = (ts) => new Date(ts).toLocaleString([], { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 const badge = (key) => (S.unread[key] ? h('span', { class: 'badge' }, S.unread[key]) : null);
@@ -209,7 +208,7 @@ function loginView() {
 }
 const ICONS = { a: '📞', w: '🎙', v: '🎥' };
 function callButtons(addr, link, name) {
-  return ['a', 'w', 'v'].map((m) => callPic(m, (e) => { e.stopPropagation(); if (link) ring(addr, link.id, name, m); }, { disabled: !link || !!call || isGw(addr) || (m === 'v' && isFar(addr)) }));
+  return ['a', 'w', 'v'].map((m) => callPic(m, (e) => { e.stopPropagation(); if (link) ring(addr, link.id, name, m); }, { disabled: !link || !!call || (m === 'v' && isFar(addr)) }));
 }
 function tabsBar() {
   const un = Object.keys(S.unread).length;
@@ -229,7 +228,7 @@ function nearTab() {
     return h('div', { class: 'card click chatrow', onclick: () => openChat(k) }, g ? h('div', { class: 'face' }, h('div', { class: 'avatar' }, '👥'), h('i', { class: 'dot' + (on ? ' on' : '') })) : face(k, nameOf(k), on),
       h('div', { class: 'grow', style: 'min-width:0' }, h('div', { class: 'nm' }, g ? g.name : nameOf(k)), h('div', { class: 'sub last' }, m ? (m.m ? (m.s ? MARK[m.s].trim() + ' ' : '') + t('you') + ': ' : '') + plain(m) : g ? g.members.map((x) => x.name).join(', ') : '')),
       h('div', { class: 'when' }, m ? (dayOf(m.t) === dayOf(Date.now()) ? fmtTime(m.t) : dayName(m.t)) : '', badge(k)),
-      g ? callPic('a', (e) => { e.stopPropagation(); ringGroup(g.id, 'a'); }, { disabled: !on || !!call }) : callPic('a', (e) => { e.stopPropagation(); const l = linkTo(k); if (l) ring(k, l.id, nameOf(k), 'a'); }, { disabled: !link || !!call || isGw(k) }));
+      g ? callPic('a', (e) => { e.stopPropagation(); ringGroup(g.id, 'a'); }, { disabled: !on || !!call }) : callPic('a', (e) => { e.stopPropagation(); const l = linkTo(k); if (l) ring(k, l.id, nameOf(k), 'a'); }, { disabled: !link || !!call }));
   };
   return h('div', { class: 'scroll', id: 'scroll' },
     S.contacts.length ? [h('h3', null, `👤 ${t('conOn')} ${S.contacts.filter((c) => c.online).length} ${t('of')} ${S.contacts.length}`),

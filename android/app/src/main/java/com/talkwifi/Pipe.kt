@@ -16,7 +16,7 @@ object Ice {
  * Прямой канал для файлов через интернет (WebRTC DataChannel). Знакомство идёт по зашифрованной связи, поэтому подменить собеседника нельзя;
  * сами файлы через посторонние узлы не проходят. Соответствует pipe.js. События приходят в главный поток.
  */
-class Pipe(ctx: Context, private val main: Handler, opener: Boolean, private val sig: (JSONObject) -> Unit, private val onOpen: () -> Unit, private val onEnd: () -> Unit, private val onText: (String) -> Unit) {
+class Pipe(ctx: Context, private val main: Handler, opener: Boolean, voice: Boolean, private val sig: (JSONObject) -> Unit, private val onOpen: () -> Unit, private val onEnd: () -> Unit, private val onText: (String) -> Unit) {
     private var dc: DataChannel? = null
     private val early = ArrayList<IceCandidate>()
     private var remoteSet = false
@@ -48,7 +48,7 @@ class Pipe(ctx: Context, private val main: Handler, opener: Boolean, private val
     @Volatile private var state: PeerConnection.IceConnectionState? = null
     init {
         main.postDelayed({ if (!closed && !open) end() }, 9000)
-        if (opener) { use(pc.createDataChannel("f", DataChannel.Init())); pc.createOffer(object : Sdp() { override fun onCreateSuccess(d: SessionDescription) { ui { pc.setLocalDescription(Sdp(), d); sig(JSONObject().put("t", "po").put("s", d.description)) } } }, MediaConstraints()) }
+        if (opener) { use(pc.createDataChannel("f", DataChannel.Init().apply { if (voice) maxRetransmits = 1 })); pc.createOffer(object : Sdp() { override fun onCreateSuccess(d: SessionDescription) { ui { pc.setLocalDescription(Sdp(), d); sig(JSONObject().put("t", "po").put("s", d.description)) } } }, MediaConstraints()) }
     }
     @Volatile var open = false; private set
     val wasOpen get() = opened

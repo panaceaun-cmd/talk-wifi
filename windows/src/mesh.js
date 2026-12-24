@@ -188,8 +188,11 @@ class Mesh {
     }
     this.pump(dst);
   }
-  /** Голос — только напрямую и по цепочке устройств рядом. Через сервер он не идёт никогда. */
-  sendAudio(dst, frame) { const st = this.sess.get(dst); if (st && st.authed && this.near(dst)) this._sendEnc(dst, st, 0x41, frame, { bulk: true }); }
+  /** Голос — напрямую, по цепочке устройств рядом или через прямой канал соседа с интернетом (tun). Через сервер он не идёт никогда. */
+  sendAudio(dst, frame) { const st = this.sess.get(dst); if (!st || !st.authed) return; if (this.near(dst)) this._sendEnc(dst, st, 0x41, frame, { bulk: true }); else if (this.tun && this.tun.on(dst)) this.tun.send(dst, this._pkt(DATA, 1, this.me, dst, Buffer.concat([Buffer.from([1]), st.s.encrypt(Buffer.concat([Buffer.from([0x41]), frame]))]))); }
+  /** Сервера сейчас нет, а канал через соседа есть: сигналы (например, «отбой») идут по нему. */
+  tunJson(dst, j) { const st = this.sess.get(dst); if (!st || !st.authed || !this.tun || !this.tun.on(dst)) return false; this.tun.send(dst, this._pkt(DATA, 1, this.me, dst, Buffer.concat([Buffer.from([1]), st.s.encrypt(Buffer.concat([Buffer.from([0x4a]), Buffer.from(JSON.stringify(j))]))]))); return true; }
+  handleTun(a, b) { if (b.length < HEAD || b[0] !== DATA || b.toString('hex', 2, 18) !== a || b.toString('hex', 18, 34) !== this.me || this._see(Mesh._pid(b))) return; this._data(a, b.subarray(HEAD)); }
 
   /** Контакты, до которых есть защищённый путь, попадают в список подключённых как «m:адрес». */
   refresh() {

@@ -243,10 +243,21 @@ class Mesh(private val net: Net, private val main: Handler, private val contacts
         if (j.optString("t") in listOf("chat", "wipe")) { pending.getOrPut(dst) { ArrayDeque() }.let { if (it.size < 50) it.add(plain) }; until[dst] = now() + 90000 }
         pump(dst)
     }
-    /** Голос — только напрямую и по цепочке устройств рядом. Через сервер он не идёт никогда. */
+    var tun: Tun? = null
+    /** Голос — напрямую, по цепочке устройств рядом или через прямой канал соседа с интернетом (tun). Через сервер он не идёт никогда. */
     fun sendAudio(dst: String, frame: ByteArray) {
         val st = sess[dst] ?: return
-        if (st.authed && near(dst) != null) sendEnc(dst, st, byteArrayOf('A'.code.toByte()) + frame, true)
+        if (!st.authed) return; val plain = byteArrayOf('A'.code.toByte()) + frame
+        if (near(dst) != null) sendEnc(dst, st, plain, true) else tun?.let { if (it.on(dst)) it.send(dst, pkt(3, 1, me, dst, 0, byteArrayOf(1) + st.s.encrypt(plain))) }
+    }
+    /** Сервера сейчас нет, а канал через соседа есть: сигналы (например, «отбой») идут по нему. */
+    fun tunJson(dst: String, j: JSONObject): Boolean {
+        val st = sess[dst] ?: return false; val u = tun ?: return false; if (!st.authed || !u.on(dst)) return false
+        u.send(dst, pkt(3, 1, me, dst, 0, byteArrayOf(1) + st.s.encrypt(byteArrayOf('J'.code.toByte()) + j.toString().toByteArray()))); return true
+    }
+    fun handleTun(a: String, b: ByteArray) {
+        if (b.size < 43 || b[0].toInt() != 3 || hex(b, 2) != a || hex(b, 18) != me || seen.put(pidOf(b), true) != null) return
+        data(a, b.copyOfRange(43, b.size))
     }
 
     /** Показать контактов, до которых есть защищённый путь, в общем списке устройств как «m:адрес». */

@@ -33,7 +33,7 @@ Talk Wi-Fi — мессенджер: рядом работает без инте
 
 **Номер телефона (по желанию):** вы можете вписать свой номер, чтобы вас находили по нему. Номер хранится на вашем телефоне и сообщается вашим контактам и тем, кого вы сами ищете по номеру. На сервер он не отправляется: из номера вычисляется код «ящика», по которому нельзя прочитать номер напрямую, но тот, кто переберёт все возможные номера, теоретически может его подобрать. СМС-проверки номера нет. Телефонная книга не загружается: приложение получает только один номер, который вы выбрали сами.
 
-**Интернет через соседа:** если у вас есть интернет, а у подключённого рядом устройства нет, ваш телефон передаёт его зашифрованные пакеты (это расходует ваш трафик и выключается настройкой «Работать как ретранслятор»). Содержимое ему недоступно.
+**Интернет через соседа:** если у вас есть интернет, а у подключённого рядом устройства нет, ваш телефон передаёт его зашифрованные пакеты (это расходует ваш трафик и выключается настройкой «Работать как ретранслятор»). Содержимое ему недоступно. Для голоса ваше устройство само соединяется с собеседником этого человека напрямую, поэтому они узнают IP-адреса друг друга (вашего устройства и собеседника); услышать разговор ваше устройство не может.
 
 **QR-код:** для добавления контакта приложение использует сканер QR-кодов Google Play services. Кадры обрабатываются на устройстве и не передаются нам; при первом использовании Google может один раз скачать модуль сканера через интернет.
 
@@ -73,7 +73,7 @@ Talk Wi-Fi is a messenger: nearby it works without internet, and when the other 
 
 **Phone number (optional):** you may enter your number so people can find you by it. It is stored on your phone and shared with your contacts and with people you search for by number. It is not sent to the server: a mailbox code is derived from it; the number cannot be read from the code directly, but someone who tries all possible numbers could in theory guess it. There is no SMS verification. Your phone book is not uploaded: the app receives only the single number you pick.
 
-**Internet via a neighbor:** if you have internet and a connected nearby device does not, your phone forwards its encrypted packets (this uses your data and can be turned off with "Work as a relay"). Your phone cannot read them.
+**Internet via a neighbor:** if you have internet and a connected nearby device does not, your phone forwards its encrypted packets (this uses your data and can be turned off with "Work as a relay"). Your phone cannot read them. For voice, your device connects directly to the person your neighbor is talking to, so your device and that person learn each other's IP addresses; your device cannot hear the conversation.
 
 **QR code:** to add a contact the app uses the Google Play services code scanner. Frames are processed on the device and are not sent to us; on first use Google may download the scanner module once over the internet.
 
