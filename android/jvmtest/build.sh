@@ -51,6 +51,8 @@ fun main() {
       "answer" -> { c.acceptRing(); "ok" }
       "fetch" -> { Fetch.READ = 1500; Fetch.GIVEUP = j.optLong("give", 60000); val f = Fetch(java.io.File(j.getString("d")), j.getString("u"), j.optString("h").ifEmpty { null }, j.optString("i").ifEmpty { null }?.let { java.io.File(it) }, { true }) { a, b, w -> if (b > 0) System.out.println("P ${a * 100 / b} $w") }
           Thread { try { val r = f.run(); System.out.println("F ok ${r.length()} ${f.fetched} ${f.reused}") } catch (e: Exception) { System.out.println("F err ${e.message}") } }.start(); "ok" }
+      "qr" -> { c.qrShow(true); c.qrText() }
+      "qrOff" -> { c.qrOn = false; "ok" }
       "nick" -> c.setNick(j.getString("n")).toString()
       "av" -> { c.store.writeBlob("av_${c.me()}.bin", android.util.Base64.decode(j.getString("d"), 2)); c.myAv = j.getString("v"); c.refreshProfile(); "ok" }
       "find" -> c.find(j.getString("x"))

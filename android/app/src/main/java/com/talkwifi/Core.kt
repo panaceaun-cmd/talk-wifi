@@ -370,9 +370,34 @@ object Core {
 
     // ---- контакты ----
     fun myId(): String = "tw1:" + Base64.encodeToString(JSONObject().put("k", b64(Ident.pub())).put("e", Ident.encPubB64()).put("n", nick).toString().toByteArray(), Base64.URL_SAFE or Base64.NO_WRAP)
+    // ---- QR-код: отсканировал один — контакт появляется у обоих (то же в controller.js) ----
+    private class Tok(val q: String) { val t = System.currentTimeMillis(); var at = 0L }
+    private val qTok = LinkedHashMap<String, Tok>()             // чей код мы отсканировали -> метка из него
+    private var qrV = ""; private var qrAt = 0L; var qrOn = false
+    var added by mutableStateOf<Pair<String, Long>?>(null)      // кто только что появился в контактах у обоих
+    /** В коде на экране кроме ID есть одноразовая метка: кто её прислал, тот видел наш экран. Действует, пока код показан, и ещё 10 минут. */
+    fun qrText(): String = "tw1:" + Base64.encodeToString(JSONObject().put("k", b64(Ident.pub())).put("e", Ident.encPubB64()).put("n", nick).put("q", qrV).toString().toByteArray(), Base64.URL_SAFE or Base64.NO_WRAP)
+    fun qrShow(fresh: Boolean) { if (fresh || qrV.isEmpty() || now() - qrAt > 600000) qrV = Base64.encodeToString(ByteArray(9).also { SecureRandom().nextBytes(it) }, Base64.URL_SAFE or Base64.NO_WRAP); qrAt = now(); qrOn = true }
+    /** Нам прислали метку с нашего экрана: добавляем человека без вопросов и отвечаем ему. */
+    private fun gotScan(q: String, k: String, ek: String, name: String, ph: String): Boolean {
+        if (q.isEmpty() || q != qrV || now() - qrAt > 600000) return false
+        val a = Ident.addr(Base64.decode(k, Base64.NO_WRAP)); val known = contacts[a]?.implicit == false
+        if (!known) { if (!addContact(k, ek, name)) return false; addedNote(name) }
+        val c = contacts[a] ?: return false; if (ph.isNotEmpty() && c.phone.isEmpty()) { contacts[a] = c.copy(phone = ph, phAuto = true); persist() }
+        sendToAddr(a, JSONObject().put("t", "qo")); if (c.ek.isNotEmpty()) sendCard(a, c.ek); return true
+    }
+    private fun addedNote(name: String) { added = name to now(); if (!appVisible) Notifs.post(app, 6, Notifs.simple(app, "✅ $name", Notifs.s("both"))) }
+    /** Мы отсканировали чужой код: сообщаем об этом всеми путями, пока не ответит (до 10 минут). */
+    private fun qrTell(force: Boolean) {
+        val t = now(); qTok.toMap().forEach { (a, e) ->
+            val c = contacts[a]; if (c == null || t - e.t > 600000) { qTok.remove(a); return@forEach }; if (!force && t - e.at < 12000) return@forEach; e.at = t
+            net?.linkAddr?.filter { it.value == a }?.keys?.forEach { net?.send(it, JSONObject().put("t", "qa").put("q", e.q)) }
+            if (c.ek.isNotEmpty()) sendCard(a, c.ek, q = e.q)
+        }
+    }
     /** QR-код с вашим ID: собеседник сканирует его и добавляет вас в контакты (обмен ключами «лицом к лицу»). */
     fun myQr(): ImageBitmap? = try {
-        val m = com.google.zxing.qrcode.QRCodeWriter().encode(myId(), com.google.zxing.BarcodeFormat.QR_CODE, 512, 512)
+        val m = com.google.zxing.qrcode.QRCodeWriter().encode(qrText(), com.google.zxing.BarcodeFormat.QR_CODE, 512, 512)
         val px = IntArray(512 * 512) { if (m.get(it % 512, it / 512)) 0xFF000000.toInt() else 0xFFFFFFFF.toInt() }
         Bitmap.createBitmap(px, 512, 512, Bitmap.Config.ARGB_8888).asImageBitmap()
     } catch (e: Exception) { null }
@@ -388,7 +413,9 @@ object Core {
     }
     fun addContactById(txt: String): Boolean = try {
         val j = JSONObject(String(Base64.decode(txt.trim().removePrefix("tw1:"), Base64.URL_SAFE)))
-        addContact(j.getString("k"), j.optString("e"), j.optString("n", "?"))
+        val a = Ident.addr(Base64.decode(j.getString("k"), Base64.NO_WRAP)); val q = j.optString("q"); val tok = a != myAddr && Regex("[\\w-]{8,24}").matches(q)
+        if (tok) qTok[a] = Tok(q)
+        val ok = addContact(j.getString("k"), j.optString("e"), j.optString("n", "?")); if (tok) qrTell(true); ok
     } catch (e: Exception) { false }
     fun addContactNearby(id: String): Boolean {
         val p = net?.pubs?.get(id) ?: return false; val nk = net!!.names[id]; val a = Ident.addr(p)
@@ -493,7 +520,7 @@ object Core {
     }
     fun ensureStarted() {
         if (started || nick.isBlank()) return
-        val n = Net(app, nick, { contacts.values.filter { !it.implicit }.map { it.addr } }, { id, m -> ui { try { handle(id, m) } catch (e: Exception) { } } },
+        val n = Net(app, nick, { contacts.values.filter { !it.implicit }.map { it.addr } }, { g -> qTok.entries.firstOrNull { it.key.startsWith(g) }?.value?.q ?: "" }, { q, pub, ek, nm -> gotScan(q, b64(pub), ek, nm, "") }, { qrOn && now() - qrAt < 120000 }, { id, m -> ui { try { handle(id, m) } catch (e: Exception) { } } },
             { id, nm, d, dup -> ui { if (dup) dups.add(id) else dups.remove(id); verifyQ.removeAll { it.first == id }; verifyQ.add(Triple(id, nm, d)); if (!appVisible) Notifs.post(app, 3, Notifs.simple(app, "Talk Wi-Fi", Notifs.s("ver"))) } },
             { id -> ui { if (verifyQ.removeAll { it.first == id }) Notifs.cancel(app, 3) } },
             { nm -> ui { alertNick = nm; if (!appVisible) Notifs.post(app, 5, Notifs.simple(app, "⚠ Talk Wi-Fi", nm)) } }) {
@@ -505,7 +532,7 @@ object Core {
         m.onJson = { addr, j -> ui { try { handle("m:$addr", j) } catch (e: Exception) { } } }
         m.onAudio = { addr, b -> onAudio(addr, b) }
         m.onChange = { tick++ }
-        m.onTick = { tun?.tick(); profTick(); lookup(false); autoDial(); relayKb = m.relayedBytes / 1024; retryWipes(); pumpOutbox(); pipes.toMap().forEach { (a, p) -> if (p.pipe?.open == true && files?.busy(a) != true && now() - p.used > 120000) pipeEnd(a) } }
+        m.onTick = { tun?.tick(); profTick(); qrTell(false); lookup(false); autoDial(); relayKb = m.relayedBytes / 1024; retryWipes(); pumpOutbox(); pipes.toMap().forEach { (a, p) -> if (p.pipe?.open == true && files?.busy(a) != true && now() - p.used > 120000) pipeEnd(a) } }
         n.onAuthed = { id, pub -> ui {
             val a = Ident.addr(pub); val e = n.encPubs[id]
             contacts[a]?.let { c -> if (e != null && c.ek != e) { contacts[a] = c.copy(ek = e); persist(); wan?.sync() } }   // обновить ключ шифрования знакомого устройства
@@ -574,16 +601,18 @@ object Core {
             if (w) reqAt[c.addr] = t; if (f) rlAt[c.addr] = t; if (w || f) sendCard(c.addr, c.ek, w, f)
         }
     }
-    private fun card() = JSONObject().put("t", "cr").put("k", b64(Ident.pub())).put("e", Ident.encPubB64()).put("n", nick).put("ph", myPhone)
+    private fun card(q: String = "") = JSONObject().put("t", "cr").apply { if (q.isNotEmpty()) put("q", q) }.put("k", b64(Ident.pub())).put("e", Ident.encPubB64()).put("n", nick).put("ph", myPhone)
     /** Наша карточка — в личный ящик человека: через интернет и через тех, кто рядом. */
-    private fun sendCard(a: String, ek: String, viaWan: Boolean = true, viaNear: Boolean = true) {
-        try { val b = Sealed.seal(card().toString().toByteArray(), ek); if (viaWan) wan?.request(a, b); if (viaNear) flood(Wan.inboxOf(a), b) } catch (e: Exception) { }
+    private fun sendCard(a: String, ek: String, viaWan: Boolean = true, viaNear: Boolean = true, q: String = "") {
+        try { val b = Sealed.seal(card(q).toString().toByteArray(), ek); if (viaWan) wan?.request(a, b); if (viaNear) flood(Wan.inboxOf(a), b) } catch (e: Exception) { }
     }
     private fun onRequest(b: ByteArray) { if (b.size < 3000) Sealed.openNew(b)?.let { if (it.optString("t") == "cr") gotCard(it, false) } }
     private fun onNumber(b: ByteArray) { if (b.size < 3000 && Phone.ready(myPhone) != null) Phone.open(myPhone, b)?.let { if (it.optString("t") == "cr") gotCard(it, true) } }
     /** Пришла чья-то карточка: ответ на наш поиск по номеру, поиск нас по номеру или запрос по ID. Номер в ней человек написал сам. */
     private fun gotCard(j: JSONObject, byNumber: Boolean) {
         val k = j.getString("k"); val a = Ident.addr(Base64.decode(k, Base64.NO_WRAP)); val c = contacts[a]; val ph = Phone.norm(j.optString("ph")); val e = j.optString("e").take(200); val t = now(); if (a == myAddr) return
+        if (j.has("q") && gotScan(j.optString("q"), k, e, j.optString("n").filter { !it.isISOControl() }.trim().take(30).ifBlank { "?" }, ph)) return
+        if (qTok.remove(a) != null && c != null) addedNote(c.name)
         val found = if (ph.isEmpty()) null else look.firstOrNull { it.ph == ph }
         if (c != null && !c.implicit) {                                               // уже знакомы, а он нас ищет: отвечаем сами
             if (found != null) { look.remove(found); if (found.call.isNotEmpty()) dialing = Triple(a, found.call, t + 60000) }
@@ -1066,6 +1095,8 @@ object Core {
             "yes" -> if (gcall == null && peer == cid && state == "ringing") { startMedia(mode, callRelay); newCall(cid, true, callRelay) }
             "nd" -> if (a != null) { if (gcall != null) { if (m.optString("g") == gcall && (cid in calls || a in vparts || a in invited)) lostDirect(a, if (a in vparts) "gw" else "nodirect") } else if (peer == cid && state != "idle") lostDirect(a, if (a in vparts || state == "ringing") "gw" else "nodirect") }
             "tv" -> if (a != null) tun?.farMsg(a, m)
+            "qa" -> n.pubs[id]?.let { gotScan(m.optString("q"), b64(it), n.encPubs[id] ?: "", n.names[id] ?: "?", "") }
+            "qo" -> if (a != null && qTok.remove(a) != null) contacts[a]?.let { addedNote(it.name) }
             "pf", "pfq", "pfd" -> if (a != null) onProf(a, m)
             "bz" -> if (state == "ringing" && peer == cid) peerBusy = true
             "no", "bye" -> if (!m.has("g") && asks.any { it.addr == a }) missAsk(asks.first { it.addr == a })

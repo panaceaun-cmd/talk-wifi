@@ -45,7 +45,7 @@ class Controller extends EventEmitter {
     for (const g of Object.values(d.groups)) if (g.tmp) delete d.groups[g.id];          // временные группы звонков прошлого запуска
     this.ident = new Ident(this.store); this.trust = new Trust(this.store); this.me = Ident.addr(this.ident.pub());
     this.net = null; this.mesh = null; this.files = null;
-    this.wan = null; this.shown = { key: '', n: 200 }; this.gws = new Map(); this.gwSubs = new Map(); this.flSeen = new Map(); this.dialing = null; this.pipes = new Map(); this.profAt = new Set(); this.verifyQ = []; this.alertNick = null; this.unread = {}; this.photoVer = 0; this.timer = null;
+    this.wan = null; this.shown = { key: '', n: 200 }; this.gws = new Map(); this.gwSubs = new Map(); this.flSeen = new Map(); this.dialing = null; this.pipes = new Map(); this.profAt = new Set(); this.qr1 = { v: '', t: 0 }; this.qTok = new Map(); this.added = null; this.verifyQ = []; this.alertNick = null; this.unread = {}; this.photoVer = 0; this.timer = null;
   }
   get d() { return this.store.data; }
   get offers() { return this.d.offers; }
@@ -67,10 +67,29 @@ class Controller extends EventEmitter {
   /** Название: у временной группы звонка — имена остальных участников. */
   gtitle(g) { return g.tmp ? this.others(g).map((a) => this.title(a, g)).join(', ').slice(0, 60) : g.name; }
   myId() { return 'tw1:' + Buffer.from(JSON.stringify({ k: this.ident.pub().toString('base64'), e: this.ident.encPubB64(), n: this.d.nick })).toString('base64url'); }
+  // ---- QR-код: отсканировал один — контакт появляется у обоих ----
+  /** В коде на экране кроме ID есть одноразовая метка: кто её прислал, тот видел наш экран. Действует, пока код показан, и ещё 10 минут. */
+  qrText() { return 'tw1:' + Buffer.from(JSON.stringify({ k: this.ident.pub().toString('base64'), e: this.ident.encPubB64(), n: this.d.nick, q: this.qr1.v })).toString('base64url'); }
+  qrShow(fresh) { const t = Date.now(); if (fresh || !this.qr1.v || t - this.qr1.t > 600000) this.qr1.v = crypto.randomBytes(9).toString('base64url'); this.qr1.t = t; this.push(); return true; }
+  /** Нам прислали метку с нашего экрана: добавляем человека без вопросов и отвечаем ему. */
+  _scanned(q, k, ek, name, ph) {
+    if (!q || q !== this.qr1.v || Date.now() - this.qr1.t > 600000) return false; const a = Ident.addr(Buffer.from(k, 'base64')), old = this.d.contacts[a], known = old && !old.implicit;
+    if (!known) { if (!this.addContact(k, name, ek)) return false; this.d.noreq = this.d.noreq.filter((x) => x !== a); this._addedNote(name); }
+    const c = this.d.contacts[a]; if (ph && !c.ph) { c.ph = ph; c.pa = true; } this.store.save(); this._sendTo(a, { t: 'qo' }); if (c.ek) this._sendCard(a, c.ek); this.push(); return true;
+  }
+  _addedNote(name) { this.added = { n: name, t: Date.now() }; this.host.notify('Talk Wi-Fi', '✅ ' + name + this.ru(' теперь в контактах у вас обоих', ' is now a contact on both devices')); }
+  /** Мы отсканировали чужой код: сообщаем об этом всеми путями, пока не ответит (до 10 минут). */
+  _qrTell(now) {
+    const t = Date.now(); for (const [a, e] of [...this.qTok]) {
+      const c = this.d.contacts[a]; if (!c || t - e.t > 600000) { this.qTok.delete(a); continue; } if (!now && t - e.at < 12000) continue; e.at = t;
+      if (this.net) for (const [id, x] of this.net.linkAddr) if (x === a) this.net.send(id, { t: 'qa', q: e.q });
+      if (c.ek) this._sendCard(a, c.ek, true, true, e.q);
+    }
+  }
   _qr() {
-    if (this.qrFor !== this.d.nick) {
-      try { const q = require('qrcode-generator')(0, 'L'); q.addData(this.myId()); q.make(); this.qr = q.createDataURL(4, 12); } catch (e) { this.qr = ''; }
-      this.qrFor = this.d.nick;
+    if (this.qrFor !== this.d.nick + this.qr1.v) {
+      try { const q = require('qrcode-generator')(0, 'L'); q.addData(this.qrText()); q.make(); this.qr = q.createDataURL(4, 12); } catch (e) { this.qr = ''; }
+      this.qrFor = this.d.nick + this.qr1.v;
     }
     return this.qr;
   }
@@ -90,7 +109,7 @@ class Controller extends EventEmitter {
     const groups = Object.values(this.d.groups).map((g) => ({ id: g.id, name: this.gtitle(g), tmp: !!g.tmp, members: g.members.map((m) => ({ addr: m.a, name: m.a === this.me ? this.d.nick : this.title(m.a, g), me: m.a === this.me, reach: m.a === this.me ? 0 : this.reach(m.a) })) }));
     const chats = {}; for (const [k, v] of Object.entries(this.d.chats)) chats[k] = v.slice(-(this.shown.key === k ? this.shown.n : 200)).map((m) => (m.f || (m.mid && m.m) || m.x.includes('📍') ? { ...m, ...(m.x.includes('📍') ? { g: place.parse(m.x) } : {}), ...(m.mid && m.m ? { s: this._status(m.mid) } : {}), ...(m.f && IMG.test(m.f) ? { u: pathToFileURL(m.f).href } : {}) } : m));
     return {
-      lang: this.d.lang, nick: this.d.nick, me: this.me, myAv: !!this.d.myAv.d, fw: !!this.d.fwAsk, started: !!n, encrypted: this.store.encrypted,
+      lang: this.d.lang, nick: this.d.nick, added: this.added, me: this.me, myAv: !!this.d.myAv.d, fw: !!this.d.fwAsk, started: !!n, encrypted: this.store.encrypted,
       fp: Ident.short(Ident.fpFull(this.ident.pub())), myId: this.d.nick ? this.myId() : '', qr: this.d.nick ? this._qr() : '',
       peers, contacts, groups, chats, calls: this.d.calls.slice(0, 200), unread: { ...this.unread }, counts: Object.fromEntries(Object.entries(this.d.chats).map(([k, v]) => [k, v.length])), names: { ...this.d.names }, photoVer: this.photoVer,
       verify: this.verifyQ[0] || null, alert: this.alertNick, offer: this.offers[0] ? { ...this.offers[0], from: this.title(this.offers[0].addr) } : null, request: this.d.reqs[0] || null, phone: this.d.phone, look: this.d.look.map((l) => l.ph), tun: this.tun ? this.tun.list() : [], viaNear: !!(this.wan && this.wan.viaNear),
@@ -106,7 +125,8 @@ class Controller extends EventEmitter {
   start(nick) {
     nick = cleanNick(nick); if (!nick || this.net) return;
     this.d.nick = nick; this.d.auto = true; this.store.save(); if (this.host.setAutostart) this.host.setAutostart(this.d.autostart);
-    const n = this.net = new Net(this.ident, this.trust, nick, { ...this.netOpts, mine: () => Object.values(this.d.contacts).filter((c) => !c.implicit).map((c) => c.addr) });
+    const n = this.net = new Net(this.ident, this.trust, nick, { ...this.netOpts, mine: () => Object.values(this.d.contacts).filter((c) => !c.implicit).map((c) => c.addr),
+      tokFor: (g) => { const e = g && [...this.qTok].find(([x]) => x.startsWith(g)); return e ? e[1].q : ''; }, scanned: (q, pub, ek, nm) => this._scanned(q, pub.toString('base64'), ek, nm) });
     const m = this.mesh = new Mesh(n, this.ident, () => this.d.contacts, this.netOpts); this._wanStart();
     m.relay = this.d.relay; n.relay = this.d.relay;
     m.onJson = (addr, j) => this._safe(() => this._onMsg('m:' + addr, j));
@@ -115,7 +135,7 @@ class Controller extends EventEmitter {
     this.tun = m.tun = new Tun(this.me, { near: (id, o) => n.send(id, o), far: (a, o) => this._sendTo(a, o), recv: (a, b) => this._safe(() => m.handleTun(a, b)), change: () => this.push(), may: (z) => m._canRelay(z),
       gate: () => { const w = this.wan; return !w ? null : w.direct ? 'me' : w.viaNear ? w.near.id : null; },
       pipe: (k, o) => this.host.signal({ pipe: k, ...o }) });
-    m.onTick = () => { this.tun.tick(); this._profTick(); this._retryWipes(); this._pumpOutbox(); this._lookup(); this._autoDial(); for (const [a, p] of this.pipes) if (p.on && !this.files.busy(a) && Date.now() - (p.t || 0) > 120000) this._pipeEnd(a); };
+    m.onTick = () => { this.tun.tick(); this._profTick(); this._qrTell(); this._retryWipes(); this._pumpOutbox(); this._lookup(); this._autoDial(); for (const [a, p] of this.pipes) if (p.on && !this.files.busy(a) && Date.now() - (p.t || 0) > 120000) this._pipeEnd(a); };
     this.files = new Files({ send: (a, j) => this._fsend(a, j), sure: (a, j) => this._deliver(a, j), way: (a) => this._way(a) },
       { dir: this.downloads, store: this.store, askMs: this.netOpts.askMs, note: (a, x, mine, f) => { this._add(a, mine, x, '', f); if (!mine) this._notify(a, x); this.push(); }, change: () => this.push() });
     n.routeJson = (addr, j) => m.sendJson(addr, j);
@@ -164,14 +184,15 @@ class Controller extends EventEmitter {
     }
     this.store.save();
   }
-  _card() { return { t: 'cr', k: this.ident.pub().toString('base64'), e: this.ident.encPubB64(), n: this.d.nick, ph: this.d.phone }; }
+  _card(q) { return { ...(q ? { q } : {}), t: 'cr', k: this.ident.pub().toString('base64'), e: this.ident.encPubB64(), n: this.d.nick, ph: this.d.phone }; }
   /** Наша карточка — в личный ящик человека: через интернет и через тех, кто рядом. */
-  _sendCard(addr, ek, viaWan = true, viaNear = true) { try { const b = sealed.seal(Buffer.from(JSON.stringify(this._card())), ek, this.ident); if (viaWan && this.wan) this.wan.request(addr, b); if (viaNear) this._flood(Wan.inboxOf(addr), b); } catch (e) { /* негодный ключ */ } }
+  _sendCard(addr, ek, viaWan = true, viaNear = true, q = '') { try { const b = sealed.seal(Buffer.from(JSON.stringify(this._card(q))), ek, this.ident); if (viaWan && this.wan) this.wan.request(addr, b); if (viaNear) this._flood(Wan.inboxOf(addr), b); } catch (e) { /* негодный ключ */ } }
   _onRequest(b) { const j = b.length < 3000 ? sealed.openNew(b, this.ident) : null; if (j && j.t === 'cr') this._gotCard(j, false); }
   _onNumber(b) { const j = this.d.phone && b.length < 3000 ? phone.open(this.d.phone, b, Ident.verify) : null; if (j && j.t === 'cr') this._gotCard(j, true); }
   /** Пришла чья-то карточка: ответ на наш поиск по номеру, поиск нас по номеру или запрос по ID. Номер в ней человек написал сам. */
   _gotCard(j, byNumber) {
     const pub = Buffer.from(String(j.k), 'base64'), a = Ident.addr(pub), c = this.d.contacts[a], ph = phone.norm(j.ph), e = String(j.e || '').slice(0, 200), t = Date.now(); if (a === this.me) return;
+    if (j.q && this._scanned(String(j.q), pub.toString('base64'), e, cleanName(j.n) || '?', ph)) return; if (this.qTok.delete(a) && c) this._addedNote(c.name);
     if (c && !c.implicit) { const l = ph && this.d.look.find((x) => x.ph === ph); if (l) { this.d.look = this.d.look.filter((x) => x !== l); if (l.call) this.dialing = { addr: a, mode: l.call, until: t + 60000 }; } if (ph && (!c.ph || c.pa)) { c.ph = ph; c.pa = true; } if (byNumber && t - (c.cs || 0) > 60000) { c.cs = t; this._sendCard(a, e || c.ek); } this.store.save(); this.push(); return; }      // уже знакомы, а он нас ищет: отвечаем сами
     const found = ph && this.d.look.find((l) => l.ph === ph); if ((this.d.noreq.includes(a) && !found) || this.d.reqs.some((x) => x.a === a) || this.d.reqs.length >= 20) return;
     const n = cleanName(j.n) || '?'; const r = { a, k: pub.toString('base64'), e, n, ph, fp: Ident.short(Ident.fpFull(pub)), ...(found ? { found: 1, call: found.call } : byNumber ? { by: 1 } : {}) }; if (found) this.d.reqs.unshift(r); else this.d.reqs.push(r); this.store.save();
@@ -303,6 +324,8 @@ class Controller extends EventEmitter {
     if (!n || !o || typeof o.t !== 'string' || !addr) return;
     const c = this.d.contacts[addr], t = o.t, relay = id.startsWith('m:'); if (NEAR.has(t)) { if (!relay) this._nearMsg(id, o); return; }
     if (c && c.implicit && relay && (!IMPLICIT_OK.has(t) || (t === 'ring' && !o.g))) return;   // «участник группы» издалека: только групповое общение
+    if (t === 'qa') { const p = n.pubs.get(id); if (p) this._scanned(String(o.q || ''), p.toString('base64'), n.encPubs.get(id) || '', n.names.get(id) || '?'); return; }
+    if (t === 'qo') { if (this.qTok.delete(addr) && c) { this._addedNote(c.name); this.push(); } return; }
     if (t === 'pf' || t === 'pfq' || t === 'pfd') { this._onProf(addr, o); return; }
     if (t === 'tv') { this.tun.farMsg(addr, o); return; }
     const mid = typeof o.mid === 'string' ? o.mid.slice(0, 32) : '', tracked = mid && ['chat', 'gm', 'g', 'fo', 'fn', 'fx', 'cd'].includes(t);
@@ -465,8 +488,9 @@ class Controller extends EventEmitter {
       case 'noSleep': this.d.noSleep = !!a.on; if (this.host.power) this.host.power(); this.store.save(); this.push(); return true;
       case 'ringEnd': if (this.host.ringEnd) this.host.ringEnd(); return true;
       case 'openFolder': if (this.host.openFolder) this.host.openFolder(this.downloads); return true;
+      case 'qrShow': return this.qrShow(!!a.fresh);
       case 'addContactById': {
-        try { const j = JSON.parse(Buffer.from(String(a.text).trim().replace(/^tw1:/, ''), 'base64url').toString('utf8')); const ok = this.addContact(j.k, j.n, j.e); this.push(); return ok; }
+        try { const j = JSON.parse(Buffer.from(String(a.text).trim().replace(/^tw1:/, ''), 'base64url').toString('utf8')); const ad = Ident.addr(Buffer.from(String(j.k), 'base64')), q = typeof j.q === 'string' && /^[\w-]{8,24}$/.test(j.q) && ad !== this.me ? j.q : ''; if (q) this.qTok.set(ad, { q, t: Date.now(), at: 0 }); const ok = this.addContact(j.k, j.n, j.e); if (q) this._qrTell(true); this.push(); return ok; }
         catch (e) { return false; }
       }
       case 'addContactNearby': { const p = n && n.pubs.get(a.id); if (!p) return false; const ok = this.addContact(p.toString('base64'), n.names.get(a.id), n.encPubs.get(a.id)); this.push(); return ok; }

@@ -17,6 +17,7 @@ import java.util.UUID
  */
 class Net(
     ctx: Context, private var nick: String, private val mine: () -> Collection<String>,
+    private val tokFor: (String) -> String, private val scanned: (String, ByteArray, String, String) -> Boolean, private val qrOpen: () -> Boolean,      // метка из QR-кода: какую показать этому устройству; годится ли присланная; показан ли сейчас наш код
     private val onMsg: (String, JSONObject) -> Unit,
     private val onVerify: (String, String, String, Boolean) -> Unit,         // последнее: устройство с таким именем уже есть
     private val onUnverify: (String) -> Unit,                 // устройство ушло или переподключилось: старый код больше не действует
@@ -172,12 +173,13 @@ class Net(
     private fun tx(id: String, bytes: ByteArray) { if (isTun(id)) via[id.substring(2)]?.let { send(it, JSONObject().put("t", "tn").put("to", id.substring(2)).put("d", b64(bytes))) } else if (isLan(id)) lan.send(id, bytes) else client.sendPayload(id, Payload.fromBytes(bytes)) }
     private fun txDisconnect(id: String) { try { if (isTun(id)) { if (sess.containsKey(id)) raw(id, JSONObject().put("t", "x")); dropTunnel(id) } else if (isLan(id)) lan.disconnect(id) else client.disconnectFromEndpoint(id) } catch (e: Exception) { } }
     private fun raw(id: String, o: JSONObject) = tx(id, o.toString().toByteArray())
+    private val prov = mutableSetOf<String>(); private val noAuto = mutableSetOf<String>()      // подключили по Bluetooth без вопроса, пока на экране наш QR-код: без метки из него не пускаем
     private fun sendIdMsg(id: String, s: Secure) =
-        send(id, JSONObject().put("t", "id").put("k", b64(Ident.pub())).put("e", Ident.encPubB64()).put("sig", b64(Ident.sign(s.signData()))))
+        send(id, JSONObject().put("t", "id").apply { val u = uidOf(id); if (u.length == 16) tokFor(u.drop(8)).let { if (it.isNotEmpty()) put("q", it) } }.put("k", b64(Ident.pub())).put("e", Ident.encPubB64()).put("sig", b64(Ident.sign(s.signData()))))
     private fun dropped(id: String) {
         val was = id in connected
         connected -= id; pubs.remove(id); encPubs.remove(id); linkAddr.remove(id); lastRx.remove(id); firstSeen.remove(id); via.entries.removeAll { it.value == id }; onUnverify(id); if (was) onDown(id)
-        pending.remove(id); sess.remove(id); remember.remove(id); lanWait.remove(id); heldId.remove(id); okd.remove(id); asking.remove(id); onChange()
+        pending.remove(id); sess.remove(id); remember.remove(id); lanWait.remove(id); heldId.remove(id); okd.remove(id); asking.remove(id); prov.remove(id); onChange()
     }
     private fun b64(b: ByteArray) = Base64.encodeToString(b, Base64.NO_WRAP)
 
@@ -194,9 +196,13 @@ class Net(
     private fun alert(id: String, nick: String) { onAlert(nick); txDisconnect(id) }
 
     private fun auth(id: String, s: Secure, j: JSONObject) {
-        if (id in lanWait) { heldId[id] = j; return }               // ждём, пока пользователь подтвердит код
+        if (id in pubs) return                                      // уже проверен: повтор паспорта
         val nm = nm(id) ?: return
-        val pub = Base64.decode(j.getString("k"), Base64.NO_WRAP); val sig = Base64.decode(j.getString("sig"), Base64.NO_WRAP)
+        val pub = Base64.decode(j.getString("k"), Base64.NO_WRAP); val sig = Base64.decode(j.getString("sig"), Base64.NO_WRAP); val q = j.optString("q")
+        if (id in lanWait) {                                        // ждём, пока пользователь подтвердит код
+            heldId[id] = j; if (q.isNotEmpty() && pub.size <= 200 && Ident.verify(pub, s.verifyData(), sig)) scanned(q, pub, j.optString("e"), nm); return      // он отсканировал наш QR-код: станет контактом, и код не нужен
+        }
+        if (id in prov) { prov -= id; if (pub.size > 200 || !Ident.verify(pub, s.verifyData(), sig) || !(Ident.addr(pub) in mine() || scanned(q, pub, j.optString("e"), nm))) { noAuto += uidOf(id); txDisconnect(id); return } }
         if (pub.size > 200 || !Ident.verify(pub, s.verifyData(), sig)) { alert(id, nm); return }   // нет подтверждения владения ключом
         val fp = Ident.fpFull(pub); val ad = Ident.addr(pub); val tru = fp in Trust.all().values
         if (!okd.remove(id) && !tru && ad !in mine()) { alert(id, nm); return }                       // выдаёт себя за знакомое устройство, а ключ чужой
@@ -218,6 +224,7 @@ class Net(
             if (uidOf(id) in rejected) { client.rejectConnection(id); return }
             asking += id
             if (free(id)) client.acceptConnection(id, payloadCb)                    // контакт или запомненное устройство: без кода
+            else if (qrOpen() && uidOf(id).length == 16 && uidOf(id) !in noAuto) { prov += id; client.acceptConnection(id, payloadCb) }      // на экране наш QR-код: скорее всего, это тот, кто его отсканировал; проверим в auth
             else onVerify(id, nm, info.authenticationDigits, Trust.get(nm) != null)                        // новое: ждём подтверждения кода
         }
         override fun onConnectionResult(id: String, r: ConnectionResolution) {
@@ -278,7 +285,8 @@ class Net(
     }
 
     /** Человека добавили в контакты, пока ждали сверки кода: код больше не нужен. */
-    fun recheck(ids: List<String>) { ids.forEach { if (uidOf(it).length == 16 && free(it)) { onUnverify(it); accept(it, false) } } }
+    fun recheck(ids: List<String>) { ids.forEach { if (uidOf(it).length == 16 && free(it)) { onUnverify(it); accept(it, false) } }
+        sess.toMap().forEach { (id, s) -> val u = uidOf(id); if (id !in lanWait && id !in pubs && u.length == 16 && tokFor(u.drop(8)).isNotEmpty()) sendIdMsg(id, s) } }      // код мы уже подтвердили, а потом отсканировали QR: повторяем паспорт с меткой
     fun accept(id: String, rememberDevice: Boolean) {
         if (rememberDevice) remember += id
         if (isLan(id) || isTun(id)) {

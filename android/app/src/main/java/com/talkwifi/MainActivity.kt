@@ -64,6 +64,7 @@ import org.webrtc.VideoTrack
 
 internal val S = mapOf(
     "ru" to mapOf(
+        "addedBoth" to "теперь в контактах у вас обоих", "scanErr" to "Сканер не открылся. Проверьте интернет: при первом запуске Android загружает его.",
         "findH" to "Поиск по номеру", "findGo" to "Найти", "findW" to "Как только человек появится в сети, программа предложит добавить его.", "prof" to "Мой профиль", "profPic" to "🖼 Выбрать картинку", "profBad" to "Не удалось открыть эту картинку. Выберите JPG или PNG.", "profInfo" to "Ник и картинку видят ваши контакты. По номеру вас могут найти другие люди с Talk Wi-Fi.", "vdup" to "Устройство с таким именем у вас уже есть. Если это ваше второе устройство, сверьте код; потом можно дать ему другой ник.",
         "nodirect" to "Соединиться напрямую не удалось: сеть одного из вас этого не пускает (так бывает у мобильных операторов и в гостевом Wi-Fi). Через сервер звук и видео не идут. Попробуйте с другой сети: домашнего Wi-Fi вместо мобильного интернета или наоборот. Сообщения доходят как обычно.", "gw" to "Голос через соседа не прошёл: устройство соседа с интернетом не смогло соединиться с собеседником напрямую. Причина обычно в мобильной сети или в старой версии программы у соседа или собеседника. Попробуйте ещё раз или через другую сеть. Сообщения доходят как обычно.", "viaTun" to "Голос идёт через интернет соседа, без видео", "ndShort" to "нет прямой связи",
         "pcall" to "Позвонить", "pmic" to "Рация", "pcam" to "Видеозвонок", "pdel" to "Удалить",
@@ -107,7 +108,7 @@ internal val S = mapOf(
         "ready" to "Готовность к звонкам", "r_notif" to "Уведомления разрешены", "r_batt" to "Без ограничений батареи (работа в фоне)", "r_fsi" to "Звонок на заблокированном экране", "fix" to "Исправить", "spk" to "Громкая связь", "vmin" to "Свернуть", "vfull" to "Видео", "cam_on" to "📷 Включить камеру", "cam_off" to "📹 Выкл. камеру", "camerr" to "Камера недоступна", "addp" to "Добавить", "addt" to "Добавить в разговор", "addnone" to "Больше никого нет в сети. Добавить можно контакт или устройство рядом.", "calling" to "Вызываем", "voiceonly" to "только голос", "mic_on" to "🎤 Микрофон", "mic_off" to "🔇 Выключен",
         "d_title" to "Проверка связи", "d_batt" to "Телефон может усыпить программу: звонки не дойдут при погашенном экране", "d_notif" to "Уведомления запрещены: о звонке вы не узнаете", "d_fsi" to "Звонок не покажется на заблокированном экране", "d_mic" to "Нет доступа к микрофону", "awake" to "Всегда на связи", "awakeinfo" to "Телефон принимает звонки и сообщения с погашенным экраном. Расходует больше батареи; если выключить, звонок может не дойти, пока телефон спит.", "oem" to "Открыть «Автозапуск»", "d_perm" to "Нет разрешений «Устройства поблизости» / геолокации: поиск телефонов по Bluetooth не работает", "d_bt" to "Bluetooth выключен", "d_wifi" to "Wi-Fi выключен", "d_loc" to "Геолокация выключена: без неё поиск телефонов по Bluetooth не работает", "d_vpn" to "Включён VPN: он может мешать поиску по Wi-Fi", "d_near" to "Ошибка поиска Bluetooth:", "relayed_near" to "через соседнее устройство (сообщения и голос)",
         "r_oem" to "Если телефон всё равно «засыпает» (Xiaomi, Huawei, Samsung…) — включите автозапуск и снимите ограничения: dontkillmyapp.com",
-        "scan" to "📷 Сканировать QR-код", "myqr" to "Мой QR-код: покажите его собеседнику, чтобы он вас добавил",
+        "scan" to "📷 Сканировать QR-код", "myqr" to "Мой QR-код: пусть собеседник отсканирует его. Контакт появится сразу у вас обоих.",
         "queued" to "Контакт не в сети: сообщение сохранится и будет доставлено позже (⏳ → ✓, до 7 дней).",
         "refresh" to "Обновить связь", "refreshing" to "Обновляем… ищем устройства и контакты",
         "tagline" to "Чат, звонки и файлы: рядом без интернета, далеко — через интернет",
@@ -118,6 +119,7 @@ internal val S = mapOf(
         "rem" to "Запомнить устройство (потом без кода)", "trusted" to "Доверенные устройства", "myfp" to "Ваш отпечаток", "none" to "—",
         "alertT" to "⚠ Проверка подлинности не пройдена", "alertQ" to "не смог подтвердить личность. Возможна подмена, соединение разорвано. Если на том устройстве переустановили программу, нажмите зелёную кнопку и сверьте код ещё раз.", "retrust" to "Он переустановил — сверить код", "ok" to "OK"),
     "en" to mapOf(
+        "addedBoth" to "is now a contact on both devices", "scanErr" to "The scanner did not open. Check the internet: Android downloads it on first use.",
         "findH" to "Find by number", "findGo" to "Find", "findW" to "As soon as the person is online, the app will offer to add them.", "prof" to "My profile", "profPic" to "🖼 Choose a picture", "profBad" to "Could not open this picture. Choose a JPG or PNG.", "profInfo" to "Your contacts see your nickname and picture. Other people with Talk Wi-Fi can find you by number.", "vdup" to "You already have a device with this name. If this is your second device, compare the code; you can give it another nickname later.",
         "nodirect" to "Could not connect directly: the network of one of you does not allow it (this happens with mobile operators and guest Wi-Fi). Audio and video never go through the server. Try another network: home Wi-Fi instead of mobile data or the other way round. Messages work as usual.", "gw" to "Voice through the neighbor did not work: the neighbor's device could not connect to the other person directly. Usually the reason is a mobile network or an old app version on the neighbor's or the other person's device. Try again or use another network. Messages work as usual.", "viaTun" to "Voice goes through a neighbor's internet, no video", "ndShort" to "no direct link",
         "pcall" to "Call", "pmic" to "Walkie-talkie", "pcam" to "Video call", "pdel" to "Delete",
@@ -161,7 +163,7 @@ internal val S = mapOf(
         "ready" to "Call readiness", "r_notif" to "Notifications allowed", "r_batt" to "No battery restrictions (background work)", "r_fsi" to "Call on the lock screen", "fix" to "Fix", "spk" to "Speaker", "vmin" to "Minimise", "vfull" to "Video", "cam_on" to "📷 Camera on", "cam_off" to "📹 Camera off", "camerr" to "Camera is not available", "addp" to "Add", "addt" to "Add to the call", "addnone" to "Nobody else is online. You can add a contact or a nearby device.", "calling" to "Calling", "voiceonly" to "voice only", "mic_on" to "🎤 Mic on", "mic_off" to "🔇 Mic off",
         "d_title" to "Connection check", "d_batt" to "The phone may put the app to sleep: calls will not arrive with the screen off", "d_notif" to "Notifications are blocked: you will not know about a call", "d_fsi" to "Calls will not show on the lock screen", "d_mic" to "No microphone access", "awake" to "Always reachable", "awakeinfo" to "The phone receives calls and messages with the screen off. Uses more battery; if you turn it off, a call may not arrive while the phone sleeps.", "oem" to "Open Autostart settings", "d_perm" to "No Nearby devices / location permission: finding phones over Bluetooth does not work", "d_bt" to "Bluetooth is off", "d_wifi" to "Wi-Fi is off", "d_loc" to "Location is off: it is needed to find phones over Bluetooth", "d_vpn" to "VPN is on: it may block the Wi-Fi search", "d_near" to "Bluetooth search error:", "relayed_near" to "through a nearby device (messages and voice)",
         "r_oem" to "If your phone still puts the app to sleep (Xiaomi, Huawei, Samsung…) enable autostart and remove limits: dontkillmyapp.com",
-        "scan" to "📷 Scan QR code", "myqr" to "My QR code: show it to the other person so they can add you",
+        "scan" to "📷 Scan QR code", "myqr" to "My QR code: let the other person scan it. The contact appears on both devices at once.",
         "queued" to "Contact is offline: the message is saved and will be delivered later (⏳ → ✓, up to 7 days).",
         "refresh" to "Refresh connection", "refreshing" to "Refreshing… searching for devices and contacts",
         "tagline" to "Chat, calls and files: offline nearby, over the internet far away",
@@ -720,6 +722,7 @@ class MainActivity : ComponentActivity() {
         // ---- диалоги ----
         placeFor?.let { to -> PlaceDialog(t, { placeFor = null }) { x -> placeFor = null; c.sendText(to, x) } }
         c.callFail?.let { (nm, why) -> AlertDialog(onDismissRequest = { c.callFail = null }, title = { Text("📞 $nm") }, text = { Text(t[why]!!) }, confirmButton = { GButton({ c.callFail = null }) { Text("OK") } }) }
+        c.added?.let { (nm, at) -> LaunchedEffect(at) { addDlg = false; android.widget.Toast.makeText(ctx, "✅ $nm — ${t["addedBoth"]}", android.widget.Toast.LENGTH_LONG).show(); c.added = null } }
         if (prof) ProfileDialog(t) { prof = false }
         c.verifyQ.firstOrNull()?.let { (vid, name, digits) ->
             AlertDialog(onDismissRequest = {}, title = { Text(t["vt"]!!) },
@@ -775,7 +778,9 @@ class MainActivity : ComponentActivity() {
                         GButton({ try { startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, c.myId()), null)) } catch (e: Exception) { } }) { Text(t["share"]!!) }
                         GButton({ clip.setText(AnnotatedString(c.myId())) }, kind = GKind.Light) { Text(t["copy"]!!) }
                     }
-                    val qr = remember(c.nick, addDlg) { c.myQr() }
+                    val qr = remember(c.nick, addDlg) { c.qrShow(true); c.myQr() }
+                    DisposableEffect(Unit) { onDispose { c.qrOn = false } }
+                    LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(30000); c.qrShow(false) } }      // код на экране — метка в нём действует
                     if (qr != null) {
                         Text(t["myqr"]!!, style = MaterialTheme.typography.bodySmall)
                         Image(qr, null, Modifier.size(220.dp).padding(vertical = 6.dp))
@@ -783,7 +788,7 @@ class MainActivity : ComponentActivity() {
                     GButton({
                         GmsBarcodeScanning.getClient(ctx, GmsBarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_QR_CODE).build()).startScan()
                             .addOnSuccessListener { bc -> if (bc.rawValue?.let { c.addContactById(it) } == true) addDlg = false else addErr = true }
-                            .addOnFailureListener { addErr = true }
+                            .addOnFailureListener { android.widget.Toast.makeText(ctx, t["scanErr"], android.widget.Toast.LENGTH_LONG).show() }
                     }) { Text(t["scan"]!!) }
                     OutlinedTextField(pasteTxt, { typed(it) }, label = { Text(t["pasteid"]!!) }, maxLines = 3, modifier = Modifier.fillMaxWidth())
                     if (addErr) Text(t["bad"]!!, color = MaterialTheme.colorScheme.error)
@@ -792,7 +797,7 @@ class MainActivity : ComponentActivity() {
                     near.forEach { nid -> Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(c.net?.names?.get(nid) ?: "?", Modifier.weight(1f)); GButton({ c.addContactNearby(nid) }) { Text("＋") } } }
                 } },
-                confirmButton = { GButton({ if (c.addContactById(pasteTxt)) { addDlg = false; pasteTxt = "" } else addErr = true }) { Text(t["add"]!!) } },
+                confirmButton = { GButton({ if (c.addContactById(pasteTxt)) { addDlg = false; pasteTxt = "" } else addErr = true }, enabled = pasteTxt.isNotBlank()) { Text(t["add"]!!) } },
                 dismissButton = { GButton(kind = GKind.Light, onClick = { addDlg = false }) { Text(t["cancel"]!!) } })
         }
         editAddr?.let { a ->

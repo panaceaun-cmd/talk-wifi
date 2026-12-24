@@ -3,6 +3,7 @@
 const T = {
   ru: { tagline: 'Чат, звонки и файлы: рядом без интернета, далеко — через интернет',
 viaGw: "через интернет соседа: голос и сообщения",
+    addedBoth: "теперь в контактах у вас обоих", idEmpty: "Вставьте ID собеседника в поле выше или просто отсканируйте QR-код телефоном.",
     findH: "Поиск по номеру",
     findGo: "Найти",
     findW: "Как только человек появится в сети, программа предложит добавить его.",
@@ -87,10 +88,11 @@ nodirect: "Соединиться напрямую не удалось: сеть
     firewall: 'При первом запуске Windows спросит про доступ к сети — разрешите «частные сети».',
     tab_calls: 'Звонки', nocalls: 'Звонков пока нет', clearcalls: 'Очистить журнал звонков', groups: 'Группы', nogroups: 'Групп пока нет', newg: '＋ Новая группа', gname: 'Название группы', pick: 'Участники (контакты и устройства рядом):', create: 'Создать', nopick: 'Сначала добавьте контакт или подключитесь к кому-нибудь рядом.', delg: 'Удалить группу у меня', dqg: 'Удалить группу и её переписку на этом компьютере?',
     via: 'через сеть, переходов:', queued: 'Не в сети: сообщение сохранится и будет доставлено позже (⏳ → ✓, до 7 дней).', nokey: 'Не в сети. Писать «на потом» можно только контактам, с которыми вы уже соединялись.', viaNet: 'Звонок идёт через сеть устройств (только голос)', incall: 'Участников в звонке', mute: 'Микрофон', unmute: 'Микрофон выключен', camon: 'Включить камеру', camoff: 'Выключить камеру', snd: 'Громкая связь', sndwhere: 'Куда выводить звук', sndout: 'Устройство', vol: 'Громкость', addp: 'Добавить в разговор', addb: 'Позвать', addnone: 'Больше никого нет в сети. Добавить можно контакт или устройство рядом.', voiceonly: 'только голос', calling: 'Вызываем', declined: 'не может ответить', noanswer: 'не отвечает', relink: 'Связь прервалась, восстанавливаем…', 
-    filein: 'хочет отправить файл', openf: '📂 Папка с файлами', photo: '📷 Фото', rmphoto: 'Убрать фото', myqr: 'Мой QR-код: отсканируйте его телефоном (Контакты → ＋ Контакт → Сканировать)', micErr: 'Нет доступа к микрофону. Проверьте, что он подключён и разрешён: Параметры Windows → Конфиденциальность → Микрофон.', from: 'Звонит',
+    filein: 'хочет отправить файл', openf: '📂 Папка с файлами', photo: '📷 Фото', rmphoto: 'Убрать фото', myqr: 'Отсканируйте этот QR-код телефоном: Контакты → ＋ Контакт → Сканировать QR-код. Контакт появится сразу у вас обоих, здесь больше ничего нажимать не нужно.', micErr: 'Нет доступа к микрофону. Проверьте, что он подключён и разрешён: Параметры Windows → Конфиденциальность → Микрофон.', from: 'Звонит',
     relay: 'Работать как ретранслятор', relayinfo: 'Компьютер передаёт чужие зашифрованные пакеты дальше, чтобы сообщения и звонки доходили до тех, кто далеко, и делится интернетом программы с теми рядом, у кого его нет. Прочитать их он не может.', relayed: 'Передано через вас, КБ', auto: 'Запускать вместе с Windows (значок возле часов)', nosleep: 'Не давать компьютеру уснуть, пока он включён в розетку (спящий не примет звонок)', trayinfo: 'Крестик прячет окно в значок возле часов: звонки и сообщения продолжают приходить. Полный выход — правой кнопкой по значку → «Выйти».', quit: '⏻ Отключиться от сети' },
   en: { tagline: 'Chat, calls and files: offline nearby, over the internet far away',
 viaGw: "via a neighbor's internet: voice and messages",
+    addedBoth: "is now a contact on both devices", idEmpty: "Paste the other person's ID above, or just scan the QR code with a phone.",
     findH: "Find by number",
     findGo: "Find",
     findW: "As soon as the person is online, the app will offer to add them.",
@@ -175,12 +177,12 @@ nodirect: "Could not connect directly: the network of one of you does not allow 
     firewall: 'On first start Windows will ask about network access — allow "private networks".',
     tab_calls: 'Calls', nocalls: 'No calls yet', clearcalls: 'Clear call log', groups: 'Groups', nogroups: 'No groups yet', newg: '＋ New group', gname: 'Group name', pick: 'Members (contacts and nearby devices):', create: 'Create', nopick: 'First add a contact or connect to someone nearby.', delg: 'Delete group for me', dqg: 'Delete the group and its messages on this computer?',
     via: 'via network, hops:', queued: 'Offline: the message is saved and will be delivered later (⏳ → ✓, up to 7 days).', nokey: 'Offline. You can leave messages only for contacts you have connected to before.', viaNet: 'The call goes through a chain of devices (voice only)', incall: 'In the call', mute: 'Microphone', unmute: 'Microphone off', camon: 'Camera on', camoff: 'Camera off', snd: 'Speaker', sndwhere: 'Play sound on', sndout: 'Device', vol: 'Volume', addp: 'Add to the call', addb: 'Invite', addnone: 'Nobody else is online. You can add a contact or a nearby device.', voiceonly: 'voice only', calling: 'Calling', declined: 'cannot answer', noanswer: 'no answer', relink: 'Connection lost, reconnecting…', 
-    filein: 'wants to send a file', openf: '📂 Received files', photo: '📷 Photo', rmphoto: 'Remove photo', myqr: 'My QR code: scan it with the phone (Contacts → ＋ Contact → Scan)', micErr: 'No access to the microphone. Check that it is connected and allowed: Windows Settings → Privacy → Microphone.', from: 'Calling',
+    filein: 'wants to send a file', openf: '📂 Received files', photo: '📷 Photo', rmphoto: 'Remove photo', myqr: 'Scan this QR code with the phone: Contacts → ＋ Contact → Scan QR code. The contact appears on both devices at once; nothing else to press here.', micErr: 'No access to the microphone. Check that it is connected and allowed: Windows Settings → Privacy → Microphone.', from: 'Calling',
     relay: 'Work as a relay', relayinfo: 'This computer forwards other people\'s encrypted packets so messages and calls reach farther, and shares the app\'s internet connection with nearby devices that have none. It cannot read them.', relayed: 'Relayed through you, KB', auto: 'Start with Windows (icon near the clock)', nosleep: 'Keep the computer awake while plugged in (a sleeping one cannot take calls)', trayinfo: 'Closing the window hides it to the icon near the clock: calls and messages keep arriving. To exit, right-click the icon → Quit.', quit: '⏻ Go offline' },
 };
 
 let S = null, lastJson = '', photos = {}, photoVer = -1;
-const ui = { find: '', findMsg: '', prof: false, profNick: '', profPh: '', profErr: false, tab: 0, chat: null, draft: '', add: false, paste: '', addErr: false, edit: null, editName: '', wipe: null, menu: false, refreshing: false, remember: true, confirmClear: false, newg: false, gname: '', att: false, sel: new Set(), micErr: false, dial: '', dialMsg: '', myph: null, myphErr: false, editPh: '', phErr: false };
+const ui = { toast: '', toastT: 0, addedT: 0, find: '', findMsg: '', prof: false, profNick: '', profPh: '', profErr: false, tab: 0, chat: null, draft: '', add: false, paste: '', addErr: false, edit: null, editName: '', wipe: null, menu: false, refreshing: false, remember: true, confirmClear: false, newg: false, gname: '', att: false, sel: new Set(), micErr: false, dial: '', dialMsg: '', myph: null, myphErr: false, editPh: '', phErr: false };
 const t = (k) => (T[S ? S.lang : 'ru'][k]) || k;
 
 function h(tag, props, ...kids) {
@@ -309,7 +311,7 @@ async function takeShot(key) {
 const reachText = (c) => (c.reach === 0 ? t('direct') : c.reach === WAN ? '🌐 ' + t('viaInet') : c.reach === WAN - 1 ? '🌐 ' + t('viaGw') : c.reach > 0 ? t('via') + ' ' + c.reach : t('offl'));
 function contactsTab() {
   return h('div', { class: 'scroll', id: 'scroll' },
-    h('div', { class: 'row' }, h('h3', { class: 'grow' }, `${t('conOn')} ${S.contacts.filter((c) => c.online).length} ${t('of')} ${S.contacts.length}`), pic('addc*', t('addc'), () => { ui.add = true; ui.paste = ''; ui.addErr = false; render(); })),
+    h('div', { class: 'row' }, h('h3', { class: 'grow' }, `${t('conOn')} ${S.contacts.filter((c) => c.online).length} ${t('of')} ${S.contacts.length}`), pic('addc*', t('addc'), () => { ui.add = true; ui.paste = ''; ui.addErr = false; cmd('qrShow', { fresh: true }); render(); })),
     S.contacts.length ? S.contacts.slice().sort(byOnline).map((c) => h('div', { class: 'card click', onclick: () => openChat(c.addr) },
       face(c.addr, c.name, c.online), h('div', { class: 'grow' }, h('div', { class: 'nm' }, c.name), h('div', { class: 'sub' }, (c.phone ? c.phone + ' · ' : '') + reachText(c))), badge(c.addr),
       callButtons(c.addr, linkTo(c.addr), c.name), btn('✏', 'light', (e) => { e.stopPropagation(); ui.edit = c.addr; ui.editName = c.name; ui.editPh = c.phone; ui.phErr = false; render(); }, { cls: 'small' }))) : h('p', null, t('nocon')));
@@ -397,10 +399,10 @@ function dialogs() {
     out.push(dialog(t('addc'), h('div', null, S.qr ? h('div', { style: 'text-align:center' }, h('p', { class: 'note' }, t('myqr')), h('img', { class: 'qr', src: S.qr, alt: 'QR' })) : null,
       h('p', { class: 'note' }, t('myid')), h('textarea', { class: 'idbox', readonly: true }, S.myId), btn(t('copy'), 'light', () => cmd('copyId'), { cls: 'small' }),
       h('p', null, t('pasteid')), h('textarea', { class: 'idbox grow', id: 'pasteid', value: ui.paste, oninput: async (e) => { ui.paste = e.target.value; ui.addErr = false; if (/^\s*tw1:/.test(ui.paste) && await cmd('addContactById', { text: ui.paste })) { ui.add = false; ui.paste = ''; render(); } } }),
-      ui.addErr ? h('p', { style: 'color:#b00020' }, t('bad')) : null,
+      ui.addErr ? h('p', { style: 'color:#b00020' }, t(ui.addErr === 'empty' ? 'idEmpty' : 'bad')) : null,
       near.length ? h('div', null, h('h3', null, t('fromnear')), near.map((p) => h('div', { class: 'row' }, h('span', { class: 'grow' }, p.name), btn('＋', 'green', () => { cmd('addContactNearby', { id: p.id }); }, { cls: 'small' })))) : null),
       [btn(t('cancel'), 'light', close('add', false)),
-        btn(t('add'), 'green', async () => { ui.addErr = !(await cmd('addContactById', { text: ui.paste })); if (!ui.addErr) ui.add = false; render(); })]));
+        btn(t('add'), 'green', async () => { if (!ui.paste.trim()) { ui.addErr = 'empty'; render(); return; } ui.addErr = !(await cmd('addContactById', { text: ui.paste })); if (!ui.addErr) ui.add = false; render(); })]));
   }
   if (ui.prof) {
     const pick = h('input', { type: 'file', id: 'profPick', accept: 'image/*', style: 'display:none', onchange: (e) => { ui.profErr = false; if (e.target.files[0]) setMyAvatar(e.target.files[0]); } });
@@ -438,7 +440,7 @@ function render() {
   const act = document.activeElement; const keep = act && act.id; const pos = act && act.selectionStart;
   const old = document.getElementById('scroll'), top = old && old.dataset && old.dataset.tab === String(ui.tab) ? old.scrollTop : 0;
   const om = document.getElementById('msgs'), stick = !om || om.dataset.key !== ui.chat || om.scrollHeight - om.scrollTop - om.clientHeight < 60, mtop = om ? om.scrollTop : 0, mh = om ? om.scrollHeight : 0, mfirst = om ? om.dataset.first : ''; const st2 = document.getElementById('strip2'), sleft = st2 && st2.scrollLeft;
-  const kids = [banner()];
+  const kids = [banner()]; if (ui.toast) kids.push(h('div', { id: 'toast', onclick: () => { ui.toast = ''; render(); } }, ui.toast));
   if (!S.started) kids.push(loginView());
   else if (ui.chat) kids.push(chatView());
   else {
@@ -457,12 +459,14 @@ function render() {
 function doRefresh() { ui.refreshing = true; render(); cmd('refresh'); setTimeout(() => { ui.refreshing = false; render(); }, 6000); }
 
 function onState(s) {
-  const j = JSON.stringify(s); if (j === lastJson) return; lastJson = j; S = s;
+  const j = JSON.stringify(s); if (j === lastJson) return; lastJson = j; const first = !S; S = s;
+  if (s.added && s.added.t !== ui.addedT) { ui.addedT = s.added.t; if (!first) { ui.add = false; ui.toast = '✅ ' + s.added.n + ' — ' + t('addedBoth'); clearTimeout(ui.toastT); ui.toastT = setTimeout(() => { ui.toast = ''; render(); }, 6000); } }
   if (!S.started || (ui.chat && isG(ui.chat) && !groupBy(ui.chat))) ui.chat = null;
   if (ui.chat && S.unread[ui.chat] && document.hasFocus()) cmd('read', { key: ui.chat });
   if (S.photoVer !== photoVer) { photoVer = S.photoVer; cmd('photos').then((p) => { photos = p || {}; render(); }); }
   render(); if (call && call.panel === 'add') renderCall();
 }
 window.addEventListener('focus', () => { if (S && ui.chat && S.unread[ui.chat]) cmd('read', { key: ui.chat }); });
+setInterval(() => { if (ui.add) cmd('qrShow'); }, 60000);                                // код на экране — метка в нём действует
 window.api.onState(onState);
 cmd('state').then(onState);

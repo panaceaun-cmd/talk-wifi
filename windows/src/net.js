@@ -14,7 +14,8 @@ class Net extends EventEmitter {
     this.ident = ident; this.trust = trust; this.nick = nick;
     // номер запуска + начало адреса: контакты узнают друг друга ещё до соединения (подлинность потом доказывает ключ)
     this.myId = opts.myId || crypto.randomBytes(4).toString('hex') + Ident.addr(ident.pub()).slice(0, 8);
-    this.mine = opts.mine || (() => []); this.okd = new Set(); this.pendAt = new Map();      // адреса контактов; кому пользователь подтвердил код; когда начали подключаться
+    // tokFor, scanned — метка из QR-кода: какую показать этому устройству; годится ли присланная
+    this.mine = opts.mine || (() => []); this.okd = new Set(); this.tokFor = opts.tokFor || (() => ''); this.scanned = opts.scanned || (() => false); this.pendAt = new Map();      // адреса контактов; кому пользователь подтвердил код; когда начали подключаться
     this.names = new Map(); this.connected = new Set(); this.pending = new Set();
     this.sess = new Map(); this.pubs = new Map(); this.encPubs = new Map(); this.rejected = new Set(); this.linkAddr = new Map();
     this.lanWait = new Set(); this.heldId = new Map(); this.remember = new Set(); this.hits = new Map();
@@ -132,7 +133,7 @@ class Net extends EventEmitter {
     return s;
   }
   _sendId(id, s) {
-    this.send(id, { t: 'id', k: this.ident.pub().toString('base64'), e: this.ident.encPubB64(), sig: this.ident.sign(s.signData()).toString('base64') });
+    this.send(id, { t: 'id', k: this.ident.pub().toString('base64'), e: this.ident.encPubB64(), sig: this.ident.sign(s.signData()).toString('base64'), ...(this.tokFor(this._tag(id)) ? { q: this.tokFor(this._tag(id)) } : {}) });
   }
   _alert(id, nick) { this.emit('alert', nick); this._close(id); }
   _dropped(id) {
@@ -146,7 +147,12 @@ class Net extends EventEmitter {
   }
 
   _auth(id, s, j) {
-    if (this.lanWait.has(id)) { this.heldId.set(id, j); return; }        // ждём, пока пользователь подтвердит код
+    if (this.lanWait.has(id)) {                                            // ждём, пока пользователь подтвердит код
+      this.heldId.set(id, j); const p = Buffer.from(String(j.k), 'base64');
+      if (j.q && p.length <= 200 && Ident.verify(p, s.verifyData(), Buffer.from(String(j.sig), 'base64'))) this.scanned(String(j.q), p, String(j.e || ''), this._name(id));      // он отсканировал наш QR-код: станет контактом, и код не нужен
+      return;
+    }
+    if (this.pubs.has(id)) return;                                         // уже проверен: повтор паспорта
     const nm = this._name(id); if (!nm) return;
     const pub = Buffer.from(String(j.k), 'base64'), sig = Buffer.from(String(j.sig), 'base64');
     if (pub.length > 200 || !Ident.verify(pub, s.verifyData(), sig)) { this._alert(id, nm); return; }   // нет подтверждения владения ключом
@@ -193,7 +199,8 @@ class Net extends EventEmitter {
   }
 
   /** Человека добавили в контакты, пока ждали сверки кода: код больше не нужен. */
-  recheck() { for (const id of [...this.lanWait]) if (this._tag(id) && this._free(id)) { this.emit('unverify', id); this.accept(id, false); } }
+  recheck() { for (const id of [...this.lanWait]) if (this._tag(id) && this._free(id)) { this.emit('unverify', id); this.accept(id, false); }
+    for (const [id, s] of this.sess) if (!this.lanWait.has(id) && !this.pubs.has(id) && this.tokFor(this._tag(id))) this._sendId(id, s); }      // код мы уже подтвердили, а потом отсканировали QR: повторяем паспорт с меткой
   accept(id, rememberDevice) {
     if (rememberDevice) this.remember.add(id);
     if (!this.lanWait.delete(id)) return; this.okd.add(id);
