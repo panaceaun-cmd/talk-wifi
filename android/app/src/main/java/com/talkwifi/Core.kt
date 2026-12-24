@@ -626,9 +626,9 @@ object Core {
         override fun way(a: String): String? {
             val r = reach(a); if (r == 0) return "lan"; val p = pipes[a]; if (p?.pipe?.open == true) { p.used = now(); return "pipe" }      // прямой канал уже есть — сервер не нужен
             if (r != WAN) return null                                         // по цепочке и через интернет соседа — только сообщения, голос и место
-            // Через интернет — только прямой канал. Не вышло — пробуем снова через 2, 4, 8… и до 60 с; файл ждёт.
+            // Через интернет — только прямой канал. Не вышло — пробуем снова через 2, 4, 8… и до 60 с; файл ждёт. Просьба открыть канал (pq) могла потеряться — повторяем через 5 с.
             val t = now()
-            if (p == null || (p.fail > 0 && t - p.fail > minOf(60000L, 1000L shl minOf(p.n, 6))) || (p.fail == 0L && t - p.at > 30000)) {
+            if (p == null || (p.fail > 0 && t - p.fail > minOf(60000L, 1000L shl minOf(p.n, 6))) || (p.fail == 0L && t - p.at > (if (myAddr < a || p.pipe != null) 30000 else 5000))) {
                 val n = p?.n ?: 0; if (myAddr < a) pipeOpen(a, true).n = n else { pipes[a] = Pp(t, 0, n); sendToAddr(a, JSONObject().put("t", "pq")) }
             }
             return null

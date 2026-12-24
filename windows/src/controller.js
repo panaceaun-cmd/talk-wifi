@@ -219,8 +219,8 @@ class Controller extends EventEmitter {
   _way(a) {
     const r = this.reach(a); if (r === 0) return 'lan'; const p = this.pipes.get(a); if (p && p.on) { p.t = Date.now(); return 'pipe'; }      // прямой канал уже есть — сервер не нужен
     if (r !== WAN) return null;                                                 // по цепочке и через интернет соседа — только сообщения, голос и место
-    // Через интернет — только прямой канал. Не вышло — пробуем снова через 2, 4, 8… и до 60 с; файл ждёт.
-    const t = Date.now(); if (!p || (p.fail && t - p.fail > Math.min(60000, 1000 * 2 ** p.n)) || t - p.at > 30000 && !p.fail) { this.pipes.set(a, { at: t, on: false, n: p ? p.n || 0 : 0 }); if (this.me < a) this.host.signal({ pipe: a, open: true }); else this._sendTo(a, { t: 'pq' }); }
+    // Через интернет — только прямой канал. Не вышло — пробуем снова через 2, 4, 8… и до 60 с; файл ждёт. Просьба открыть канал (pq) могла потеряться — повторяем через 5 с.
+    const t = Date.now(); if (!p || (p.fail && t - p.fail > Math.min(60000, 1000 * 2 ** p.n)) || t - p.at > (this.me < a ? 30000 : 5000) && !p.fail) { this.pipes.set(a, { at: t, on: false, n: p ? p.n || 0 : 0 }); if (this.me < a) this.host.signal({ pipe: a, open: true }); else this._sendTo(a, { t: 'pq' }); }
     return null;
   }
   _fsend(a, j) { const p = this.pipes.get(a); if (p && p.on && this.reach(a) !== 0) { this.host.signal({ pipe: a, data: JSON.stringify(j) }); return true; } return j.t === 'fc' && this.reach(a) !== 0 ? false : this._sendTo(a, j); }
