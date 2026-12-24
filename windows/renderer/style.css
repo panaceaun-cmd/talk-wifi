@@ -125,3 +125,6 @@ input.grow, textarea.grow { flex: 1; }
 #callLayer .tile video { filter: saturate(var(--sat, 1.25)) brightness(var(--bri, 1)) contrast(var(--con, 1.05)); }
 .colorbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 12px; flex: none; width: 100%; padding: 4px 10px; background: #fff; border: 2px solid #86bfea; border-radius: 14px; }
 .cset { display: flex; align-items: center; gap: 6px; flex: 1 1 200px; max-width: 320px; font-size: 13px; } .cset span { white-space: nowrap; } .cset input { flex: 1; min-width: 60px; accent-color: #1654c0; } .cset b { width: 42px; text-align: right; }
+/* вся страница прокручивается целиком до конца списка; в переписке на месте остаются шапка и поле ввода */
+#app.page { height: auto; min-height: 100%; } #app.page .body { flex: 1 0 auto; } #app.page .scroll { flex: 1 0 auto; overflow: visible; padding-bottom: 12px; }
+@media (max-height: 700px) { #app.inchat #banner .top, #app.inchat #banner .strip { display: none; } }

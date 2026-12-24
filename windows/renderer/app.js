@@ -468,7 +468,7 @@ function render() {
   if (!S) return;
   const root = document.getElementById('app');
   const act = document.activeElement; const keep = act && act.id; const pos = act && act.selectionStart;
-  const old = document.getElementById('scroll'), top = old && old.dataset && old.dataset.tab === String(ui.tab) ? old.scrollTop : 0;
+  const pg = document.scrollingElement, top = pg && root.dataset.tab === (ui.chat ? 'chat' : String(ui.tab)) ? pg.scrollTop : 0;
   const om = document.getElementById('msgs'), stick = !om || om.dataset.key !== ui.chat || om.scrollHeight - om.scrollTop - om.clientHeight < 60, mtop = om ? om.scrollTop : 0, mh = om ? om.scrollHeight : 0, mfirst = om ? om.dataset.first : ''; const st2 = document.getElementById('strip2'), sleft = st2 && st2.scrollLeft;
   const kids = [banner()]; if (ui.toast) kids.push(h('div', { id: 'toast', onclick: () => { ui.toast = ''; render(); } }, ui.toast));
   if (!S.started) kids.push(loginView());
@@ -480,11 +480,12 @@ function render() {
     body.append([nearTab, contactsTab, callsTab, moreTab][ui.tab]());
     kids.push(body);
   }
+  root.className = S.started && ui.chat ? 'inchat' : 'page';                       // вкладки: вся страница прокручивается целиком, вместе с шапкой
   root.replaceChildren(...kids, ...dialogs());
   const m = document.getElementById('msgs'); if (m) { const f = String(((S.chats[ui.chat] || [])[0] || {}).t || ''); m.dataset.key = ui.chat; m.dataset.first = f; m.scrollTop = stick ? m.scrollHeight : f !== mfirst ? mtop + m.scrollHeight - mh : mtop; }      // подгрузили раньше — остаёмся на том же месте
   const s2 = document.getElementById('strip2'); if (s2 && s2.dataset && sleft) s2.scrollLeft = sleft;
-  const sc = document.getElementById('scroll'); if (sc && sc.dataset) { sc.dataset.tab = String(ui.tab); sc.scrollTop = top; }
-  if (keep) { const el = document.getElementById(keep); if (el) { el.focus(); try { el.setSelectionRange(pos, pos); } catch (e) { /* не текстовое поле */ } } }
+  if (keep) { const el = document.getElementById(keep); if (el) { el.focus({ preventScroll: true }); try { el.setSelectionRange(pos, pos); } catch (e) { /* не текстовое поле */ } } }
+  root.dataset.tab = ui.chat ? 'chat' : String(ui.tab); if (pg) pg.scrollTop = top;
 }
 function doRefresh() { ui.refreshing = true; render(); cmd('refresh'); setTimeout(() => { ui.refreshing = false; render(); }, 6000); }
 

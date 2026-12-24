@@ -33,6 +33,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.Dp
@@ -469,6 +470,7 @@ class MainActivity : ComponentActivity() {
             r.data?.data?.let { u -> try { contentResolver.query(u, arrayOf(android.provider.ContactsContract.CommonDataKinds.Phone.NUMBER), null, null, null)?.use { q -> if (q.moveToFirst()) { dialNo = q.getString(0) ?: ""; dialMsg = "" } } } catch (e: Exception) { } }
         }
         fun dial(m: String) { val r = c.dial(dialNo, m); dialMsg = when (r) { "ring", "wait" -> { dialNo = ""; "" }; else -> t["d$r"]!! } }
+        val pageState = rememberLazyListState()                // место на странице сохраняется, когда открывают переписку и возвращаются
         BackHandler(c.open != null) { c.open = null }
 
         val video = c.state == "talk" && (c.localVideo != null || c.remoteVideos.isNotEmpty())
@@ -484,8 +486,10 @@ class MainActivity : ComponentActivity() {
             Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).padding(horizontal = 10.dp, vertical = 6.dp)) { if (c.remoteVideos.isNotEmpty()) ColorBar(t); CallPanel(t, true, true) { callMin = true } }
         }
         else Column(Modifier.safeDrawingPadding().fillMaxSize()) {
-            Banner(c.lang, t["tagline"]!!, { if (c.started) { MeBar(t, { c.open = it }) { prof = true }; LinkBar(t) } }, c.state != "idle") { c.changeLang(if (c.lang == "ru") "en" else "ru") }
-            Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
+val page = c.started && c.open == null                    // вкладки: вся страница прокручивается целиком, вместе с шапкой
+            val head: @Composable () -> Unit = { Banner(c.lang, t["tagline"]!!, { if (c.started) { MeBar(t, { c.open = it }) { prof = true }; LinkBar(t) } }, c.state != "idle") { c.changeLang(if (c.lang == "ru") "en" else "ru") } }
+            if (!page) head()
+            Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = if (page) 0.dp else 12.dp, vertical = if (page) 0.dp else 8.dp)) {
             if (!c.started) {
                 OutlinedTextField(c.nick, { c.nick = it.filter { ch -> !ch.isISOControl() && ch != '|' }.take(20) }, label = { Text(t["nick"]!!) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 Spacer(Modifier.height(8.dp))
@@ -493,6 +497,16 @@ class MainActivity : ComponentActivity() {
             } else {
                 val id = c.open
                 if (id == null) {
+                    val conn = c.net?.connected ?: emptySet()
+                    val news = (c.net?.names?.entries?.toList() ?: emptyList()).filter { (pid, nm) -> !pid.startsWith("m:") && (c.addrOf(pid)?.let { c.canAdd(it) } ?: c.contacts.values.none { it.name == nm }) }
+                    val people = c.contacts.values.filter { !it.implicit }.map { it to (c.reach(it.addr) >= 0) }.sortedWith(compareBy({ !it.second }, { it.first.name.lowercase() }))
+                    val rows = c.chatRows()
+                    val probs = remember(c.resumeTick, c.refreshing) { Diag.check(ctx) }
+                    val nerr = c.net?.nearbyErr ?: ""
+                    LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = pageState, contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 12.dp)) {
+                    if (c.tick < 0) return@LazyColumn                    // список обновляется вместе со связью
+                    item(key = "head") { Column(Modifier.fillMaxWidth()) {
+                    Box(Modifier.layout { m, k -> val p = 12.dp.roundToPx(); val x = m.measure(k.copy(minWidth = k.maxWidth + 2 * p, maxWidth = k.maxWidth + 2 * p)); layout(k.maxWidth, x.height) { x.place(-p, 0) } }) { head() }      // шапка — на всю ширину, без полей
                     // ---- вкладки ----
                     Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         listOf("t_near", "t_con", "t_calls", "t_more").forEachIndexed { i, k ->
@@ -505,23 +519,17 @@ class MainActivity : ComponentActivity() {
                         if (c.refreshing) Text(t["refreshing"]!!, Modifier.align(Alignment.CenterHorizontally), style = MaterialTheme.typography.bodySmall)
                         Spacer(Modifier.height(6.dp))
                     }
+                    } }
                     when (c.tab) {
                         0 -> { // ===== Рядом + группы =====
-                            val conn = c.net?.connected ?: emptySet()
-                            val news = (c.net?.names?.entries?.toList() ?: emptyList()).filter { (pid, nm) -> !pid.startsWith("m:") && (c.addrOf(pid)?.let { c.canAdd(it) } ?: c.contacts.values.none { it.name == nm }) }
-                            val people = c.contacts.values.filter { !it.implicit }.map { it to (c.reach(it.addr) >= 0) }.sortedWith(compareBy({ !it.second }, { it.first.name.lowercase() }))
-                            val rows = c.chatRows()
-                            val probs = remember(c.resumeTick, c.refreshing) { Diag.check(ctx) }
-                            val nerr = c.net?.nearbyErr ?: ""
-                            if (probs.isNotEmpty() || nerr.isNotEmpty()) Column(Modifier.fillMaxWidth().card().padding(8.dp)) {
+                            if (probs.isNotEmpty() || nerr.isNotEmpty()) item { Column(Modifier.fillMaxWidth().card().padding(8.dp)) {
                                 Text("⚠️ " + t["d_title"]!!, style = MaterialTheme.typography.titleSmall)
                                 probs.forEach { p -> Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text("• " + t[p.key]!!, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
                                     p.fix?.let { fx -> GButton({ try { startActivity(fx) } catch (e: Exception) { } }, kind = GKind.Orange, contentPadding = PaddingValues(10.dp, 6.dp)) { Text(t[if (p.key == "d_shade") "hide" else "fix"]!!) } }
                                 } }
                                 if (nerr.isNotEmpty()) Text("${t["d_near"]} ${nerr.take(120)}", style = MaterialTheme.typography.bodySmall)
-                            }
-                            LazyColumn(Modifier.weight(1f)) {
+                            } }
                                 item {
                                     if (people.isEmpty()) Text(t["nocon"]!!) else {
                                         Text("👤 ${t["conOn"]} ${people.count { it.second }} ${t["of"]} ${people.size}", style = MaterialTheme.typography.titleMedium)
@@ -571,15 +579,13 @@ class MainActivity : ComponentActivity() {
                                         CallPic("a", t, { if (g != null) c.ringGroup(g, "a") else if (w.addr != null) c.targetFor(w.addr)?.let { c.ring(it, "a") } else c.ring(w.id, "a") }, 40.dp, w.online && c.state == "idle")
                                     }
                                 }
-                            }
                         }
                         1 -> { // ===== Контакты =====
-                            Row(verticalAlignment = Alignment.CenterVertically) {
+                            item { Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text("${t["conOn"]} ${c.contacts.values.count { !it.implicit && c.reach(it.addr) >= 0 }} ${t["of"]} ${c.contacts.values.count { !it.implicit }}", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
                                 PicButton(byLang(c.lang, R.drawable.btn_addc_ru, R.drawable.btn_addc_en), t["addc"]!!, { pasteTxt = ""; addErr = false; addDlg = true }, height = 60.dp)
-                            }
-                            if (c.contacts.values.none { !it.implicit }) Text(t["nocon"]!!)
-                            LazyColumn(Modifier.weight(1f)) {
+                            } }
+                            if (c.contacts.values.none { !it.implicit }) item { Text(t["nocon"]!!) }
                                 items(c.contacts.values.filter { !it.implicit }.sortedWith(compareBy({ c.reach(it.addr) < 0 }, { it.name.lowercase() }))) { ct ->
                                     val r = c.reach(ct.addr)
                                     Column(Modifier.fillMaxWidth().card().clickable { draft = ""; c.open = "c:${ct.addr}" }.padding(8.dp)) { Row(verticalAlignment = Alignment.CenterVertically) {
@@ -596,10 +602,9 @@ class MainActivity : ComponentActivity() {
                                         }
                                     }
                                 }
-                            }
                         }
                         2 -> { // ===== Журнал звонков (только на этом телефоне) =====
-                            Column(Modifier.fillMaxWidth().card().padding(10.dp)) {
+                            item { Column(Modifier.fillMaxWidth().card().padding(10.dp)) {
                                 OutlinedTextField(dialNo, { dialNo = it.take(24); dialMsg = "" }, label = { Text(t["dialT"]!!) }, placeholder = { Text(t["dialH"]!!) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
                                     keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Phone))
                                 Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -612,9 +617,8 @@ class MainActivity : ComponentActivity() {
                                 if (dialMsg.isNotEmpty()) Text(dialMsg, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                                 c.look.toList().forEach { l -> Row(verticalAlignment = Alignment.CenterVertically) { Text("🔎 ${t["dwait"]} ${l.ph}", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall); TextButton({ c.lookEnd(l) }) { Text("✖") } } }
                                 if (c.look.isNotEmpty()) Text(t["dwait2"]!!, style = MaterialTheme.typography.bodySmall)
-                            }
-                            if (c.callLog.isEmpty()) Text(t["nocalls"]!!)
-                            LazyColumn(Modifier.weight(1f)) {
+                            } }
+                            if (c.callLog.isEmpty()) item { Text(t["nocalls"]!!) }
                                 items(c.callLog.toList()) { r ->
                                     val nm = if (r.key.startsWith("c:")) c.contacts[r.key.removePrefix("c:")]?.name ?: r.name else r.name
                                     Row(Modifier.fillMaxWidth().card().padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -627,11 +631,9 @@ class MainActivity : ComponentActivity() {
                                         PicButton(R.drawable.btn_delete_s, t["pdel"]!!, { c.deleteCallRec(r) }, height = 34.dp)
                                     }
                                 }
-                            }
-                            if (c.callLog.isNotEmpty()) GButton({ c.clearCallLog() }, Modifier.padding(top = 6.dp), kind = GKind.Light) { Text(t["clearcalls"]!!) }
+                            if (c.callLog.isNotEmpty()) item { GButton({ c.clearCallLog() }, Modifier.padding(top = 6.dp), kind = GKind.Light) { Text(t["clearcalls"]!!) } }
                         }
                         else -> { // ===== Ещё: ретранслятор, безопасность =====
-                            LazyColumn(Modifier.weight(1f)) {
                                 item { Column(Modifier.fillMaxWidth().card().padding(12.dp)) {
                                     Text(t["upd_title"]!!, style = MaterialTheme.typography.titleSmall)
                                     Text("${t["upd_ver"]}: ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.bodySmall)
@@ -689,8 +691,8 @@ class MainActivity : ComponentActivity() {
                                     GButton({ confirmClear = true }, Modifier.padding(top = 6.dp), kind = GKind.Light) { Text(t["clear"]!!) }
                                     GButton({ c.shutdown() }, Modifier.padding(top = 6.dp), kind = GKind.Red) { Text(t["quit"]!!) }
                                 } }
-                            }
                         }
+                    }
                     }
                 } else {
                     // ===== Чат =====
@@ -774,7 +776,7 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 // ---- панель звонка ----
-                if (c.state != "idle") { HorizontalDivider(Modifier.padding(vertical = 8.dp)); CallPanel(t, video, false) { callMin = false } }
+                if (c.state != "idle") Column(Modifier.padding(horizontal = if (page) 12.dp else 0.dp).padding(bottom = if (page) 8.dp else 0.dp)) { HorizontalDivider(Modifier.padding(vertical = 8.dp)); CallPanel(t, video, false) { callMin = false } }      // кнопки разговора всегда на виду, список прокручивается над ними
             }
             }
         }
