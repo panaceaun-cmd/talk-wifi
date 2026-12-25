@@ -1,0 +1,11 @@
+name: probe
+on: { push: { branches: [probe] } }
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          curl -sSfL -o w.aar https://repo1.maven.org/maven2/io/github/webrtc-sdk/android/125.6422.07/android-125.6422.07.aar; unzip -oq w.aar
+          for c in JavaAudioDeviceModule 'JavaAudioDeviceModule$Builder' 'JavaAudioDeviceModule$AudioRecordDataCallback' 'JavaAudioDeviceModule$AudioBufferCallback' WebRtcAudioRecord; do javap -p -cp classes.jar "org.webrtc.audio.$c" || true; done
+          javap -p -c -cp classes.jar 'org.webrtc.audio.WebRtcAudioRecord$AudioRecordThread' | grep -n "invoke" 
+          curl -sS https://dl.google.com/dl/android/maven2/com/google/mlkit/translate/maven-metadata.xml; curl -sS https://dl.google.com/dl/android/maven2/com/google/mlkit/language-id/maven-metadata.xml; curl -sSI https://dl.google.com/dl/android/maven2/com/google/mlkit/translate/17.0.3/translate-17.0.3.aar | grep -i length
