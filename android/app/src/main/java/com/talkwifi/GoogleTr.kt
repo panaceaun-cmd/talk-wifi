@@ -64,8 +64,8 @@ class GoogleTr(private val app: Application) : Google {
             r.startListening(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM).putExtra(RecognizerIntent.EXTRA_LANGUAGE, lang).putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
                 .putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE, p[0]).putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_CHANNEL_COUNT, 1).putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_ENCODING, AudioFormat.ENCODING_PCM_16BIT).putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_SAMPLING_RATE, RATE)
                 .putExtra(RecognizerIntent.EXTRA_SEGMENTED_SESSION, RecognizerIntent.EXTRA_AUDIO_SOURCE))                      // запись целиком, а не до первой паузы
-            Thread { try { ParcelFileDescriptor.AutoCloseOutputStream(p[1]).use { o -> val tail = ByteArray(RATE); var i = 0; val all = pcm + tail; while (i < all.size && !over) { val n = minOf(3200, all.size - i); o.write(all, i, n); i += n; Thread.sleep(45) } } } catch (e: Exception) { } }.start()      // вдвое быстрее речи: распознаватель успевает
-            main.postDelayed({ end("net") }, pcm.size / (RATE * 2) * 1000L + 25000)
+            Thread { try { ParcelFileDescriptor.AutoCloseOutputStream(p[1]).use { o -> val tail = ByteArray(RATE); var i = 0; val all = pcm + tail; while (i < all.size && !over) { val n = minOf(3200, all.size - i); o.write(all, i, n); i += n; Thread.sleep(95) } } } catch (e: Exception) { } }.start()      // в темпе речи: при быстрой подаче Google теряет слова
+            main.postDelayed({ end("net") }, pcm.size / (RATE * 2) * 1000L * 3 / 2 + 25000)
         } catch (e: Throwable) { end("no") }
     }
     /** Запись → PCM 16 кГц моно, 16 бит. */
