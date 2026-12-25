@@ -1037,10 +1037,10 @@ fun CallButtons(t: Map<String, String>, share: (() -> Unit)? = null) {
                 if (c.camOn || ContextCompat.checkSelfPermission(ctx, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) c.toggleCamera() else { c.busyUi = true; askCam.launch(Manifest.permission.CAMERA) }
             }
             // на заблокированном экране список контактов не показываем
-            if (!ctx.getSystemService(android.app.KeyguardManager::class.java).isKeyguardLocked) Tool(false, "👤＋ " + t["addp"]!!, Modifier.weight(1f)) { add = true }
+            if (!ctx.getSystemService(android.app.KeyguardManager::class.java).isKeyguardLocked && !c.locked) Tool(false, "👤＋ " + t["addp"]!!, Modifier.weight(1f)) { add = true }
         }
         val act = ctx as? MainActivity; val pipOk = act != null && share != null && c.remoteVideos.isNotEmpty() && Build.VERSION.SDK_INT >= 26 && ctx.packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)
-        if (share != null && c.canCam()) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { Tool(c.scrOn, "🖥 " + t[if (c.scrOn) "scrStop" else "scrShow"]!!, Modifier.weight(1.1f)) { share() }; if (pipOk) Tool(false, "🗔 " + t["pip"]!!, Modifier.weight(1f)) { act!!.goPip() } }
+        if (share != null && c.canCam()) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { Tool(c.scrOn, "🖥 " + t[if (c.scrOn) "scrStop" else "scrShow"]!!, Modifier.weight(1.1f)) { share() }; if (pipOk) Tool(false, "📌 " + t["pip"]!!, Modifier.weight(1f)) { act!!.goPip() } }
     }
     if (add) {
         @Suppress("UNUSED_VARIABLE") val tk = c.tick

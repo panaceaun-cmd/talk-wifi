@@ -5,7 +5,7 @@ const T_MSG = {
     findAll: 'Номер, имя или сообщение', findIn: 'Искать в этой переписке', fNone: 'Ничего не найдено', fHits: 'Сообщения',
     recTip: 'Нажмите и держите, пока говорите. Отпустите — уйдёт.', recNow: 'Говорите… Отпустите — отправится', recNo: 'Уведите влево или нажмите Esc — отмена', recOff: 'Отпустите, чтобы отменить', recMic: 'Микрофон недоступен. Проверьте, что он подключён и разрешён.', recCall: 'Во время разговора голосовое не записать.', vlost: 'Файл записи удалён с этого компьютера.',
     ty: 'печатает…', tyv: 'записывает голосовое…', tyn: 'печатают…',
-    trT: 'Перевод', trTo: 'Перевести на', trGo: 'Перевести', trWait: 'Переводит телефон собеседника через Google…', trInfo: 'Распознаёт речь и переводит Google на телефоне собеседника: он должен быть на связи и разрешить это у себя. Без интернета не работает.', trWeb: '🌐 Открыть в Google Переводчике', trSend: 'Отправить перевод', trVoice: 'Озвучить', trBy: 'Перевод Google',
+    trT: 'Перевод', trTo: 'Перевести на', trFrom: 'Говорят на', myl: 'В голосовых я говорю на', trGo: 'Перевести', trWait: 'Переводит телефон собеседника через Google…', trInfo: 'Распознаёт речь и переводит Google на телефоне собеседника: он должен быть на связи и разрешить это у себя. Без интернета не работает.', trWeb: '🌐 Открыть в Google Переводчике', trSend: 'Отправить перевод', trVoice: 'Озвучить', trBy: 'Перевод Google',
     e_pc: 'У собеседника компьютер, а перевод делает телефон. Текст можно открыть в Google Переводчике.', e_off: 'Собеседник не в сети. Перевод делает его телефон, поэтому он нужен на связи.', e_time: 'Телефон собеседника не ответил. Возможно, там старая версия программы.', e_ask: 'На телефоне собеседника появился вопрос про перевод через Google. Когда он нажмёт «Разрешить», повторите.', e_old: 'Телефон собеседника не умеет распознавать записи: для этого нужен Android 13 или новее.', e_net: 'Нет интернета или Google не ответил. Попробуйте позже.', e_hear: 'Google не разобрал речь в этой записи.', e_busy: 'Телефон собеседника уже переводит. Подождите немного.', e_no: 'Перевести не получилось. Попробуйте ещё раз.', e_lang: 'Этот язык Google на телефоне не поддерживает.',
     noVoice: 'В Windows нет голоса для этого языка. Добавить: Параметры → Время и язык → Речь → Добавить голоса. Или откройте Google Переводчик.',
     look: 'Оформление', th_sky: 'Небо', th_dark: 'Тёмная', th_night: 'Ночь', th_warm: 'Закат', th_green: 'Лес', th_pink: 'Роза', th_auto: 'Вечером тёмная', thInfo: '«Вечером тёмная»: с 20:00 до 7:00 тёмная, днём «Небо».',
@@ -17,7 +17,7 @@ const T_MSG = {
     findAll: 'Number, name or message', findIn: 'Search this chat', fNone: 'Nothing found', fHits: 'Messages',
     recTip: 'Press and hold while you talk. Release to send.', recNow: 'Talk… Release to send', recNo: 'Move left or press Esc to cancel', recOff: 'Release to cancel', recMic: 'Microphone unavailable. Check that it is connected and allowed.', recCall: 'You cannot record a voice message during a call.', vlost: 'The recording was removed from this computer.',
     ty: 'typing…', tyv: 'recording a voice message…', tyn: 'are typing…',
-    trT: 'Translation', trTo: 'Translate to', trGo: 'Translate', trWait: "The other person's phone is translating with Google…", trInfo: "Google recognizes speech and translates on the other person's phone: it must be online and they must allow it. Needs the internet.", trWeb: '🌐 Open in Google Translate', trSend: 'Send translation', trVoice: 'Read aloud', trBy: 'Translated by Google',
+    trT: 'Translation', trTo: 'Translate to', trFrom: 'Spoken language', myl: 'In voice messages I speak', trGo: 'Translate', trWait: "The other person's phone is translating with Google…", trInfo: "Google recognizes speech and translates on the other person's phone: it must be online and they must allow it. Needs the internet.", trWeb: '🌐 Open in Google Translate', trSend: 'Send translation', trVoice: 'Read aloud', trBy: 'Translated by Google',
     e_pc: 'The other person uses a computer, but translation runs on a phone. You can open text in Google Translate.', e_off: 'The other person is offline. Their phone does the translation, so it must be online.', e_time: "The other person's phone did not answer. It may have an old app version.", e_ask: "The other person's phone is asking about Google translation. Try again after they tap Allow.", e_old: "The other person's phone cannot recognize recordings: Android 13 or newer is needed.", e_net: 'No internet, or Google did not answer. Try later.', e_hear: 'Google could not make out the speech in this recording.', e_busy: "The other person's phone is already translating. Wait a moment.", e_no: 'Could not translate. Please try again.', e_lang: 'Google on the phone does not support this language.',
     noVoice: 'Windows has no voice for this language. Add one: Settings → Time & language → Speech → Add voices. Or open Google Translate.',
     look: 'Appearance', th_sky: 'Sky', th_dark: 'Dark', th_night: 'Night', th_warm: 'Sunset', th_green: 'Forest', th_pink: 'Rose', th_auto: 'Dark in the evening', thInfo: '"Dark in the evening": dark from 20:00 to 7:00, Sky by day.',
@@ -29,6 +29,9 @@ const T_MSG = {
 /** Языки, которые знает переводчик Google на телефоне (ML Kit). */
 const TR_LANGS = 'af sq ar be bn bg ca zh hr cs da nl en eo et fi fr gl ka de el gu ht he hi hu is id ga it ja kn ko lt lv mk ms mt mr no fa pl pt ro ru sk sl es sw sv ta te th tl tr uk ur vi cy'.split(' ');
 const langName = (l) => { try { return new Intl.DisplayNames([S.lang], { type: 'language' }).of(l); } catch (e) { return l; } };
+/** Язык моей речи: в настройках, иначе по языку программы. */
+const myLang = () => S.myLang || (S.lang === 'ru' ? 'ru' : navigator.language.split('-')[0]);
+const langList = (id, now, f, off) => h('select', { id, class: 'grow', disabled: off, onchange: (e) => f(e.target.value) }, TR_LANGS.map((l) => [l, langName(l)]).sort((a, b) => a[1].localeCompare(b[1])).map(([l, n]) => h('option', { value: l, selected: l === now }, n)));
 const say = (x) => { ui.toast = x; clearTimeout(ui.toastT); ui.toastT = setTimeout(() => { ui.toast = ''; render(); }, 5000); render(); };
 
 /* ---------- голосовые: удерживаем кнопку, говорим, отпускаем ---------- */
@@ -45,7 +48,7 @@ async function recStart(key, e) {
 function recStop(send) {
   const r = rec; if (!r) return; rec = null; clearInterval(r.timer); const d = (Date.now() - r.t) / 1000, end = () => { if (r.stream) r.stream.getTracks().forEach((x) => x.stop()); };
   if (!r.mr) { end(); if (send) say(t('recTip')); render(); return; }
-  r.mr.onstop = async () => { end(); if (!send || r.off) return; if (d < 0.7) { say(t('recTip')); return; } const b = new Uint8Array(await new Blob(r.chunks).arrayBuffer()); if (await cmd('sendVoice', { key: r.key, data: b, d, l: navigator.language, ext: 'webm', ...(r.re ? { re: r.re.t } : {}) })) { if (ui.re === r.re) ui.re = null; render(); } };
+  r.mr.onstop = async () => { end(); if (!send || r.off) return; if (d < 0.7) { say(t('recTip')); return; } const b = new Uint8Array(await new Blob(r.chunks).arrayBuffer()); if (await cmd('sendVoice', { key: r.key, data: b, d, l: myLang(), ext: 'webm', ...(r.re ? { re: r.re.t } : {}) })) { if (ui.re === r.re) ui.re = null; render(); } };
   try { r.mr.stop(); } catch (e) { end(); } render();
 }
 window.addEventListener('pointerup', () => { if (rec) recStop(!rec.off); });
@@ -91,7 +94,7 @@ function msgView(key, m) {
     h('button', { class: 'more', title: '⋯', onclick: () => { ui.mm = open ? 0 : m.t; render(); } }, '⋯'),
     open ? h('div', { class: 'acts' }, btn('↩ ' + t('reply'), 'light', () => { ui.re = m; ui.mm = 0; render(); const d = document.getElementById('draft'); if (d) d.focus(); }, { cls: 'small' }),
       btn('↪ ' + t('fwd'), 'light', () => { ui.fw = { key, m, to: new Set() }; ui.mm = 0; render(); }, { cls: 'small' }),
-      !m.f || m.vm ? btn('🌐 ' + t('trn'), 'light', () => { ui.tr = { key, t: m.t, to: S.trTo || S.lang, st: '' }; ui.mm = 0; render(); }, { cls: 'small' }) : null,
+      !m.f || m.vm ? btn('🌐 ' + t('trn'), 'light', () => { ui.tr = { key, t: m.t, to: S.trTo || S.lang, from: m.vm ? (m.vm.l || myLang()).split('-')[0] : '', st: '' }; ui.mm = 0; render(); }, { cls: 'small' }) : null,
       !m.vm ? btn('📋 ' + t('cpy'), 'light', () => { cmd('copyText', { text: bare(m, key) }); ui.mm = 0; render(); }, { cls: 'small' }) : null) : null);
 }
 const typingText = (key) => { const l = (S.typing || {})[key]; return !l || !l.length ? '' : (isG(key) ? l.map((x) => x.n).join(', ') + ' ' : '') + t(l[0].v ? 'tyv' : l.length > 1 ? 'tyn' : 'ty'); };
@@ -115,9 +118,9 @@ function msgDialogs(out) {
   }
   if (ui.tr) {
     const x = ui.tr, m = (S.chats[x.key] || []).find((y) => y.t === x.t), txt = m && (!m.vm || m.tx);
-    out.push(dialog('🌐 ' + t('trT'), h('div', { id: 'trDlg' }, h('p', { class: 'note' }, t('trInfo')), h('label', { class: 'row' }, t('trTo'), h('select', { id: 'trLang', class: 'grow', disabled: x.st === 'wait', onchange: (e) => { x.to = e.target.value; } }, TR_LANGS.map((l) => [l, langName(l)]).sort((a, b) => a[1].localeCompare(b[1])).map(([l, n]) => h('option', { value: l, selected: l === x.to }, n)))),
+    out.push(dialog('🌐 ' + t('trT'), h('div', { id: 'trDlg' }, h('p', { class: 'note' }, t('trInfo')), m && m.vm ? h('label', { class: 'row', style: 'margin-bottom:6px' }, t('trFrom'), langList('trFrom', x.from, (l) => { x.from = l; }, x.st === 'wait')) : null, h('label', { class: 'row' }, t('trTo'), langList('trLang', x.to, (l) => { x.to = l; }, x.st === 'wait')),
       x.st ? h('p', { id: 'trSt', style: x.st === 'wait' ? null : 'color:var(--bad)' }, x.st === 'wait' ? '⏳ ' + t('trWait') : t('e_' + x.st)) : null, txt ? btn(t('trWeb'), 'light', () => cmd('openTr', { key: x.key, t: x.t, to: x.to }), { cls: 'small' }) : null),
-    [btn(t('cancel'), 'light', shut('tr')), btn(t('trGo'), 'green', async () => { x.st = 'wait'; render(); const r = await cmd('translate', { key: x.key, t: x.t, to: x.to }); if (ui.tr !== x) return; if (r && r.ok) ui.tr = null; else x.st = r && T_MSG.ru['e_' + r.err] ? r.err : 'no'; render(); }, { disabled: x.st === 'wait' })]));
+    [btn(t('cancel'), 'light', shut('tr')), btn(t('trGo'), 'green', async () => { x.st = 'wait'; render(); const r = await cmd('translate', { key: x.key, t: x.t, to: x.to, ...(m && m.vm && x.from !== (m.vm.l || '').split('-')[0] ? { from: x.from } : {}) }); if (ui.tr !== x) return; if (r && r.ok) ui.tr = null; else x.st = r && T_MSG.ru['e_' + r.err] ? r.err : 'no'; render(); }, { disabled: x.st === 'wait' })]));
   }
   if (ui.pin) {
     const p = ui.pin, inp = (k, ph) => h('input', { type: 'password', inputmode: 'numeric', id: 'pin-' + k, maxlength: 8, style: 'width:100%;margin-top:6px', placeholder: ph, value: p[k] || '', oninput: (e) => { p[k] = e.target.value.replace(/\D/g, ''); }, onkeydown: (e) => { if (e.key === 'Enter') save(); } });
@@ -134,7 +137,7 @@ function lookSettings() {
   return [h('hr'), h('h3', null, '🎨 ' + t('look')), h('div', { class: 'themes' }, THEMES.map((x) => h('button', { class: 'theme t-' + x + (S.theme === x ? ' on' : ''), id: 'th-' + x, onclick: () => cmd('theme', { theme: x }) }, h('i'), h('i'), h('span', null, t('th_' + x))))), h('p', { class: 'note' }, t('thInfo')),
     h('hr'), h('h3', null, '🔒 ' + t('pinT')), h('div', { class: 'row', style: 'flex-wrap:wrap' }, S.pin ? [btn(t('pinCh'), 'light', () => { ui.pin = {}; render(); }), btn(t('pinRm'), 'light', () => { ui.pin = { off: true }; render(); }), btn(t('lockNow'), 'orange', () => cmd('lock'))] : btn(t('pinSet'), 'green', () => { ui.pin = {}; render(); })),
     S.pin ? h('label', { class: 'row', style: 'margin-top:6px' }, t('lockAfter'), h('select', { id: 'lockMin', onchange: (e) => cmd('lockMin', { min: Number(e.target.value) }) }, [0, 1, 5, 15, 60].map((n) => h('option', { value: n, selected: S.lockMin === n }, t('lm' + n))))) : null, h('p', { class: 'note' }, t('pinInfo')),
-    h('hr'), check(t('rcp'), S.receipts, (on) => cmd('receipts', { on })), h('p', { class: 'note' }, t('rcpInfo'))];
+    h('hr'), check(t('rcp'), S.receipts, (on) => cmd('receipts', { on })), h('p', { class: 'note' }, t('rcpInfo')), h('label', { class: 'row' }, '🎤 ' + t('myl'), langList('myLang', myLang(), (l) => cmd('myLang', { l })))];
 }
 function lockView() {
   const go = async () => { const p = ui.pinIn || ''; ui.pinIn = ''; ui.pinErr = !(await cmd('unlock', { pin: p })); render(); };

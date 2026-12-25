@@ -55,7 +55,7 @@ class Controller extends EventEmitter {
     d.lang = d.lang || 'ru'; d.nick = d.nick || ''; d.contacts = d.contacts || {}; d.chats = d.chats || {};
     d.groups = d.groups || {}; d.photos = d.photos || {}; d.calls = d.calls || []; d.outbox = d.outbox || [];
     d.acked = d.acked || []; d.seen = d.seen || []; d.wipes = d.wipes || []; if (d.relay === undefined) d.relay = true; if (d.autostart === undefined) d.autostart = true; if (d.noSleep === undefined) d.noSleep = true; if (d.inet === undefined) d.inet = true;
-    d.offers = d.offers || []; d.reqs = d.reqs || []; d.noreq = d.noreq || []; d.phone = d.phone || ''; d.av = d.av || {}; d.myAv = d.myAv || { v: '', d: '' }; d.look = d.look || []; d.names = d.names || {}; if (d.receipts === undefined) d.receipts = true; d.theme = d.theme || 'sky'; d.trTo = d.trTo || ''; d.lockMin = d.lockMin === undefined ? 1 : d.lockMin; d.wanId = d.wanId || 'tw' + crypto.randomBytes(10).toString('hex');
+    d.offers = d.offers || []; d.reqs = d.reqs || []; d.noreq = d.noreq || []; d.phone = d.phone || ''; d.av = d.av || {}; d.myAv = d.myAv || { v: '', d: '' }; d.look = d.look || []; d.names = d.names || {}; if (d.receipts === undefined) d.receipts = true; d.theme = d.theme || 'sky'; d.trTo = d.trTo || ''; d.myLang = d.myLang || ''; d.lockMin = d.lockMin === undefined ? 1 : d.lockMin; d.wanId = d.wanId || 'tw' + crypto.randomBytes(10).toString('hex');
     for (const g of Object.values(d.groups)) if (g.tmp) delete d.groups[g.id];          // временные группы звонков прошлого запуска
     this.ident = new Ident(this.store); this.trust = new Trust(this.store); this.me = Ident.addr(this.ident.pub());
     this.net = null; this.mesh = null; this.files = null;
@@ -126,7 +126,7 @@ class Controller extends EventEmitter {
     return {
       lang: this.d.lang, nick: this.d.nick, added: this.added, me: this.me, myAv: !!this.d.myAv.d, fw: !!this.d.fwAsk, started: !!n, encrypted: this.store.encrypted,
       fp: Ident.short(Ident.fpFull(this.ident.pub())), myId: this.d.nick ? this.myId() : '', qr: this.d.nick ? this._qr() : '',
-      locked: this.locked, pin: !!this.d.pin, lockMin: this.d.lockMin, pinWait: this._pinWait(), theme: this.d.theme, receipts: !!this.d.receipts, trTo: this.d.trTo, typing: this._typing(),
+      locked: this.locked, pin: !!this.d.pin, lockMin: this.d.lockMin, pinWait: this._pinWait(), theme: this.d.theme, receipts: !!this.d.receipts, trTo: this.d.trTo, myLang: this.d.myLang, typing: this._typing(),
       peers, contacts, groups, net: this._netInfo(), paths: this._paths(), known: Object.values(this.d.contacts).filter((c) => c.implicit && this.reach(c.addr) > 0).map((c) => ({ addr: c.addr, name: c.name, reach: this.reach(c.addr) })), chats, calls: this.locked ? [] : this.d.calls.slice(0, 200), unread: { ...this.unread }, counts: Object.fromEntries(Object.entries(this.d.chats).map(([k, v]) => [k, v.length])), names: { ...this.d.names }, photoVer: this.photoVer,
       verify: this.verifyQ[0] || null, alert: this.alertNick, offer: this.offers[0] && !this.locked ? { ...this.offers[0], from: this.title(this.offers[0].addr) } : null, request: this.locked ? null : this.d.reqs[0] || null, phone: this.d.phone, look: this.d.look.map((l) => l.ph), tun: this.tun ? this.tun.list() : [], viaNear: !!(this.wan && this.wan.viaNear),
       progress: this.files ? this.files.list() : [], inet: !!this.d.inet, inetUp: !!(this.wan && this.wan.up), 
@@ -376,14 +376,14 @@ class Controller extends EventEmitter {
   }
   _quiet(key, addr) { const m = this.typing.get(key); if (m) m.delete(addr); }
   // ---- перевод: распознаёт и переводит телефон собеседника (на нём есть службы Google), компьютер только просит ----
-  translate(key, t, to) {
+  translate(key, t, to, from) {
     const m = (this.d.chats[key] || []).find((x) => x.t === t), g = key.startsWith('g:') ? this.d.groups[key.slice(2)] : null; if (!m || !this.net) return Promise.resolve({ err: 'no' });
     this.d.trTo = lang(to) || 'ru'; this.store.save(); const who = (g ? [...new Set([m.by, ...this.others(g)])] : [key]).filter((a) => a && a !== this.me && this.reach(a) >= 0); if (!who.length) return Promise.resolve({ err: 'off' });
-    if (m.vm && !m.tx && !m.i) return Promise.resolve({ err: 'no' });
+    const again = !!(m.vm && lang(from) && from !== m.vm.l); if (again) { m.vm.l = from; m.tx = ''; } if (m.vm && !m.tx && !m.i) return Promise.resolve({ err: 'no' });      // язык записи указали другой — распознаём заново
     const ask = (a) => new Promise((done) => {
       const q = newId(), end = (r) => { clearTimeout(tm); this.trq.delete(q); done(r); }; let tm = setTimeout(() => end({ err: 'time' }), this.netOpts.trMs || 12000);
       this.trq.set(q, { a, end, wait: () => { clearTimeout(tm); tm = setTimeout(() => end({ err: 'time' }), 180000); } });
-      this._sendTo(a, { t: 'tq', q, to: this.d.trTo, ...(m.vm && !m.tx ? { i: m.i, ...(g ? { gid: g.id } : {}) } : { x: m.tx || this._bare(key, m) }) });
+      this._sendTo(a, { t: 'tq', q, to: this.d.trTo, ...(m.vm && !m.tx ? { i: m.i, l: m.vm.l, ...(g ? { gid: g.id } : {}) } : { x: m.tx || this._bare(key, m) }) });
     });
     return (async () => {
       let last = { err: 'time' };
@@ -600,7 +600,8 @@ class Controller extends EventEmitter {
       case 'search': return this.search(a.q, a.key ? String(a.key) : '');
       case 'goto': { const k = String(a.key), l = this.d.chats[k] || [], n0 = l.findIndex((m) => (a.i ? m.i === a.i : m.t === a.t)); if (n0 < 0) return false; this.shown = { key: k, n: Math.max(200, l.length - n0 + 50) }; this.push(); return l[n0].t; }
       case 'typing': this._tell(String(a.key), !!a.v); return true;
-      case 'translate': return this.translate(String(a.key), a.t, a.to);
+      case 'translate': return this.translate(String(a.key), a.t, a.to, a.from);
+      case 'myLang': this.d.myLang = lang(a.l); this.store.save(); this.push(); return true;
       case 'openTr': { const m = (this.d.chats[String(a.key)] || []).find((x) => x.t === a.t), x = m && (m.tx || (m.vm ? '' : this._bare(String(a.key), m))); if (!x || !this.host.openUrl) return false; this.host.openUrl('https://translate.google.com/?sl=auto&tl=' + (lang(a.to) || 'ru') + '&op=translate&text=' + encodeURIComponent(x.slice(0, 1500))); return true; }
       case 'theme': if (THEMES.includes(a.theme)) { this.d.theme = a.theme; this.store.save(); this.push(); } return true;
       case 'receipts': this.d.receipts = !!a.on; this.store.save(); this.push(); return true;

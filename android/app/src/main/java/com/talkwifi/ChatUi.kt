@@ -52,7 +52,7 @@ internal val S2 = mapOf(
         "bio" to "Открывать отпечатком пальца", "bioT" to "Вход в Talk Wi-Fi", "bioGo" to "👆 Отпечаток", "bioTip" to "Приложите палец к датчику", "bioNo" to "На телефоне не настроен отпечаток пальца: добавьте его в настройках телефона.",
         "lockAfter" to "Блокировать, когда программа свёрнута:", "lm0" to "сразу", "lm1" to "1 мин", "lm5" to "5 мин", "lm15" to "15 мин", "lm60" to "час", "pinInfo" to "Закрывает переписку, контакты и настройки. На звонки можно отвечать без PIN. Текст сообщений в уведомлениях скрывается.",
         "forgot" to "Забыли PIN?", "forgotQ" to "Восстановить PIN нельзя. Можно только стереть с этого телефона переписку, контакты и группы и начать заново. Стереть?", "forgotY" to "Стереть всё",
-        "pip" to "Поверх программ", "scrSnd" to "Звук экрана", "scrSndNo" to "Звук экрана не передаётся: для этого нужен Android 10 или новее.", "scrSndTip" to "🎧 Лучше в наушниках. Платное видео и некоторые программы свой звук передавать не дают."),
+        "pip" to "Окошко", "scrSnd" to "Звук экрана", "scrSndNo" to "Звук экрана не передаётся: для этого нужен Android 10 или новее.", "scrSndTip" to "🎧 Лучше в наушниках. Платное видео и некоторые программы свой звук передавать не дают."),
     "en" to mapOf("reply" to "Reply", "fwd" to "Forward", "fwdd" to "Forwarded", "trn" to "Translate", "cpy" to "Copy", "fwdTo" to "Forward to", "fwdNo" to "Nobody yet: add a contact first.",
         "findH" to "Number, name, message", "findIn" to "Search this chat", "fNone" to "Nothing found", "fHits" to "Messages",
         "recTip" to "Press and hold while you talk", "recNow" to "Talk… release to send", "recNo" to "← slide left to cancel", "recOff" to "Release to cancel", "recMic" to "No access to the microphone. Allow it in phone settings.", "recCall" to "You cannot record a voice message during a call.", "vlost" to "The recording is no longer on this phone.",
@@ -66,7 +66,7 @@ internal val S2 = mapOf(
         "bio" to "Unlock with fingerprint", "bioT" to "Open Talk Wi-Fi", "bioGo" to "👆 Fingerprint", "bioTip" to "Touch the sensor", "bioNo" to "No fingerprint is set up on this phone: add one in phone settings.",
         "lockAfter" to "Lock when the app is in the background:", "lm0" to "at once", "lm1" to "1 min", "lm5" to "5 min", "lm15" to "15 min", "lm60" to "1 h", "pinInfo" to "Hides chats, contacts and settings. Calls can be answered without the PIN. Message text is hidden in notifications.",
         "forgot" to "Forgot PIN?", "forgotQ" to "The PIN cannot be recovered. You can only erase chats, contacts and groups from this phone and start over. Erase?", "forgotY" to "Erase all",
-        "pip" to "On top of apps", "scrSnd" to "Screen sound", "scrSndNo" to "Screen sound is not sent: Android 10 or newer is needed.", "scrSndTip" to "🎧 Better with headphones. Paid video and some apps do not let their sound be shared."))
+        "pip" to "Mini window", "scrSnd" to "Screen sound", "scrSndNo" to "Screen sound is not sent: Android 10 or newer is needed.", "scrSndTip" to "🎧 Better with headphones. Paid video and some apps do not let their sound be shared."))
 
 fun langName(l: String): String = java.util.Locale.forLanguageTag(l).getDisplayLanguage(java.util.Locale.forLanguageTag(Core.lang)).replaceFirstChar { it.uppercase() }
 /** Выбор языка: кнопка со списком. */
