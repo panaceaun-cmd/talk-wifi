@@ -64,7 +64,6 @@ if (!app.requestSingleInstanceLock()) app.quit();
 else app.whenReady().then(() => {
   // Окну разрешён только доступ к микрофону и камере (для звонков); к экрану — один раз и только после нажатия «Показать экран».
   const okPerm = (p) => p === 'media' || (p === 'display-capture' && shareId !== null);
-  session.defaultSession.setSpellCheckerEnabled(false);                          // словари проверки правописания скачиваются с сервера Google — не нужны
   session.defaultSession.setPermissionRequestHandler((wc, permission, cb) => cb(okPerm(permission)));
   session.defaultSession.setPermissionCheckHandler((wc, permission) => okPerm(permission));
   session.defaultSession.setDisplayMediaRequestHandler(async (req, cb) => {
