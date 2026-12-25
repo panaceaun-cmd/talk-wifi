@@ -1,0 +1,21 @@
+  12 rming Streamed Install
+Success
+  12 размер APK: 51.5 МБ
+  61 OK связаны
+  82 OK ✓✓, «печатает…», ответ с цитатой
+  88 голосовое с телефона: 3 с, файл 3.413333
+  92 OK голосовое удержанием, сдвиг влево отменяет
+ 100 OK голосовое с компьютера играет на телефоне
+ 129 OK текст переведён Google: 🌐 ¡Hola! Cómo estás
+ 129 просьба с компьютера без разрешения: {"err":"ask"}
+ 134 OK перевод по просьбе компьютера: Hello! How are you?
+ 134  · распознаватели речи:         name=com.google.android.apps.miphone.aiai.AiaiApplication         name=com.google.android.apps.speech.tts.googletts.GoogleTTSRoot_Application         packageName=com.google.android.as         packageName=com.google.android.tts       name=com.google.android.apps.miphone.aiai.app.AiAiSpeechRecognitionService       name=com.google.android.apps.speech.tts.googletts.service.GoogleTTSRecognitionService       packageName=com.google.android.as       packageName=com.google.android.tts 
+ 138 OK голосовое распознано и переведено: Добрый день если им сам авто счастья → Buenas tardes si son felicidad misma.
+ 152 OK поиск ведёт к сообщению
+ 227 OK темы, яркость экрана: dark 70, night 45, warm 226, sky 231
+ 272  · уведомления:  android.title=String (Talk Wi-Fi) android.text=String (Новое сообщение) android.title=String (Talk Wi-Fi) android.text=String (Talk Wi-Fi работает в фоне) 
+ 293 OK PIN: закрывается при сворачивании, неверный не пускает, текст в уведомлении скрыт
+ 326 OK звонок под замком принимается, переписка закрыта
+ 336 OK маленькое окно поверх другой программы, разговор идёт
+ 517 ОШИБКА: не нашли голосовое: Panacea Universal / Talk Wi-Fi / 🔍 / P / Phone /  ✏ / 📱 Вы / 👤 Nout / Напрямую по местной сети, без интернета / ← / N / Nout / Искать в переписке / 🔍 / ⋮ / Позвонить / Рация / Видеозвонок / 📎 / Сообщение / Нажмите и держите, пока говорите / 🎤 / Nout · Идёт разговор / 🖥 Собеседник видит ваш экран. Откройте то, что хотите показать. / 🔊 Звук экрана / 🎧 Лучше в наушниках. Платное видео и некоторые программы свой звук передавать не дают. / 🔊 Громкая связь / Микрофон / Выкл. камеру / 👤＋ Доб
+ 517 
