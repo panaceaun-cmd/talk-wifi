@@ -7,19 +7,19 @@ const VQ_FLOOR = 3;                                                             
 class SendQ {
   constructor() { this.lvl = -1; this.low = 0; this.good = 0; this.wait = {}; this.age = 0; this.now = 0; this.up = false; }
   /** src — кадров даёт камера, out — уходит от нас, rx — видит собеседник (null — не жалуется), h — высота картинки камеры,
-      net — кодировщику не хватает связи, bw — её оценка, бит/с (null — неизвестна), enc — мс на кадр. Возвращает новые настройки или null. */
-  tick({ src, out, rx, h, peers = 1, net = false, bw = null, enc = 0 }) {
+      scr — это экран: мелкий текст важнее плавности, а неподвижный экран кадров не даёт; net — кодировщику не хватает связи, bw — её оценка, бит/с (null — неизвестна), enc — мс на кадр. Возвращает новые настройки или null. */
+  tick({ src, out, rx, h, peers = 1, net = false, bw = null, enc = 0, scr = false }) {
     if (!h) return null; this.now += 2; this.age += 2; const last = VQ_H.length - 1, old = this.lvl;
-    const cap = Math.min(h, peers > 2 ? 720 : 1080), f = VQ_H.findIndex((x) => x <= cap), top = f < 0 ? last : f;                                   // нескольким собеседникам — скромнее
+    const cap = Math.min(h, scr ? 1600 : peers > 2 ? 720 : 1080), f = VQ_H.findIndex((x) => x <= cap), top = f < 0 ? last : f;                                   // нескольким собеседникам — скромнее
     if (this.lvl < top) { this.lvl = top; this.age = 0; this.up = false; }
     if (this.lvl === old && this.age > 4) {
-      const cam = src > 0 ? Math.min(src, 30) : 30, thin = net && ((bw != null && bw < VQ_MIN[this.lvl]) || out < 0.8 * cam), lost = rx != null && out > 0 && rx < 0.7 * Math.min(out, cam);
-      const slow = !net && (out < 0.8 * cam || (enc > 60 && src > 0 && src < 22)) && this.lvl < VQ_FLOOR;
+      const cam = src > 0 ? Math.min(src, 30) : 30, thin = net && ((bw != null && bw < VQ_MIN[this.lvl]) || (!scr && out < 0.8 * cam)), lost = !scr && rx != null && out > 0 && rx < 0.7 * Math.min(out, cam);
+      const slow = !net && (scr ? src > 5 && out < 0.4 * src : out < 0.8 * cam || (enc > 60 && src > 0 && src < 22)) && this.lvl < VQ_FLOOR;
       if (thin || lost || slow) {
         this.good = 0;
-        if (++this.low >= (this.up || out < cam / 3 ? 1 : 2) && this.lvl < last) {
+        if (++this.low >= (this.up || (!scr && out < cam / 3) ? 1 : 2) && this.lvl < last) {
           const w = this.wait[this.lvl] || { n: 0 }; w.n++; w.t = this.now + Math.min(120, 15 * 2 ** (w.n - 1)); this.wait[this.lvl] = w;
-          let to = this.lvl + (out < cam / 3 && this.lvl + 2 <= (slow ? VQ_FLOOR : last) ? 2 : 1); if (thin && bw != null) { const i = VQ_MIN.findIndex((x) => x <= bw * 0.9); to = Math.max(to, i < 0 ? last : i); }
+          let to = this.lvl + (!scr && out < cam / 3 && this.lvl + 2 <= (slow ? VQ_FLOOR : last) ? 2 : 1); if (thin && bw != null) { const i = VQ_MIN.findIndex((x) => x <= bw * 0.9); to = Math.max(to, i < 0 ? last : i); }
           this.lvl = Math.min(last, to); this.up = false;
         }
       } else { this.low = 0; this.good += 2; const w = this.wait[this.lvl - 1]; if (this.good >= 8) { this.up = this.lvl > top && (!w || this.now >= w.t) && (bw == null || bw >= VQ_MIN[this.lvl - 1] * (this.good >= 14 ? 0.85 : 1.2)); if (this.up) this.lvl--; } }      // стало лучше — пробуем выше

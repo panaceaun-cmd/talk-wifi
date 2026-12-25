@@ -48,3 +48,4 @@ class PeerConnection {
 class PeerConnectionFactory { fun createPeerConnection(c: PeerConnection.RTCConfiguration, o: PeerConnection.Observer): PeerConnection? = PeerConnection().also { it.obs = o } }
 
 object ColorDrawer { @JvmField var sat = 1f; @JvmField var bri = 1f; @JvmField var con = 1f }
+

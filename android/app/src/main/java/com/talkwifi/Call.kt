@@ -8,11 +8,12 @@ import org.webrtc.*
 class Call(
     ctx: Context, private val send: (JSONObject) -> Unit,
     val caller: Boolean, media: LocalMedia,
-    private val cam: () -> VideoTrack?,                        // моя камера, если включена
+    private val cam: () -> VideoTrack?,                        // что отправляем: мой экран или камера, если включены
     private val onVideo: (VideoTrack) -> Unit
 ) {
     private val f = Rtc.factory(ctx)
     @Volatile var bad = System.currentTimeMillis()              // с какого времени нет прямого пути (0 — есть)
+    @Volatile var scrTold = false                              // собеседнику сказано, что это экран, а не камера
     @Volatile var ok = false                                   // путь уже был
     @Volatile private var triedAt = 0L
     @Volatile private var num = 0                              // номер предложения: ответ на прежнее не нужен
@@ -47,7 +48,7 @@ class Call(
 
     init {
         pc.addTrack(media.audio, listOf("s"))
-        media.video?.let { pc.addTrack(it, listOf("s")) }
+        cam()?.let { pc.addTrack(it, listOf("s")) }
     }
 
     private open class Sdp : SdpObserver {
@@ -65,7 +66,7 @@ class Call(
     private fun receives(d: RtpTransceiver.RtpTransceiverDirection?) = d == RtpTransceiver.RtpTransceiverDirection.SEND_RECV || d == RtpTransceiver.RtpTransceiverDirection.RECV_ONLY
     /** Включить (track) или выключить (null) мою камеру для этого собеседника, не прерывая разговор. */
     fun setCam(track: VideoTrack?) {
-        val v = video()
+        q = null; val v = video()
         if (track == null) { v?.sender?.setTrack(null, false); return }
         val had = sends(v?.currentDirection)
         if (v != null) { v.sender.setTrack(track, false); v.setDirection(RtpTransceiver.RtpTransceiverDirection.SEND_RECV) }
@@ -120,12 +121,12 @@ class Call(
     /** Собеседник сообщил, сколько кадров до него доходит. */
     fun peerSees(f: Double) { rx = f; rxAt = System.currentTimeMillis() }
     /** Раз в 2 секунды, главный поток: сколько кадров уходит и доходит — и какой размер картинки отправлять. info: что видим и сколько кадров даёт наша камера. */
-    fun quality(peers: Int, near: Boolean, seeing: Boolean, ui: (() -> Unit) -> Unit, info: (String, Double) -> Unit) {
+    fun quality(peers: Int, near: Boolean, seeing: Boolean, scr: Boolean, ui: (() -> Unit) -> Unit, info: (String, Double) -> Unit) {
         if (closed || qBusy) return; qBusy = true
-        pc.getStats { rep -> ui { qBusy = false; if (!closed) try { judge(rep, peers, near, seeing, info) } catch (e: Exception) { } } }
+        pc.getStats { rep -> ui { qBusy = false; if (!closed) try { judge(rep, peers, near, seeing, scr, info) } catch (e: Exception) { } } }
     }
     private var qf = 0.0; private var qt = 0.0
-    private fun judge(rep: RTCStatsReport, peers: Int, near: Boolean, seeing: Boolean, info: (String, Double) -> Unit) {
+    private fun judge(rep: RTCStatsReport, peers: Int, near: Boolean, seeing: Boolean, scr: Boolean, info: (String, Double) -> Unit) {
         var out: Map<String, Any>? = null; var inn: Map<String, Any>? = null; var ms: Map<String, Any>? = null; var bw: Double? = null; val all = rep.statsMap; val now = System.currentTimeMillis()
         fun num(m: Map<String, Any>?, k: String) = (m?.get(k) as? Number)?.toDouble() ?: 0.0
         all.values.forEach { s -> val m = s.members; when (s.type) {
@@ -142,7 +143,7 @@ class Call(
         val src = num(ms, "framesPerSecond"); val h = minOf(num(ms, "width"), num(ms, "height")).toInt()
         if (cam() == null || out == null || h <= 0 || bad > 0) { q = null; info(text, 0.0); return }
         val fe = num(out, "framesEncoded"); val te = num(out, "totalEncodeTime"); val enc = if (fe > qf) (te - qt) * 1000 / (fe - qf) else 0.0; qf = fe; qt = te
-        info(text, src); val first = q == null; val set = (q ?: SendQ().also { q = it }).tick(src, num(out, "framesPerSecond"), if (now - rxAt < 7000) rx else null, h, peers, out!!["qualityLimitationReason"] == "bandwidth", bw, enc) ?: return
+        info(text, src); val first = q == null; val set = (q ?: SendQ().also { q = it }).tick(src, num(out, "framesPerSecond"), if (now - rxAt < 7000) rx else null, h, peers, out!!["qualityLimitationReason"] == "bandwidth", bw, enc, scr) ?: return
         val s = video()?.sender ?: return; val p = s.parameters; if (p.encodings.isEmpty()) { q = null; return }
         p.degradationPreference = RtpParameters.DegradationPreference.MAINTAIN_RESOLUTION
         p.encodings[0].let { it.scaleResolutionDownBy = set.scale; it.maxBitrateBps = set.rate; it.maxFramerate = 30 }; if (!s.setParameters(p)) q = null

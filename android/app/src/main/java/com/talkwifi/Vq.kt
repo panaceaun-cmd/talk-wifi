@@ -16,19 +16,19 @@ class SendQ {
     var lvl = -1; private set
     private var low = 0; private var good = 0; private var age = 0; private var now = 0; private var up = false
     private val wait = HashMap<Int, Wait>()
-    /** src — кадров даёт камера, out — уходит от нас, rx — видит собеседник (null — не жалуется), h — высота картинки камеры, net — кодировщику не хватает связи, bw — её оценка, бит/с, enc — мс на кадр. */
-    fun tick(src: Double, out: Double, rx: Double?, h: Int, peers: Int = 1, net: Boolean = false, bw: Double? = null, enc: Double = 0.0): Set? {
+    /** scr — это экран: мелкий текст важнее плавности, а неподвижный экран кадров не даёт. src — кадров даёт камера, out — уходит от нас, rx — видит собеседник (null — не жалуется), h — высота картинки камеры, net — кодировщику не хватает связи, bw — её оценка, бит/с, enc — мс на кадр. */
+    fun tick(src: Double, out: Double, rx: Double?, h: Int, peers: Int = 1, net: Boolean = false, bw: Double? = null, enc: Double = 0.0, scr: Boolean = false): Set? {
         if (h <= 0) return null; now += 2; age += 2; val last = H.size - 1; val old = lvl
-        val cap = minOf(h, if (peers > 2) 720 else 1080); val top = H.indexOfFirst { it <= cap }.let { if (it < 0) last else it }      // нескольким собеседникам — скромнее
+        val cap = minOf(h, if (scr) 1600 else if (peers > 2) 720 else 1080); val top = H.indexOfFirst { it <= cap }.let { if (it < 0) last else it }      // нескольким собеседникам — скромнее
         if (lvl < top) { lvl = top; age = 0; up = false }
         if (lvl == old && age > 4) {
-            val cam = if (src > 0) minOf(src, 30.0) else 30.0; val thin = net && ((bw != null && bw < MIN[lvl]) || out < 0.8 * cam); val lost = rx != null && out > 0 && rx < 0.7 * minOf(out, cam)
-            val slow = !net && (out < 0.8 * cam || (enc > 60 && src > 0 && src < 22)) && lvl < FLOOR
+            val cam = if (src > 0) minOf(src, 30.0) else 30.0; val thin = net && ((bw != null && bw < MIN[lvl]) || (!scr && out < 0.8 * cam)); val lost = !scr && rx != null && out > 0 && rx < 0.7 * minOf(out, cam)
+            val slow = !net && (if (scr) src > 5 && out < 0.4 * src else (out < 0.8 * cam || (enc > 60 && src > 0 && src < 22))) && lvl < FLOOR
             if (thin || lost || slow) {
                 good = 0
-                if (++low >= (if (up || out < cam / 3) 1 else 2) && lvl < last) {
+                if (++low >= (if (up || (!scr && out < cam / 3)) 1 else 2) && lvl < last) {
                     val w = wait.getOrPut(lvl) { Wait() }; w.n++; w.t = now + minOf(120, 15 shl minOf(w.n - 1, 5))
-                    var to = lvl + (if (out < cam / 3 && lvl + 2 <= (if (slow) FLOOR else last)) 2 else 1); if (thin && bw != null) to = maxOf(to, MIN.indexOfFirst { it <= bw * 0.9 }.let { if (it < 0) last else it })
+                    var to = lvl + (if (!scr && out < cam / 3 && lvl + 2 <= (if (slow) FLOOR else last)) 2 else 1); if (thin && bw != null) to = maxOf(to, MIN.indexOfFirst { it <= bw * 0.9 }.let { if (it < 0) last else it })
                     lvl = minOf(last, to); up = false
                 }
             } else { low = 0; good += 2; val w = wait[lvl - 1]; if (good >= 8) { up = lvl > top && (w == null || now >= w.t) && (bw == null || bw >= MIN[lvl - 1] * (if (good >= 14) 0.85 else 1.2)); if (up) lvl-- } }      // стало лучше — пробуем выше

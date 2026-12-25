@@ -63,9 +63,10 @@ class TalkService : Service() {
         val call = Core.state == "talk"
         var types = ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE
         if (call) types = types or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE or (if (Core.camOn) ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA else 0)
-        try { ServiceCompat.startForeground(this, 1, Notifs.service(this, call), types) }
+        val scr = if (Core.scrOn) ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION else 0      // показ экрана собеседнику
+        try { ServiceCompat.startForeground(this, 1, Notifs.service(this, call), types or scr) }
         catch (e: Exception) {
-            try { ServiceCompat.startForeground(this, 1, Notifs.service(this, call), ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE) } catch (e2: Exception) {}
+            try { ServiceCompat.startForeground(this, 1, Notifs.service(this, call), ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE or scr) } catch (e2: Exception) {}
         }
     }
     override fun onDestroy() { instance = null; try { getSystemService(android.net.ConnectivityManager::class.java).unregisterNetworkCallback(netCb) } catch (e: Exception) { }; try { cpu?.release(); wifi?.release() } catch (e: Exception) { }; cpu = null; wifi = null; super.onDestroy() }

@@ -102,6 +102,10 @@ object Core {
     val dups = HashSet<String>()                                // устройство с таким именем уже есть
     val verifyQ = mutableStateListOf<Triple<String, String, String>>()
     val remoteVideos = mutableStateMapOf<String, VideoTrack>()
+    val remoteScr = mutableStateMapOf<String, Boolean>()       // собеседник показывает не камеру, а свой экран
+    var scrOn by mutableStateOf(false); var scrErr by mutableStateOf(false); private var scr: ScreenShare? = null       // мой экран виден собеседнику
+    var busyUi by mutableStateOf(false)                        // открыт список или системный вопрос: панель разговора не прятать
+    var hudMs = 2000L
     val groups = mutableStateMapOf<String, Group>()
     val contacts = mutableStateMapOf<String, Contact>()
     val callLog = mutableStateListOf<CallRec>()
@@ -840,7 +844,7 @@ object Core {
     }
     /** Участник без прямой связи: голос с ним идёт через цепочку устройств, остальные остаются на обычном звонке. */
     private fun addFar(a: String) { vparts.add(a); had = true; invited.remove(a); if (voice == null) startVoice(); peersIn = calls.size + vparts.size }
-    private fun dropCall(id: String) { calls.remove(id)?.close(); rtracks.remove(id); remoteVideos.remove(id); lost.remove(id); peersIn = calls.size + vparts.size }
+    private fun dropCall(id: String) { calls.remove(id)?.close(); rtracks.remove(id); remoteVideos.remove(id); remoteScr.remove(id); lost.remove(id); peersIn = calls.size + vparts.size }
     /** Участники по порядку: кто раньше в разговоре — тот выше. */
     fun people(): List<String> {
         val l = if (peersIn < 0) emptyList() else (calls.keys.map { it.removePrefix("m:") } + vparts).distinct(); val m = gcall?.let { groups[it] }?.members?.map { it.addr } ?: return l
@@ -864,7 +868,7 @@ object Core {
         val a = id.removePrefix("m:")
         if (far || media == null) addFar(a)
         else {
-            val c = Call(app, { j -> ui { csend(id, j) } }, caller, media!!, { media?.video }) { tr -> ui { if (id in calls) { rtracks[id] = tr; remoteVideos[id] = tr } } }
+            val c = Call(app, { j -> ui { csend(id, j) } }, caller, media!!, { outTrack() }) { tr -> ui { if (id in calls) { rtracks[id] = tr; remoteVideos[id] = tr } } }
             calls[id] = c; had = true; invited.remove(a); if (caller) c.offer()
         }
         peersIn = calls.size + vparts.size
@@ -882,7 +886,7 @@ object Core {
     private fun startMedia(m: String, relay: Boolean = false) {
         val mm = if (relay && m == "v") "a" else m              // видео через цепочку телефонов не поддерживается
         if (!relay) { media = LocalMedia(app, mm == "v"); if (mm == "w") media!!.mute(true); localVideo = media!!.video }
-        gRelay = relay; camOn = localVideo != null; camErr = mm == "v" && localVideo == null; callNote = ""; invited.clear(); wants.clear(); had = false; rtracks.clear()
+        gRelay = relay; camOn = localVideo != null; camErr = mm == "v" && localVideo == null; scrErr = false; callNote = ""; invited.clear(); wants.clear(); had = false; rtracks.clear()
         mode = mm; state = "talk"; ndAt.clear(); tw.clear(); relink = false; main.removeCallbacks(callLoop); main.postDelayed(callLoop, 1000); talkStart = now(); wake(true); muted = false; lost.clear()
         speaker = mm != "a" && !AudioRoute.headset(app); AudioRoute.enter(app, speaker); TalkService.instance?.refresh()
     }
@@ -898,12 +902,12 @@ object Core {
         calls.values.forEach { it.close() }; calls.clear()
         val inTalk = state == "talk"
         voice?.stop(); voice = null; vparts.clear(); gRelay = false
-        media?.close(); media = null; lost.clear()
+        scr?.stop(); scr = null; scrOn = false; media?.close(); media = null; lost.clear()
         if (inTalk) AudioRoute.leave(app)
         gcall?.let { gj.remove(it); if (groups[it]?.tmp == true) groups.remove(it) }
         ringGid?.let { if (groups[it]?.tmp == true) groups.remove(it) }
         rtracks.clear(); invited.clear(); wants.clear(); camOn = false; muted = false; had = false
-        remoteVideos.clear(); vinfo.clear(); localVideo = null; peersIn = 0
+        remoteVideos.clear(); remoteScr.clear(); vinfo.clear(); localVideo = null; peersIn = 0
         relink = false; main.removeCallbacks(callLoop); state = "idle"; peer = null; ringFrom = null; ringGid = null; gcall = null; mode = "a"; talking = false
         Notifs.cancel(app, 2); stopRing(); wake(false); TalkService.instance?.refresh()
         asks.toList().forEach { k -> dropAsk(k.addr); ui { try { handle(k.id, k.m) } catch (e: Exception) { } } }       // разговор кончился — теперь это обычный входящий звонок
@@ -1042,15 +1046,28 @@ object Core {
     fun toggleCamera() {
         val md = media ?: return; if (!canCam()) return
         if (camOn) {
-            calls.values.forEach { it.setCam(null) }; localVideo = null; camOn = false; md.stopVideo()
+            localVideo = null; camOn = false; if (scr == null) calls.values.forEach { it.setCam(null) }; md.stopVideo()
         } else {
             camErr = !md.startVideo(); if (camErr) return
             localVideo = md.video; camOn = true
-            calls.values.forEach { it.setCam(md.video) }
+            if (scr == null) calls.values.forEach { it.setCam(md.video) }                 // пока показываем экран, камера ждёт своей очереди
             if (!speaker && !AudioRoute.headset(app)) toggleSpeaker()                    // смотрят на экран — звук на громкую
         }
-        calls.keys.forEach { csend(it, JSONObject().put("t", "cam").put("on", if (camOn) 1 else 0)) }
-        TalkService.instance?.refresh()
+        tellCam(); TalkService.instance?.refresh()
+    }
+    /** Что сейчас уходит собеседникам: мой экран, а если его не показываем — камера. */
+    private fun outTrack(): VideoTrack? = scr?.track ?: media?.video
+    private fun camMsg() = JSONObject().put("t", "cam").put("on", if (camOn || scrOn) 1 else 0).apply { if (scrOn) put("scr", 1) }
+    private fun tellCam() { calls.forEach { (id, x) -> x.scrTold = scrOn; csend(id, camMsg()) } }
+    /** Показать собеседникам мой экран. data — согласие из системного окна. */
+    fun startScreen(data: android.content.Intent) {
+        if (!canCam() || scr != null) return; scrErr = false; scrOn = true; TalkService.instance?.refresh()            // Android разрешает захват только службе с этим назначением
+        try { scr = ScreenShare(app, data) { stopScreen() } } catch (e: Throwable) { scrOn = false; scrErr = true; TalkService.instance?.refresh(); return }
+        calls.values.forEach { it.setCam(outTrack()) }; tellCam()
+        if (!speaker && !AudioRoute.headset(app)) toggleSpeaker()
+    }
+    fun stopScreen() {
+        val s = scr ?: return; scr = null; scrOn = false; calls.values.forEach { it.setCam(outTrack()) }; tellCam(); s.stop(); TalkService.instance?.refresh()
     }
     fun ptt(on: Boolean) { talking = on; media?.mute(!on); voice?.muted = !on }
     fun toggleMute() { muted = !muted; media?.mute(muted); voice?.muted = muted }
@@ -1064,8 +1081,9 @@ object Core {
         if (state == "ringing") { val p = peer ?: return; if (reach(p.removePrefix("m:")) >= 0) lost.remove(p) else if (now() - lost.getOrPut(p) { now() } > 10000) endCall(false); return }
         if (state != "talk") return
         if (wants.isNotEmpty()) checkWants()
+        scr?.turn(); if (scrOn) calls.forEach { (id, x) -> if (x.ok && !x.scrTold) { x.scrTold = true; csend(id, camMsg()) } }      // вошёл позже — пусть знает, что это экран
         var weak = false; val t = now()
-        if (beat % 2 == 0) calls.toMap().forEach { (id, c) -> c.quality(calls.size, reach(id.removePrefix("m:")) == 0 || directId(id) != null, remoteVideos.containsKey(id), { ui(it) }) { x, src -> val a = id.removePrefix("m:"); if (x.isEmpty()) vinfo.remove(a) else vinfo[a] = x; if (src > 0 && id == calls.keys.firstOrNull()) media?.camFps(src) } }
+        if (beat % 2 == 0) calls.toMap().forEach { (id, c) -> c.quality(calls.size, reach(id.removePrefix("m:")) == 0 || directId(id) != null, remoteVideos.containsKey(id), scrOn, { ui(it) }) { x, src -> val a = id.removePrefix("m:"); if (x.isEmpty()) vinfo.remove(a) else vinfo[a] = x; if (src > 0 && !scrOn && id == calls.keys.firstOrNull()) media?.camFps(src) } }
         calls.toMap().forEach { (id, c) ->
             val on = reach(id.removePrefix("m:")) >= 0 || (c.ok && c.bad == 0L)      // прямая связь есть — сервер для разговора не нужен
             if (!on) lost.getOrPut(id) { t } else if (lost.remove(id) != null) c.restartIce()
@@ -1153,7 +1171,7 @@ object Core {
                     else if (state == "talk" && gcall != gid && (peer == cid || cid in calls || a in vparts) && !(gcall?.let { groups[it]?.tmp == true && it < gid } ?: false)) toGroup(gid)   // оба добавили сразу — побеждает меньший номер
                     tick++
                 } }
-            "cam" -> if (m.optInt("on") == 1) { rtracks[cid]?.let { remoteVideos[cid] = it }; calls[cid]?.peerCam() } else remoteVideos.remove(cid)
+            "cam" -> if (m.optInt("on") == 1) { if (m.optInt("scr") == 1) remoteScr[cid] = true else remoteScr.remove(cid); rtracks[cid]?.let { remoteVideos[cid] = it }; calls[cid]?.peerCam() } else { remoteVideos.remove(cid); remoteScr.remove(cid) }
             "vq" -> calls[cid]?.peerSees(m.optDouble("f", 0.0))
             "ri" -> calls[cid]?.restartIce()
             "far" -> if (cid in calls) { if (m.has("gw") || reach(cid.removePrefix("m:")) < WAN) goFar(cid, false) else noDirect(cid) }

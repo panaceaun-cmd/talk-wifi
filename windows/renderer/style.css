@@ -128,3 +128,17 @@ input.grow, textarea.grow { flex: 1; }
 /* вся страница прокручивается целиком до конца списка; в переписке на месте остаются шапка и поле ввода */
 #app.page { height: auto; min-height: 100%; } #app.page .body { flex: 1 0 auto; } #app.page .scroll { flex: 1 0 auto; overflow: visible; padding-bottom: 12px; }
 @media (max-height: 700px) { #app.inchat #banner .top, #app.inchat #banner .strip { display: none; } }
+/* видеоразговор на весь экран: панели лежат поверх видео и прячутся */
+#callLayer .call.video { padding: 0; gap: 0; background: #000; overflow: hidden; }
+#callLayer .call.video .vids { position: absolute; inset: 0; border-radius: 0; }
+#callLayer .hud { position: absolute; left: 0; right: 0; z-index: 2; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 10px 14px; transition: opacity .2s, transform .2s; }
+#callLayer .hud.top { top: 0; color: #fff; background: linear-gradient(180deg, rgba(5,16,28,.88), rgba(5,16,28,.6)); padding-bottom: 8px; gap: 3px; } #callLayer .hud.top .note { color: #d5e6f5; } #callLayer .hud.top .callname { font-size: 20px; } #callLayer .hud.top .links { background: none; border: none; padding: 0; }
+#callLayer .hud.bot { bottom: 0; background: linear-gradient(0deg, rgba(5,16,28,.88), rgba(5,16,28,.35)); max-height: 80vh; }
+#callLayer .call.idle { cursor: none; } #callLayer .call.idle .hud { opacity: 0; pointer-events: none; visibility: hidden; transition: opacity .2s, visibility 0s .2s; } #callLayer .call.idle .hud.top { transform: translateY(-20px); } #callLayer .call.idle .hud.bot { transform: translateY(20px); }
+#callLayer .call.video #localVideo { top: calc(var(--room, 0px) + 10px); right: 12px; transition: top .2s; } #callLayer .call.video .q.me { top: calc(var(--room, 0px) + 112px); right: 18px; transition: top .2s; }
+#callLayer .call.video .tools { padding: 0; } #callLayer .call.video .tool { padding: 6px 10px; min-width: 92px; }
+#callLayer .tile video { touch-action: none; transform-origin: center; } #callLayer .tile { touch-action: none; } #callLayer .tile.zoomed { cursor: grab; } #callLayer .tile.zoomed:active { cursor: grabbing; } #callLayer .call.idle .tile.zoomed { cursor: none; } #callLayer .tile span, #callLayer .tile .q { z-index: 1; }
+#callLayer .tile.scr video { filter: none; }
+.zoombar { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 6px 14px; background: #fff; color: #111; border: 2px solid #86bfea; border-radius: 14px; } .zoombar .btn { min-width: 52px; font-size: 20px; } .zoombar .btn.small { font-size: 14px; } .zoombar b { min-width: 56px; text-align: center; font-size: 17px; }
+.scrOn { display: flex; align-items: center; gap: 12px; padding: 6px 14px; border-radius: 12px; background: #b3261e; color: #fff; font-weight: 700; } .screens { display: flex; flex-wrap: wrap; gap: 10px; } .screens .btn { display: flex; flex-direction: column; align-items: center; gap: 6px; } .screens img { width: 200px; border-radius: 6px; }
+@media (max-width: 620px), (max-height: 640px) { .zoombar .note { display: none; } #callLayer .call.video .tool { min-width: 0; font-size: 12px; } }

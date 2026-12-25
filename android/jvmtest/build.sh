@@ -51,6 +51,9 @@ fun main() {
       "answer" -> { c.acceptRing(); "ok" }
       "fetch" -> { Fetch.READ = 1500; Fetch.GIVEUP = j.optLong("give", 60000); val f = Fetch(java.io.File(j.getString("d")), j.getString("u"), j.optString("h").ifEmpty { null }, j.optString("i").ifEmpty { null }?.let { java.io.File(it) }, { true }) { a, b, w -> if (b > 0) System.out.println("P ${a * 100 / b} $w") }
           Thread { try { val r = f.run(); System.out.println("F ok ${r.length()} ${f.fetched} ${f.reused}") } catch (e: Exception) { System.out.println("F err ${e.message}") } }.start(); "ok" }
+      "scr" -> { val u = Class.forName("sun.misc.Unsafe").getDeclaredField("theUnsafe").apply { isAccessible = true }.get(null) as sun.misc.Unsafe; c.startScreen(u.allocateInstance(android.content.Intent::class.java) as android.content.Intent); c.scrOn.toString() }
+      "scrOff" -> { c.stopScreen(); c.scrOn.toString() }
+      "rscr" -> c.remoteScr.size.toString()
       "qr" -> { c.qrShow(true); c.qrText() }
       "qrOff" -> { c.qrOn = false; "ok" }
       "nick" -> c.setNick(j.getString("n")).toString()
@@ -84,7 +87,7 @@ fun main() {
       "place" -> Place.parse(j.getString("x"))!!.let { "${it.lat} ${it.lon} ${it.acc} " + Place.short(j.getString("x")) }
       "ptext" -> Place.text(j.getDouble("a"), j.getDouble("o"), j.getDouble("r").toFloat())
       "ask" -> { c.answerAsk(c.asks.first().addr, j.optBoolean("y", true)); "ok" }
-      "vq" -> { val q = SendQ(); val a = j.getJSONArray("s"); (0 until a.length()).joinToString(" ") { i -> val x = a.getJSONObject(i); q.tick(x.getDouble("src"), x.getDouble("out"), if (x.isNull("rx")) null else x.getDouble("rx"), x.getInt("h"), x.optInt("peers", 1), x.optBoolean("net"), if (x.isNull("bw")) null else x.getDouble("bw"), x.optDouble("enc", 0.0))?.let { "${it.height}/${it.rate}" } ?: "-" } }
+      "vq" -> { val q = SendQ(); val a = j.getJSONArray("s"); (0 until a.length()).joinToString(" ") { i -> val x = a.getJSONObject(i); q.tick(x.getDouble("src"), x.getDouble("out"), if (x.isNull("rx")) null else x.getDouble("rx"), x.getInt("h"), x.optInt("peers", 1), x.optBoolean("net"), if (x.isNull("bw")) null else x.getDouble("bw"), x.optDouble("enc", 0.0), x.optBoolean("scr"))?.let { "${it.height}/${it.rate}" } ?: "-" } }
       "net" -> { c.netChanged(); "ok" }
       "cancel" -> { c.files!!.cancel(c.xfers.first()); "ok" }
       "refresh" -> { c.refreshLinks(); "ok" }

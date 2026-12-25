@@ -34,6 +34,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.Dp
@@ -52,6 +53,7 @@ import androidx.compose.material3.*
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -69,6 +71,7 @@ import org.webrtc.VideoTrack
 
 internal val S = mapOf(
     "ru" to mapOf(
+        "scrShow" to "Показать экран", "scrStop" to "Не показывать экран", "scrNow" to "Собеседник видит ваш экран. Откройте то, что хотите показать.", "scrBad" to "Не удалось показать экран. Попробуйте ещё раз.",
         "cSat" to "Насыщенность", "cBri" to "Яркость", "cCon" to "Контраст", "cReset" to "Сбросить цвет", "cMore" to "Яркость и контраст",
         "addb" to "Позвать", "lkBt" to "Bluetooth", "lkCapAp" to "Без интернета, по Wi‑Fi. Сеть раздаёт", "lkCapBt" to "Напрямую по Bluetooth, без роутера и интернета", "lkCapGw" to "Своего интернета нет, голос и сообщения идут через интернет соседа:", "lkCapHis" to "Напрямую, без роутера: Wi‑Fi раздаёт собеседник", "lkCapInet" to "Через интернет: звук и видео идут напрямую между вами", "lkCapLan" to "Напрямую по местной сети, без интернета", "lkCapNear" to "Напрямую (Bluetooth или Wi‑Fi), без роутера", "lkCapOwn" to "Напрямую, без роутера и интернета", "lkCapP2p" to "Напрямую между телефонами по Wi‑Fi, без роутера", "lkCapRelay" to "Без интернета, через ретранслятор:", "lkCapRouter" to "Без интернета, по местной сети через роутер", "lkInet" to "Интернет", "lkNear" to "Рядом", "lkNoInet" to "нет связи", "lkNoLan" to "нет Wi‑Fi", "lkNoRelay" to "не нужен", "lkNoRouter" to "без роутера", "lkNobody" to "Сейчас никого нет на связи", "lkOff" to "выключен", "lkOffl" to "Сейчас не на связи", "lkOwn" to "есть", "lkRelay" to "Ретранс.", "lkRouter" to "Роутер", "lkShare" to "раздаём сами", "lkVia" to "через", "lkYou" to "Вы", "stNear" to "рядом, ещё не подключён: подключим и позовём", "stOn" to "на связи", "wantCode" to "сверьте код в окне на обоих устройствах", "wantWait" to "подключаем и зовём…",
         "addedBoth" to "теперь в контактах у вас обоих", "scanErr" to "Сканер не открылся. Проверьте интернет: при первом запуске Android загружает его.",
@@ -126,6 +129,7 @@ internal val S = mapOf(
         "rem" to "Запомнить устройство (потом без кода)", "trusted" to "Доверенные устройства", "myfp" to "Ваш отпечаток", "none" to "—",
         "alertT" to "⚠ Проверка подлинности не пройдена", "alertQ" to "не смог подтвердить личность. Возможна подмена, соединение разорвано. Если на том устройстве переустановили программу, нажмите зелёную кнопку и сверьте код ещё раз.", "retrust" to "Он переустановил — сверить код", "ok" to "OK"),
     "en" to mapOf(
+        "scrShow" to "Share screen", "scrStop" to "Stop sharing", "scrNow" to "The other person sees your screen. Open what you want to show.", "scrBad" to "Could not share the screen. Please try again.",
         "cSat" to "Saturation", "cBri" to "Brightness", "cCon" to "Contrast", "cReset" to "Reset colors", "cMore" to "Brightness and contrast",
         "addb" to "Invite", "lkBt" to "Bluetooth", "lkCapAp" to "Without internet, over Wi‑Fi shared by", "lkCapBt" to "Direct over Bluetooth, no router or internet", "lkCapGw" to "No internet of your own, voice and messages go through a neighbor's internet:", "lkCapHis" to "Direct, no router: the other person shares the Wi‑Fi", "lkCapInet" to "Over the internet: audio and video go directly between you", "lkCapLan" to "Direct over the local network, no internet", "lkCapNear" to "Direct (Bluetooth or Wi‑Fi), no router", "lkCapOwn" to "Direct, no router and no internet", "lkCapP2p" to "Direct phone-to-phone Wi‑Fi, no router", "lkCapRelay" to "Without internet, through a relay:", "lkCapRouter" to "Without internet, local network through the router", "lkInet" to "Internet", "lkNear" to "Nearby", "lkNoInet" to "no link", "lkNoLan" to "no Wi‑Fi", "lkNoRelay" to "not needed", "lkNoRouter" to "no router", "lkNobody" to "Nobody is connected right now", "lkOff" to "off", "lkOffl" to "Not connected right now", "lkOwn" to "yes", "lkRelay" to "Relay", "lkRouter" to "Router", "lkShare" to "we share it", "lkVia" to "via", "lkYou" to "You", "stNear" to "nearby, not connected yet: we will connect and invite", "stOn" to "connected", "wantCode" to "compare the code in the window on both devices", "wantWait" to "connecting and inviting…",
         "addedBoth" to "is now a contact on both devices", "scanErr" to "The scanner did not open. Check the internet: Android downloads it on first use.",
@@ -184,17 +188,17 @@ internal val S = mapOf(
         "alertT" to "⚠ Authentication failed", "alertQ" to "could not prove its identity. It may be an impostor; the connection was dropped. If the app was reinstalled on that device, press the green button and compare the code again.", "retrust" to "Reinstalled — compare code", "ok" to "OK"))
 
 @Composable
-fun VideoView(track: VideoTrack?, mirror: Boolean, overlay: Boolean, modifier: Modifier, fill: Boolean = false, tint: Boolean = false) {
+fun VideoView(track: VideoTrack?, mirror: Boolean, overlay: Boolean, modifier: Modifier) {
     val ctx = LocalContext.current
     val view = remember {
         SurfaceViewRenderer(ctx).apply {
-            if (tint) init(Rtc.egl.eglBaseContext, null, org.webrtc.EglBase.CONFIG_PLAIN, org.webrtc.ColorDrawer()) else init(Rtc.egl.eglBaseContext, null); setMirror(mirror); setEnableHardwareScaler(true)
+            init(Rtc.egl.eglBaseContext, null); setMirror(mirror); setEnableHardwareScaler(true)
             setScalingType(RendererCommon.ScalingType.SCALE_ASPECT_FIT); if (overlay) setZOrderMediaOverlay(true)
         }
     }
     DisposableEffect(track) { try { track?.addSink(view) } catch (e: Exception) { }; onDispose { try { track?.removeSink(view) } catch (e: Exception) { } } }     // поток мог уже закрыться вместе со звонком
     DisposableEffect(Unit) { onDispose { view.release() } }
-    AndroidView({ view }, modifier) { it.setScalingType(if (fill) RendererCommon.ScalingType.SCALE_ASPECT_BALANCED else RendererCommon.ScalingType.SCALE_ASPECT_FIT) }
+    AndroidView({ view }, modifier)
 }
 
 @Composable
@@ -217,17 +221,18 @@ fun Avatar(addr: String?, name: String, size: Dp) {
 
 /** Окна участников: один — весь экран, двое и трое — друг под другом (первый сверху), четверо — четыре окна. */
 @Composable
-fun VideoGrid() {
+fun VideoGrid(hud: Boolean, top: androidx.compose.ui.unit.Dp, busy: () -> Unit) {
     val c = Core; val l = c.people(); val g = c.gcall?.let { c.groups[it] }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val n = l.size; val cols = if (n > 3) 2 else 1; val rows = (n + cols - 1) / cols
         l.forEachIndexed { i, a -> key(a) {
             val h = maxHeight / rows; val w = if (cols == 2 && n % 2 == 1 && i == n - 1) maxWidth else maxWidth / cols; val nm = c.nameOf(a, g); val tr = c.remoteVideos["m:$a"]
             Box(Modifier.offset(if (i % cols == 1) w else 0.dp, h * (i / cols)).size(w, h).padding(1.dp)) {
-                if (tr != null) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { key(tr) { VideoView(tr, false, false, if (n > 1) Modifier.wrapContentSize() else Modifier.fillMaxSize(), n > 1, true) } }      // почти всё окно, но не срезая больше половины картинки
+                val scr = c.remoteScr["m:$a"] == true
+                if (tr != null) key(tr) { RemoteVideo(tr, scr, n > 1, hud, if (i < cols) top else 0.dp, busy) }
                 else Box(Modifier.fillMaxSize().background(Color(0xFF16324A)), contentAlignment = Alignment.Center) { Avatar(a, nm, 72.dp) }
                 if (tr != null) c.vinfo[a]?.let { Text(it, Modifier.align(Alignment.BottomEnd).padding(8.dp).clip(CircleShape).background(Color(0x66000000)).padding(horizontal = 6.dp, vertical = 1.dp), color = Color.White, fontSize = 10.sp) }
-                if (n > 1) Text(nm, Modifier.align(Alignment.BottomStart).padding(6.dp).clip(CircleShape).background(Color(0x99000000)).padding(horizontal = 8.dp, vertical = 2.dp), color = Color.White, fontSize = 12.sp, maxLines = 1)
+                if (n > 1 || scr) Text((if (scr) "🖥 " else "") + nm, Modifier.align(Alignment.BottomStart).padding(6.dp).clip(CircleShape).background(Color(0x99000000)).padding(horizontal = 8.dp, vertical = 2.dp), color = Color.White, fontSize = 12.sp, maxLines = 1)
             }
         } }
     }
@@ -399,8 +404,10 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         if (!BuildConfig.SHOTS) window.setFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE, android.view.WindowManager.LayoutParams.FLAG_SECURE)   // запрет скриншотов
         if (!Core.started && Core.shouldAutostart()) Core.begin(Core.nick)             // ник уже введён раньше: сразу в сеть, без экрана входа
+        if (BuildConfig.SHOTS) Core.hudMs = intent.getLongExtra("hud", 2000)                     // только в проверочной сборке: робот читает экран дольше 2 секунд
         setContent { TalkTheme { App() } }
     }
+    override fun onNewIntent(i: Intent) { super.onNewIntent(i); if (BuildConfig.SHOTS && i.hasExtra("hud")) Core.hudMs = i.getLongExtra("hud", 2000) }
     /** Открыть файл из переписки программой, которая есть на телефоне. */
     private fun openFile(uri: String, t: Map<String, String>) = try { val u = Uri.parse(uri); startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(u, contentResolver.getType(u) ?: "*/*").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)) }
         catch (e: Exception) { android.widget.Toast.makeText(this, t["noopen"], android.widget.Toast.LENGTH_LONG).show() }
@@ -476,14 +483,36 @@ class MainActivity : ComponentActivity() {
         val video = c.state == "talk" && (c.localVideo != null || c.remoteVideos.isNotEmpty())
         LaunchedEffect(video) { callMin = false }
         BackHandler(video && !callMin) { callMin = true }
-        // ---- видеоразговор: на весь экран, кнопки всегда на виду; «Свернуть» возвращает к переписке ----
-        if (video && !callMin) Column(Modifier.background(Color.Black).safeDrawingPadding().fillMaxSize()) {
-            LinkBar(t, true)
-            Box(Modifier.weight(1f).fillMaxWidth()) {
-                VideoGrid()
-                c.localVideo?.let { lv -> key(lv) { VideoView(lv, true, true, Modifier.padding(6.dp).size(84.dp, 112.dp).align(Alignment.TopEnd)) } }
+        // согласие на показ экрана спрашивает сам Android; ответ ждём здесь, а не в панели: она может спрятаться
+        val askScr = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r -> c.busyUi = false; r.data?.let { if (r.resultCode == RESULT_OK) c.startScreen(it) } }
+        val share: () -> Unit = { if (c.scrOn) c.stopScreen() else try { c.busyUi = true; val mp = getSystemService(android.media.projection.MediaProjectionManager::class.java)
+            askScr.launch(if (Build.VERSION.SDK_INT >= 34) mp.createScreenCaptureIntent(android.media.projection.MediaProjectionConfig.createConfigForDefaultDisplay()) else mp.createScreenCaptureIntent()) } catch (e: Exception) { c.busyUi = false; c.scrErr = true } }
+        LaunchedEffect(c.scrOn) { if (!BuildConfig.SHOTS) { val sec = android.view.WindowManager.LayoutParams.FLAG_SECURE; if (c.scrOn) window.clearFlags(sec) else window.setFlags(sec, sec) } }      // показываем экран — собеседник видит и эту программу
+        // ---- видеоразговор: видео на весь экран, панели поверх него прячутся через 2 секунды; касание возвращает их ----
+        if (video && !callMin) {
+            var hud by remember { mutableStateOf(true) }; var poke by remember { mutableIntStateOf(0) }; val touch = remember { booleanArrayOf(false, false) }      // палец на экране; идёт жест
+            val voiced = remember { getSystemService(android.view.accessibility.AccessibilityManager::class.java)?.isTouchExplorationEnabled == true }          // экран читают вслух — ничего не прячем
+            val may = c.remoteVideos.isNotEmpty() && !c.scrOn && !c.busyUi && c.asks.isEmpty() && c.verifyQ.isEmpty() && !voiced
+            LaunchedEffect(hud, poke, may) { if (hud && may) { do delay(c.hudMs) while (touch[0]); hud = false } }
+            LaunchedEffect(may) { if (!may) hud = true }
+            val bars = remember { androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).apply { systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE } }
+            LaunchedEffect(hud) { val x = androidx.core.view.WindowInsetsCompat.Type.systemBars(); if (hud) bars.show(x) else bars.hide(x) }
+            DisposableEffect(Unit) { window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); onDispose { window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); bars.show(androidx.core.view.WindowInsetsCompat.Type.systemBars()) } }
+            Box(Modifier.fillMaxSize().background(Color.Black).pointerInput(Unit) {
+                awaitPointerEventScope { while (true) {
+                    val d = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial).changes.any { it.pressed }
+                    if (d && !touch[0]) touch[1] = false; if (!d && touch[0] && !touch[1]) hud = true; touch[0] = d; if (hud) poke++
+                } }
+            }) {
+                var topH by remember { mutableIntStateOf(0) }; val dens = androidx.compose.ui.platform.LocalDensity.current
+                VideoGrid(hud, with(dens) { topH.toDp() }) { touch[1] = true; if (may) hud = false }
+                Column(Modifier.fillMaxWidth().align(Alignment.TopCenter)) {
+                    Box(Modifier.fillMaxWidth().onSizeChanged { topH = it.height }) { if (hud) Box(Modifier.background(Color(0xD90B1B2B)).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))) { LinkBar(t, true) } }
+                    if (!c.scrOn) c.localVideo?.let { lv -> key(lv) { VideoView(lv, true, true, Modifier.align(Alignment.End).padding(8.dp).size(84.dp, 112.dp)) } }
+                }
+                if (hud) Column(Modifier.fillMaxWidth().align(Alignment.BottomCenter).background(MaterialTheme.colorScheme.background.copy(alpha = 0.88f)).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)).padding(horizontal = 10.dp, vertical = 6.dp).verticalScroll(rememberScrollState())) {
+                    if (c.remoteVideos.keys.any { c.remoteScr[it] != true }) ColorBar(t); CallPanel(t, true, true, share) { callMin = true } }
             }
-            Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).padding(horizontal = 10.dp, vertical = 6.dp)) { if (c.remoteVideos.isNotEmpty()) ColorBar(t); CallPanel(t, true, true) { callMin = true } }
         }
         else Column(Modifier.safeDrawingPadding().fillMaxSize()) {
 val page = c.started && c.open == null                    // вкладки: вся страница прокручивается целиком, вместе с шапкой
@@ -783,7 +812,7 @@ val page = c.started && c.open == null                    // вкладки: в�
                     }
                 }
                 // ---- панель звонка ----
-                if (c.state != "idle") Column(Modifier.padding(horizontal = if (page) 12.dp else 0.dp).padding(bottom = if (page) 8.dp else 0.dp)) { HorizontalDivider(Modifier.padding(vertical = 8.dp)); CallPanel(t, video, false) { callMin = false } }      // кнопки разговора всегда на виду, список прокручивается над ними
+                if (c.state != "idle") Column(Modifier.padding(horizontal = if (page) 12.dp else 0.dp).padding(bottom = if (page) 8.dp else 0.dp)) { HorizontalDivider(Modifier.padding(vertical = 8.dp)); CallPanel(t, video, false, share) { callMin = false } }      // кнопки разговора всегда на виду, список прокручивается над ними
             }
             }
         }
@@ -905,7 +934,7 @@ val page = c.started && c.open == null                    // вкладки: в�
 
 /** Панель разговора: кто на связи, рация, кнопки, «Завершить». */
 @Composable
-fun CallPanel(t: Map<String, String>, video: Boolean, full: Boolean, onSize: () -> Unit) {
+fun CallPanel(t: Map<String, String>, video: Boolean, full: Boolean, share: () -> Unit, onSize: () -> Unit) {
     val c = Core
     val gn = c.gcall?.let { c.groups[it] }?.let { c.gtitle(it) }
     val who = if (gn != null) "👥 $gn · " else c.peer?.let { c.titleFor(it) + " · " } ?: ""
@@ -922,7 +951,7 @@ fun CallPanel(t: Map<String, String>, video: Boolean, full: Boolean, onSize: () 
         ) { Box(contentAlignment = Alignment.Center) { Text(if (c.talking) t["speak"]!! else t["hold"]!!, color = MaterialTheme.colorScheme.onPrimary, style = MaterialTheme.typography.titleMedium) } }
     }
     if (c.tick >= 0 && c.viaTun()) Text(t["viaTun"]!!, style = MaterialTheme.typography.bodySmall)
-    if (c.state == "talk") CallButtons(t)
+    if (c.state == "talk") CallButtons(t, share)
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         GButton({ c.endCall(true) }, Modifier.weight(1.4f), kind = GKind.Red) { Text(t["hang"]!!, maxLines = 1) }
         if (c.camOn && c.state == "talk") GButton({ c.switchCamera() }, kind = GKind.Light) { Text("🔄") }
@@ -946,10 +975,11 @@ fun ColorBar(t: Map<String, String>) {
 }
 /** Кнопки во время разговора: громкая связь, микрофон, камера, добавить человека. */
 @Composable
-fun CallButtons(t: Map<String, String>) {
+fun CallButtons(t: Map<String, String>, share: (() -> Unit)? = null) {
     val c = Core; val ctx = LocalContext.current
     var add by remember { mutableStateOf(false) }
-    val askCam = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { if (it) c.toggleCamera() }
+    LaunchedEffect(add) { c.busyUi = add }; DisposableEffect(Unit) { onDispose { if (add) c.busyUi = false } }
+    val askCam = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { c.busyUi = false; if (it) c.toggleCamera() }
     val pad = PaddingValues(10.dp, 9.dp)
     @Composable fun Tool(on: Boolean, label: String, mod: Modifier, pic: Int = 0, f: () -> Unit) = GButton(f, mod, kind = if (on) GKind.Orange else GKind.Light, contentPadding = if (pic != 0) PaddingValues(6.dp, 7.dp) else pad) {
         if (pic != 0) { Image(painterResource(pic), null, Modifier.height(22.dp)); Spacer(Modifier.width(4.dp)) }; Text(if (pic != 0) label.substringAfter(' ') else label, maxLines = 1, softWrap = false, fontSize = if (pic != 0) 12.sp else 13.sp) }
@@ -960,6 +990,10 @@ fun CallButtons(t: Map<String, String>) {
         } }
         if (c.invited.isNotEmpty()) Text("📞 ${t["calling"]}: " + c.invited.keys.joinToString(", ") { a -> c.nameOf(a, c.gcall?.let { c.groups[it] }) }, style = MaterialTheme.typography.bodySmall)
         else if (c.callNote.isNotEmpty()) Text(c.callNote, style = MaterialTheme.typography.bodySmall)
+        if (c.scrOn) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0xFFB3261E)).padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("🖥 " + t["scrNow"]!!, Modifier.weight(1f), color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+        }
+        if (c.scrErr) Text(t["scrBad"]!!, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
         if (c.camErr) Text(t["camerr"]!!, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Tool(c.speaker, (if (c.speaker) "🔊 " else "🔈 ") + t["spk"]!!, Modifier.weight(1f)) { c.toggleSpeaker() }
@@ -967,11 +1001,12 @@ fun CallButtons(t: Map<String, String>) {
         }
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             if (c.canCam()) Tool(c.camOn, if (c.camOn) t["cam_off"]!! else t["cam_on"]!!, Modifier.weight(1f), R.drawable.btn_cam) {
-                if (c.camOn || ContextCompat.checkSelfPermission(ctx, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) c.toggleCamera() else askCam.launch(Manifest.permission.CAMERA)
+                if (c.camOn || ContextCompat.checkSelfPermission(ctx, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) c.toggleCamera() else { c.busyUi = true; askCam.launch(Manifest.permission.CAMERA) }
             }
             // на заблокированном экране список контактов не показываем
             if (!ctx.getSystemService(android.app.KeyguardManager::class.java).isKeyguardLocked) Tool(false, "👤＋ " + t["addp"]!!, Modifier.weight(1f)) { add = true }
         }
+        if (share != null && c.canCam()) Tool(c.scrOn, "🖥 " + t[if (c.scrOn) "scrStop" else "scrShow"]!!, Modifier.fillMaxWidth()) { share() }
     }
     if (add) {
         @Suppress("UNUSED_VARIABLE") val tk = c.tick

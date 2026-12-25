@@ -1,5 +1,5 @@
 'use strict';
-const { app, BrowserWindow, ipcMain, safeStorage, clipboard, Notification, session, Tray, Menu, nativeImage, dialog, shell, powerMonitor, powerSaveBlocker } = require('electron');
+const { app, BrowserWindow, ipcMain, safeStorage, clipboard, Notification, session, Tray, Menu, nativeImage, dialog, shell, powerMonitor, powerSaveBlocker, desktopCapturer } = require('electron');
 const path = require('path');
 const os = require('os');
 const { Controller } = require('./src/controller');
@@ -12,7 +12,7 @@ app.commandLine.appendSwitch('disable-component-update');                       
 app.setAppUserModelId('com.panaceauniversal.talkwifi');                       // без этого Windows не показывает уведомления
 if (process.env.TALKWIFI_DATA && !app.isPackaged) app.setPath('userData', process.env.TALKWIFI_DATA);   // только для тестов
 
-let win = null, ctl = null, tray = null, quitting = false, lastState = null, menuKey = '', hinted = false, blocker = null, inCall = false;
+let win = null, ctl = null, tray = null, quitting = false, lastState = null, menuKey = '', hinted = false, blocker = null, inCall = false, shareId = null;
 const alive = () => win && !win.isDestroyed();
 const ICON = path.join(__dirname, 'build', 'icon.ico');
 function show() { if (!alive()) createWindow(); if (win.isMinimized()) win.restore(); win.show(); win.focus(); }
@@ -25,6 +25,7 @@ function createWindow(hidden) {
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.webContents.on('will-navigate', (e) => e.preventDefault());
+  for (const [ev, on] of [['enter-full-screen', true], ['leave-full-screen', false]]) win.on(ev, () => { if (alive()) win.webContents.send('signal', { full: on }); });
   // Крестик прячет окно в область уведомлений (возле часов): связь и звонки продолжают работать.
   win.on('close', (e) => { if (!quitting && tray && ctl && ctl.net) {
       e.preventDefault(); win.hide();
@@ -60,9 +61,14 @@ function createTray() {
 
 if (!app.requestSingleInstanceLock()) app.quit();
 else app.whenReady().then(() => {
-  // Окну разрешён только доступ к микрофону и камере (для звонков).
-  session.defaultSession.setPermissionRequestHandler((wc, permission, cb) => cb(permission === 'media'));
-  session.defaultSession.setPermissionCheckHandler((wc, permission) => permission === 'media');
+  // Окну разрешён только доступ к микрофону и камере (для звонков); к экрану — один раз и только после нажатия «Показать экран».
+  const okPerm = (p) => p === 'media' || (p === 'display-capture' && shareId !== null);
+  session.defaultSession.setPermissionRequestHandler((wc, permission, cb) => cb(okPerm(permission)));
+  session.defaultSession.setPermissionCheckHandler((wc, permission) => okPerm(permission));
+  session.defaultSession.setDisplayMediaRequestHandler(async (req, cb) => {
+    const id = shareId; if (id === null) { cb({}); return; } shareId = null;
+    try { const l = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: 0, height: 0 } }); const s = l.find((x) => x.id === id) || l[0]; cb(s ? { video: s } : {}); } catch (e) { cb({}); }
+  });
   let au = null;
   try { if (app.isPackaged) au = require('electron-updater').autoUpdater; } catch (e) { au = null; }
   const updater = new Updater({ au, packaged: app.isPackaged, portable: !!process.env.PORTABLE_EXECUTABLE_DIR, version: app.getVersion(),
@@ -83,6 +89,9 @@ else app.whenReady().then(() => {
         if (alive()) win.flashFrame(true);
       },
       ringEnd: () => { if (alive()) { win.setAlwaysOnTop(false); win.flashFrame(false); } },
+      full: (on) => { if (alive() && win.isFullScreen() !== on) win.setFullScreen(on); },
+      screens: async () => (await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: 320, height: 200 } })).map((s) => ({ id: s.id, img: s.thumbnail.toDataURL() })),
+      pickScreen: (id) => { shareId = id; setTimeout(() => { shareId = null; }, 5000); },
       copy: (text) => clipboard.writeText(text),
       pickFile: async () => { const r = await dialog.showOpenDialog(win, { properties: ['openFile'] }); return r.canceled ? null : r.filePaths[0]; },
       openFile: (f, img) => { if (img) shell.openPath(f); else shell.showItemInFolder(f); },      // программы и документы сами не запускаем: показываем в папке
