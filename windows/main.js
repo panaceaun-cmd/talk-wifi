@@ -12,7 +12,7 @@ app.commandLine.appendSwitch('disable-component-update');                       
 app.setAppUserModelId('com.panaceauniversal.talkwifi');                       // без этого Windows не показывает уведомления
 if (process.env.TALKWIFI_DATA && !app.isPackaged) app.setPath('userData', process.env.TALKWIFI_DATA);   // только для тестов
 
-let win = null, ctl = null, tray = null, quitting = false, lastState = null, menuKey = '', hinted = false, blocker = null, inCall = false, shareId = null;
+let win = null, ctl = null, tray = null, quitting = false, lastState = null, menuKey = '', hinted = false, blocker = null, inCall = false, shareId = null, shareSnd = '';
 const alive = () => win && !win.isDestroyed();
 const ICON = path.join(__dirname, 'build', 'icon.ico');
 function show() { if (!alive()) createWindow(); if (win.isMinimized()) win.restore(); win.show(); win.focus(); }
@@ -26,6 +26,7 @@ function createWindow(hidden) {
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.webContents.on('will-navigate', (e) => e.preventDefault());
   for (const [ev, on] of [['enter-full-screen', true], ['leave-full-screen', false]]) win.on(ev, () => { if (alive()) win.webContents.send('signal', { full: on }); });
+  for (const [ev, on] of [['minimize', true], ['hide', true], ['restore', false], ['show', false]]) win.on(ev, () => { if (inCall && alive()) win.webContents.executeJavaScript('window.autoPip && autoPip(' + on + ')', true).catch(() => {}); });      // свернули во время видеоразговора — собеседник остаётся в маленьком окне
   // Крестик прячет окно в область уведомлений (возле часов): связь и звонки продолжают работать.
   win.on('close', (e) => { if (!quitting && tray && ctl && ctl.net) {
       e.preventDefault(); win.hide();
@@ -67,7 +68,7 @@ else app.whenReady().then(() => {
   session.defaultSession.setPermissionCheckHandler((wc, permission) => okPerm(permission));
   session.defaultSession.setDisplayMediaRequestHandler(async (req, cb) => {
     const id = shareId; if (id === null) { cb({}); return; } shareId = null;
-    try { const l = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: 0, height: 0 } }); const s = l.find((x) => x.id === id) || l[0]; cb(s ? { video: s } : {}); } catch (e) { cb({}); }
+    try { const l = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: 0, height: 0 } }); const s = l.find((x) => x.id === id) || l[0]; cb(s ? { video: s, ...(req.audioRequested && shareSnd ? { audio: shareSnd } : {}) } : {}); } catch (e) { cb({}); }
   });
   let au = null;
   try { if (app.isPackaged) au = require('electron-updater').autoUpdater; } catch (e) { au = null; }
@@ -91,11 +92,12 @@ else app.whenReady().then(() => {
       ringEnd: () => { if (alive()) { win.setAlwaysOnTop(false); win.flashFrame(false); } },
       full: (on) => { if (alive() && win.isFullScreen() !== on) win.setFullScreen(on); },
       screens: async () => (await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: 320, height: 200 } })).map((s) => ({ id: s.id, img: s.thumbnail.toDataURL() })),
-      pickScreen: (id) => { shareId = id; setTimeout(() => { shareId = null; }, 5000); },
+      // Звук компьютера без голоса собеседника умеют отдавать Windows 11 и Server 2022+; на более старых голос приглушает окно (duck).
+      pickScreen: (id, mute) => { shareId = id; setTimeout(() => { shareId = null; }, 5000); const own = Number(os.release().split('.')[2]) >= 20348; shareSnd = mute || process.platform !== 'win32' ? '' : own ? 'loopbackWithoutChrome' : 'loopback'; return { audio: !!shareSnd, duck: !own }; },
       copy: (text) => clipboard.writeText(text),
       pickFile: async () => { const r = await dialog.showOpenDialog(win, { properties: ['openFile'] }); return r.canceled ? null : r.filePaths[0]; },
       openFile: (f, img) => { if (img) shell.openPath(f); else shell.showItemInFolder(f); },      // программы и документы сами не запускаем: показываем в папке
-      locate: () => require('./src/place').locate(), openUrl: (u) => { if (/^(https:\/\/www\.google\.com\/maps\/|ms-settings:privacy-location$)/.test(u)) shell.openExternal(u); },
+      locate: () => require('./src/place').locate(), openUrl: (u) => { if (/^(https:\/\/www\.google\.com\/maps\/|https:\/\/translate\.google\.com\/\?|ms-settings:privacy-location$)/.test(u)) shell.openExternal(u); },
       openFolder: (d) => { require('fs').mkdirSync(d, { recursive: true }); shell.openPath(d); },
       allowFirewall: async () => { await firewall.allow(process.execPath); fwCheck(); },
       setAutostart, power: (on) => { if (on !== undefined) inCall = on; power(); },
@@ -110,7 +112,7 @@ else app.whenReady().then(() => {
   // Wi-Fi, кабель или мобильная точка сменились — восстанавливаем связь сразу, не дожидаясь, пока старые соединения «умрут».
   const nets = () => Object.entries(os.networkInterfaces()).flatMap(([n, l]) => (l || []).filter((i) => !i.internal && i.family === 'IPv4').map((i) => n + i.address)).sort().join(); let was = nets();
   setInterval(() => { const x = nets(); if (x !== was) { was = x; ctl.netChanged(); setTimeout(() => ctl.netChanged(), 3000); } }, 2000);
-  powerMonitor.on('unlock-screen', () => ctl.cmd('refresh', {}));
+  powerMonitor.on('unlock-screen', () => ctl.cmd('refresh', {})); powerMonitor.on('lock-screen', () => ctl.cmd('lock', {}));
   powerMonitor.on('on-ac', power); powerMonitor.on('on-battery', power); power();
   if (ctl.d.auto && ctl.d.nick) ctl.start(ctl.d.nick);                            // ник уже введён раньше — сразу в сеть
   createWindow(process.argv.includes('--hidden') && !!tray);

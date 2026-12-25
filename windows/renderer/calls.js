@@ -70,6 +70,7 @@ async function getMedia(c) {
   c.stream = s; c.cam = s.getVideoTracks()[0] || null; applyMic(c); renderCall(); return s;
 }
 function applyMic(c) {
+  if (c.mix) c.mix.duck();
   const on = c.mode === 'w' ? c.talking : !c.muted;                              // рация: микрофон включён, только пока нажата кнопка
   if (c.stream) c.stream.getAudioTracks().forEach((x) => { x.enabled = on; });
   if (c.voice) c.voice.muted = !on;
@@ -129,17 +130,53 @@ async function setCam(on) {
   } catch (e) { c.camErr = true; } finally { c.camBusy = false; }
   if (call === c) renderCall();
 }
+/* ---------- звук экрана: подмешиваем к микрофону, чтобы его слышали и старые версии программы ---------- */
+/** Экран со звуком; если звук Windows не отдаёт — показываем без него. */
+async function getScreen(id, how) {
+  const video = { frameRate: { ideal: 30, max: 30 } };
+  if (how && how.audio) try { return await navigator.mediaDevices.getDisplayMedia({ video, audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }); } catch (e) { await cmd('pickScreen', { id, mute: true }); }
+  return navigator.mediaDevices.getDisplayMedia({ video, audio: false });
+}
+const micOf = (c) => (c.mix ? c.mix.track : c.stream.getAudioTracks()[0]);
+/** duck — старая Windows отдаёт звук вместе с голосом собеседника: пока он говорит, звук экрана приглушаем, иначе он услышит себя. */
+function startMix(c, scr, duck) {
+  stopMix(c); const ctx = new AudioContext({ sampleRate: 48000 }), out = ctx.createMediaStreamDestination(), g = ctx.createGain(), mic = ctx.createMediaStreamSource(new MediaStream(c.stream.getAudioTracks())), src = ctx.createMediaStreamSource(new MediaStream([scr]));
+  out.channelCount = 2; mic.connect(out); src.connect(g).connect(out); const m = c.mix = { ctx, scr, on: true, ears: new Map(), last: 0, track: out.stream.getAudioTracks()[0], set() { const t0 = ctx.currentTime; g.gain.cancelScheduledValues(t0); g.gain.setTargetAtTime(!m.on ? 0 : duck && Date.now() - m.last < 400 ? 0.03 : 0.8, t0, 0.02); } };
+  try { m.track.contentHint = 'music'; } catch (e) { /* не страшно */ }
+  m.duck = () => m.set(); m.timer = duck ? setInterval(() => { const b = new Float32Array(1024); for (const p of c.peers.values()) { const a = p.remote && p.remote.getAudioTracks()[0]; if (!a) continue; let n = m.ears.get(a); if (!n) { n = ctx.createAnalyser(); n.fftSize = 1024; ctx.createMediaStreamSource(new MediaStream([a])).connect(n); m.ears.set(a, n); } n.getFloatTimeDomainData(b); let e = 0; for (const x of b) e += x * x; if (Math.sqrt(e / b.length) > 0.006) m.last = Date.now(); } m.set(); }, 40) : 0;
+  scr.onended = () => { if (c.mix === m) { stopMix(c); c.sndNo = true; renderCall(); } }; m.set(); sendMic(c, 128000);
+}
+function stopMix(c) { const m = c.mix; if (!m) return; c.mix = null; clearInterval(m.timer); m.scr.onended = null; m.scr.stop(); sendMic(c, 0); m.ctx.close().catch(() => {}); }
+function sendMic(c, rate) { for (const p of c.peers.values()) micTo(c, p, rate); }
+function micTo(c, p, rate) {
+  const s = p.pc.getSenders().find((x) => x.track && x.track.kind === 'audio'), tr = c.stream && micOf(c); if (!s || !tr) return; s.replaceTrack(tr).catch(() => {});
+  try { const a = s.getParameters(); if (a.encodings && a.encodings[0]) { if (rate) a.encodings[0].maxBitrate = rate; else delete a.encodings[0].maxBitrate; s.setParameters(a).catch(() => {}); } } catch (e) { /* ещё не соединились */ }
+}
+/* ---------- маленькое окно поверх других программ ---------- */
+const pip = { v: null, on: false };
+const pipFrom = () => { if (!call) return null; const l = seenVids(call); return l.find((p) => p.scr) || l.find((p) => p.addr === call.zoomAt) || l[0] || null; };
+async function setPip(on, quiet) {
+  const p = pipFrom(); if (!on || !p) { pip.on = false; if (document.pictureInPictureElement) await document.exitPictureInPicture().catch(() => {}); if (pip.v) pip.v.srcObject = null; if (call) renderCall(); return false; }
+  if (!pip.v) { const v = pip.v = h('video', { id: 'pipv', autoplay: true, playsinline: true }); v.muted = true; v.addEventListener('leavepictureinpicture', () => { if (pip.on) setPip(false); }); document.body.append(v); }
+  try { if (pip.v.srcObject !== p.remote) pip.v.srcObject = p.remote; await pip.v.play().catch(() => {}); if (!pip.v.videoWidth) await new Promise((r) => { const d = setTimeout(r, 3000); pip.v.onloadedmetadata = () => { clearTimeout(d); r(); }; }); if (document.pictureInPictureElement !== pip.v) await pip.v.requestPictureInPicture(); pip.on = true; setFull(false); }
+  catch (e) { pip.on = false; if (!quiet) say(t('pipBad')); }
+  if (call) renderCall(); return pip.on;
+}
+/** Собеседник сменился или вышел — окошко показывает того, кого сейчас видно, или закрывается. */
+function pipCheck() { if (!pip.on) return; const p = pipFrom(); if (!p) setPip(false); else if (pip.v.srcObject !== p.remote) { pip.v.srcObject = p.remote; pip.v.play().catch(() => {}); } }
+/** Окно программы свернули во время видеоразговора: собеседник остаётся на виду. Развернули — окошко уже не нужно. */
+window.autoPip = (on) => { if (on) { if (!pip.on && pipFrom()) { pip.auto = true; return setPip(true, true); } } else if (pip.on && pip.auto) { pip.auto = false; return setPip(false); } return pip.on; };
 /* ---------- показать собеседнику свой экран ---------- */
 async function shareScreen(id) {
   const c = call; if (!c || !canCam(c) || c.scrBusy) return; if (c.scr) { stopScreen(); return; } c.scrBusy = true; c.scrErr = false;
   try {
     if (!id) { const l = await cmd('screens') || []; if (call !== c) return; if (l.length > 1) { c.screens = l; c.panel = 'screens'; return; } id = l.length ? l[0].id : ''; }      // мониторов несколько — спросим, какой
-    c.panel = ''; await cmd('pickScreen', { id }); const s = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: { ideal: 30, max: 30 } }, audio: false }), tr = s.getVideoTracks()[0];
-    if (call !== c) { tr.stop(); return; } try { tr.contentHint = 'detail'; } catch (e) { /* не страшно */ }                                                                  // мелкий текст важнее плавности
-    c.scr = tr; tr.onended = () => { if (c.scr === tr) stopScreen(); }; setFull(false); await sendVid(c);
+    c.panel = ''; const how = await cmd('pickScreen', { id }); c.scrId = id; const s = await getScreen(id, how), tr = s.getVideoTracks()[0];
+    if (call !== c) { s.getTracks().forEach((x) => x.stop()); return; } try { tr.contentHint = 'detail'; } catch (e) { /* не страшно */ }                                                                  // мелкий текст важнее плавности
+    c.scr = tr; tr.onended = () => { if (c.scr === tr) stopScreen(); }; setFull(false); c.sndNo = !s.getAudioTracks().length; if (!c.sndNo) startMix(c, s.getAudioTracks()[0], !!(how && how.duck)); await sendVid(c);
   } catch (e) { c.scrErr = true; } finally { c.scrBusy = false; if (call === c) renderCall(); }
 }
-async function stopScreen() { const c = call; if (!c || !c.scr) return; const tr = c.scr; c.scr = null; tr.onended = null; tr.stop(); await sendVid(c).catch(() => {}); if (call === c) renderCall(); }
+async function stopScreen() { const c = call; if (!c || !c.scr) return; const tr = c.scr; c.scr = null; tr.onended = null; tr.stop(); stopMix(c); await sendVid(c).catch(() => {}); if (call === c) renderCall(); }
 function onCam(c, p, on, scr) {
   if (p.scr !== scr && c.zoom) c.zoom.delete(p.addr); p.scr = on && scr; p.camOn = on; const v = vtr(p);
   if (on && p.caller) { if (!v) { p.pc.addTransceiver('video', { direction: 'recvonly' }); offer(p, false); } else if (!/recv/.test(v.currentDirection || '')) { v.direction = vid(c) ? 'sendrecv' : 'recvonly'; offer(p, false); } }
@@ -148,7 +185,7 @@ function onCam(c, p, on, scr) {
 /* ---------- WebRTC ---------- */
 function addPeer(c, addr, name, caller) {
   const pc = new RTCPeerConnection(iceCfg()); const p = { addr, name, pc, caller, pending: [], remote: null, camOn: false, bad: Date.now(), n: 0 }; c.had = true; c.invited.delete(addr);
-  c.peers.set(addr, p); [...c.stream.getAudioTracks(), vid(c)].filter(Boolean).forEach((x) => pc.addTrack(x, c.stream));
+  c.peers.set(addr, p); [micOf(c), vid(c)].filter(Boolean).forEach((x) => pc.addTrack(x, c.stream));
   if (caller && c.mode === 'v' && c.noCam && !vid(c)) pc.addTransceiver('video', { direction: 'recvonly' });
   pc.onicecandidate = (e) => { if (e.candidate) sendAddr(addr, { t: 'ice', m: e.candidate.sdpMid, i: e.candidate.sdpMLineIndex, s: e.candidate.candidate }); };
   pc.ontrack = (e) => {
@@ -157,7 +194,7 @@ function addPeer(c, addr, name, caller) {
     if (p.audio.srcObject !== p.remote) p.audio.srcObject = p.remote; if (e.track.kind === 'video') { p.vt = e.track; p.camOn = true; } applySound(c); renderCall();
   };
   pc.oniceconnectionstatechange = () => {                                        // автовосстановление: не ждём, пока браузер сдастся сам
-    const st = pc.iceConnectionState; if (st === 'connected' || st === 'completed') { p.bad = 0; if (!p.ok && call && call.scr) sendAddr(addr, camMsg(call)); p.ok = true; return; }
+    const st = pc.iceConnectionState; if (st === 'connected' || st === 'completed') { p.bad = 0; if (!p.ok && call && call.scr) { sendAddr(addr, camMsg(call)); if (call.mix) micTo(call, p, 128000); } p.ok = true; return; }
     if (!p.bad) p.bad = Date.now(); if (st === 'failed') restart(p); else if (st === 'disconnected') setTimeout(() => { if (pc.iceConnectionState === 'disconnected') restart(p); }, 1500);
   };
   if (caller) offer(p, false); return p;
@@ -256,7 +293,7 @@ const declineCall = () => missIncoming(true);
 function endCall(notify) {
   const c = call; if (!c) return; call = null; Ringer.stop(); cmd('inCall', { on: false });
   if (notify) { if (c.gid) othersOf(c.gid).forEach((m) => { if (m.reach >= 0) sendAddr(m.addr, { t: 'gl', gid: c.gid }); }); else sendAddr(c.addr, { t: 'bye' }); if (c.tmp) c.invited.forEach((_, a) => sendAddr(a, { t: 'gl', gid: c.gid })); }
-  for (const id of [...c.peers.keys()]) dropPeer(c, id);
+  if (c.mix) stopMix(c); for (const id of [...c.peers.keys()]) dropPeer(c, id); if (pip.on) setPip(false);
   if (c.voice) c.voice.stop(); if (c.stream) c.stream.getTracks().forEach((x) => x.stop()); if (c.scr) { c.scr.onended = null; c.scr.stop(); } setFull(false);
   if (c.gid) joins.delete(c.gid); if (c.tmp) cmd('tmpEnd', { gid: c.gid }); logCall(c); renderCall(); render();
   for (const a of asks.slice()) { dropAsk(a.m.addr); setTimeout(() => window.dispatchEvent(new CustomEvent('ask', { detail: a.m })), 0); }      // разговор кончился — теперь это обычный входящий звонок
@@ -470,14 +507,14 @@ window.addEventListener('pointermove', (e) => {
 ['pointerup', 'pointercancel'].forEach((n) => window.addEventListener(n, (e) => { hud.held = false; const was = drag.delete(e.pointerId); if (was && e.pointerType !== 'mouse' && !drag.moved) hudShow(); if (!drag.size) drag.moved = false; }));
 function renderCall() {
   const layer = document.getElementById('callLayer'); const c = call;
-  if (!c) { layer.replaceChildren(); return; }
+  if (!c) { layer.replaceChildren(); return; } pipCheck();
   const tiles = [...c.peers.values()].filter((p) => p.vt && p.camOn), video = c.state === 'talk' && (tiles.length > 0 || !!c.cam);
   if (c.tmp && c.gid && groupOf(c.gid)) c.name = '👥 ' + groupOf(c.gid).name;                      // добавили ещё кого-то
   const kids = [linkBar(), h('div', { class: 'callname' }, (video ? '🎥 ' : c.mode === 'w' ? '🎙 ' : '📞 ') + c.name),
     h('div', { id: 'ctimer' }, c.state === 'ringing' ? t(c.busy ? 'bzwait' : 'ringing') : t('talk')),
     c.gid ? h('div', { class: 'note' }, t('incall') + ': ' + (1 + c.peers.size + c.vparts.size)) : null, c.vparts.size && [...c.vparts].some((a) => reachOf(a) >= WAN - 1 || tunOn(a)) ? h('div', { class: 'note', id: 'viaTun' }, t('viaTun')) : c.relay ? h('div', { class: 'note' }, t('viaNet')) : null,
-    c.noCam || c.camErr ? h('div', { class: 'note' }, t('nocam')) : null, c.scrErr ? h('div', { class: 'note' }, t('scrBad')) : null, c.invited.size ? h('div', { class: 'note' }, '📞 ' + t('calling') + ': ' + [...c.invited.keys()].map((a) => nameIn(c, a)).join(', ')) : c.note ? h('div', { class: 'note' }, c.note) : null];
-  if (c.scr) kids.push(h('div', { class: 'scrOn', id: 'scrOn' }, '🖥 ' + t('scrNow'), btn(t('scrStop'), 'red', stopScreen, { cls: 'small' })));
+    c.noCam || c.camErr ? h('div', { class: 'note' }, t('nocam')) : null, c.scrErr ? h('div', { class: 'note' }, t('scrBad')) : null, c.scr && c.sndNo ? h('div', { class: 'note' }, t('scrSndNo')) : c.mix && c.mix.on ? h('div', { class: 'note' }, '🎧 ' + t('scrSndTip')) : null, c.invited.size ? h('div', { class: 'note' }, '📞 ' + t('calling') + ': ' + [...c.invited.keys()].map((a) => nameIn(c, a)).join(', ')) : c.note ? h('div', { class: 'note' }, c.note) : null];
+  if (c.scr) kids.push(h('div', { class: 'scrOn', id: 'scrOn', title: t('scrSndTip') }, '🖥 ' + t('scrNow'), c.mix ? btn((c.mix.on ? '🔊 ' : '🔇 ') + t('scrSnd'), c.mix.on ? 'orange' : 'light', () => { c.mix.on = !c.mix.on; c.mix.set(); renderCall(); }, { cls: 'small', title: t('scrSndTip') }) : null, btn(t('scrStop'), 'red', stopScreen, { cls: 'small' })));
   const topN = kids.length; let vidsEl = null;
   if (video) {
     // Окна участников: один — весь экран, двое и трое — друг под другом, четверо — четыре окна.
@@ -501,6 +538,7 @@ function renderCall() {
     talk ? tool('🔊', t('snd'), c.panel === 'sound' ? 'orange' : 'light', openSound, 'bSnd') : null,
     tiles.length ? tool('🔍', t('lens'), c.zoomOn ? 'orange' : 'light', () => { c.zoomOn = !c.zoomOn; renderCall(); }, 'bZoom') : null,
     canCam(c) ? tool('🖥', c.scr ? t('scrStop') : t('scrShow'), c.scr ? 'orange' : 'light', () => shareScreen(), 'bScr') : null,
+    tiles.length ? tool('🗔', pip.on ? t('pipOff') : t('pip'), pip.on ? 'orange' : 'light', () => { pip.auto = false; setPip(!pip.on); }, 'bPip') : null,
     video ? tool(hud.full ? '🗗' : '⛶', t(hud.full ? 'fullOff' : 'fullOn'), 'light', () => { setFull(!hud.full); renderCall(); }, 'bFull') : null,
     talk ? tool('👤＋', t('addp'), c.panel === 'add' ? 'orange' : 'light', () => { c.panel = c.panel === 'add' ? '' : 'add'; renderCall(); }, 'bAdd') : null,
     tool('📵', t('hang'), 'red', () => endCall(true), 'bEnd')));

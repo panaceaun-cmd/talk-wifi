@@ -166,7 +166,7 @@ class Mesh(private val net: Net, private val main: Handler, private val contacts
     private fun openSealed(src: String, payload: ByteArray) {
         val c = contacts()[src] ?: return                      // от незнакомых адресов ничего не принимаем
         val j = Sealed.open(payload, c.pub) ?: return           // подпись не сошлась или повреждено
-        if (j.optString("t") !in listOf("chat", "gm", "g", "ack", "fo", "fn", "fx", "cd")) return
+        if (j.optString("t") !in listOf("chat", "gm", "g", "ack", "fo", "fn", "fx", "cd", "rd")) return
         onJson(src, j)
     }
     /** Отправить запечатанное сообщение: есть путь — по нему, нет — всем соседям (они понесут дальше). */

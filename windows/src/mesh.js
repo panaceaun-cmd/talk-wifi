@@ -121,7 +121,7 @@ class Mesh {
   _openSealed(src, payload) {
     const c = this.contacts()[src]; if (!c) return;                          // от незнакомых адресов ничего не принимаем
     const j = sealed.open(payload, Buffer.from(c.pub, 'base64'), this.ident);
-    if (j && ['chat', 'gm', 'g', 'ack', 'fo', 'fn', 'fx', 'cd'].includes(j.t)) this.onJson(src, j);
+    if (j && ['chat', 'gm', 'g', 'ack', 'fo', 'fn', 'fx', 'cd', 'rd'].includes(j.t)) this.onJson(src, j);
   }
   sendSealed(dst, payload) {
     const p = this._pkt(SEALED, 30, this.me, dst, payload); this._see(Mesh._pid(p));

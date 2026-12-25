@@ -22,13 +22,26 @@ const SIGNAL = new Set(['ring', 'yes', 'no', 'bye', 'offer', 'answer', 'ice', 'g
 const NEAR = new Set(['fl', 'gi', 'gs', 'gp', 'gr', 'gv']);                          // между соседями: поиск людей и мост в интернет
 const HISTORY = 10000, IMG = /\.(jpe?g|png|gif|webp|bmp)$/i;             // сколько сообщений хранить в каждом чате
 const PIPE = new Set(['po', 'pa', 'pi', 'pq']);                                // прямой канал для файлов через интернет
-const IMPLICIT_OK = new Set(['gm', 'gj', 'gl', 'ring', 'ack', 'yes', 'no', 'bye', 'offer', 'answer', 'ice', 'cam', 'up', 'far', 'ri', 'bz', 'vq', 'nd', 'tv', 'po', 'pa', 'pi', 'pq', 'fo', 'fy', 'fn', 'fa', 'fc', 'fe', 'fd', 'fx']);
+const IMPLICIT_OK = new Set(['gm', 'gj', 'gl', 'ring', 'ack', 'yes', 'no', 'bye', 'offer', 'answer', 'ice', 'cam', 'up', 'far', 'ri', 'bz', 'vq', 'nd', 'tv', 'rd', 'ty', 'tq', 'tr', 'po', 'pa', 'pi', 'pq', 'fo', 'fy', 'fn', 'fa', 'fc', 'fe', 'fd', 'fx']);
 const FILE = new Set(['fy', 'fn', 'fa', 'fc', 'fe', 'fd', 'fx']);
+const ID = /^[0-9a-f]{16}$/, newId = () => crypto.randomBytes(8).toString('hex');
+const VOICE_MAX = 8 << 20;                                                  // голосовое сообщение: до 10 минут
 const WEEK = 7 * 24 * 3600 * 1000;
 const clean = (s, n) => String(s || '').replace(/[\u0000-\u001f\u007f|]/g, '').trim().slice(0, n);
 const cleanNick = (s) => clean(s, 20);
 const cleanName = (s) => clean(s, 30);
 const gkey = (gid) => 'g:' + gid;
+
+const THEMES = ['sky', 'dark', 'night', 'warm', 'green', 'pink', 'auto'];
+/** Пока программа закрыта PIN-кодом, работают только звонки и сам PIN. */
+const WHEN_LOCKED = new Set(['state', 'refreshPin', 'unlock', 'lock', 'resetAll', 'lang', 'photos', 'send', 'sendAddr', 'voice', 'pipe', 'tun', 'full', 'inCall', 'ringEnd', 'logCall', 'callGroup', 'tmpEnd', 'netChanged', 'refresh', 'updateApp', 'screens', 'pickScreen']);
+const lang = (l) => (/^[a-z]{2,3}(-[A-Za-z]{2,4})?$/.test(l) ? l : '');
+const dur = (d) => Math.floor(d / 60) + ':' + String(d % 60).padStart(2, '0');
+/** Дополнения к сообщению из сети: номер, цитата, «переслано». Всё чужое, поэтому проверяем. */
+function extra(o, by) {
+  const e = { by }; if (ID.test(o.i)) e.i = o.i; if (o.fw) e.fw = 1;
+  if (o.re && typeof o.re === 'object') e.re = { i: ID.test(o.re.i) ? o.re.i : '', n: cleanName(o.re.n), x: String(o.re.x || '').slice(0, 160) }; return e;
+}
 
 class Controller extends EventEmitter {
   /** host: { push, signal, notify, copy, pickFile?, openFolder?, setAutostart? }; netOpts — для тестов. */
@@ -42,11 +55,11 @@ class Controller extends EventEmitter {
     d.lang = d.lang || 'ru'; d.nick = d.nick || ''; d.contacts = d.contacts || {}; d.chats = d.chats || {};
     d.groups = d.groups || {}; d.photos = d.photos || {}; d.calls = d.calls || []; d.outbox = d.outbox || [];
     d.acked = d.acked || []; d.seen = d.seen || []; d.wipes = d.wipes || []; if (d.relay === undefined) d.relay = true; if (d.autostart === undefined) d.autostart = true; if (d.noSleep === undefined) d.noSleep = true; if (d.inet === undefined) d.inet = true;
-    d.offers = d.offers || []; d.reqs = d.reqs || []; d.noreq = d.noreq || []; d.phone = d.phone || ''; d.av = d.av || {}; d.myAv = d.myAv || { v: '', d: '' }; d.look = d.look || []; d.names = d.names || {}; d.wanId = d.wanId || 'tw' + crypto.randomBytes(10).toString('hex');
+    d.offers = d.offers || []; d.reqs = d.reqs || []; d.noreq = d.noreq || []; d.phone = d.phone || ''; d.av = d.av || {}; d.myAv = d.myAv || { v: '', d: '' }; d.look = d.look || []; d.names = d.names || {}; if (d.receipts === undefined) d.receipts = true; d.theme = d.theme || 'sky'; d.trTo = d.trTo || ''; d.lockMin = d.lockMin === undefined ? 1 : d.lockMin; d.wanId = d.wanId || 'tw' + crypto.randomBytes(10).toString('hex');
     for (const g of Object.values(d.groups)) if (g.tmp) delete d.groups[g.id];          // временные группы звонков прошлого запуска
     this.ident = new Ident(this.store); this.trust = new Trust(this.store); this.me = Ident.addr(this.ident.pub());
     this.net = null; this.mesh = null; this.files = null;
-    this.routes = new Routes(() => this.push()); this.wan = null; this.shown = { key: '', n: 200 }; this.gws = new Map(); this.gwSubs = new Map(); this.flSeen = new Map(); this.dialing = null; this.pipes = new Map(); this.profAt = new Set(); this.qr1 = { v: '', t: 0 }; this.qTok = new Map(); this.added = null; this.verifyQ = []; this.alertNick = null; this.unread = {}; this.photoVer = 0; this.timer = null;
+    this.routes = new Routes(() => this.push()); this.wan = null; this.shown = { key: '', n: 200 }; this.gws = new Map(); this.gwSubs = new Map(); this.flSeen = new Map(); this.dialing = null; this.pipes = new Map(); this.profAt = new Set(); this.qr1 = { v: '', t: 0 }; this.qTok = new Map(); this.added = null; this.verifyQ = []; this.alertNick = null; this.unread = {}; this.photoVer = 0; this.timer = null; this.typing = new Map(); this.tyAt = new Map(); this.trq = new Map(); this.locked = !!d.pin; this.pinBad = d.pinBad || { n: 0, t: 0 };
   }
   get d() { return this.store.data; }
   get offers() { return this.d.offers; }
@@ -109,18 +122,29 @@ class Controller extends EventEmitter {
       return { addr: c.addr, name: c.name, id: this.targetFor(c.addr), online: reach >= 0, reach, phone: c.ph || '', later: !!c.ek, photo: !!this.d.photos[c.addr], av: !!this.d.av[c.addr], nk: c.nk || '' };
     });
     const groups = Object.values(this.d.groups).map((g) => ({ id: g.id, name: this.gtitle(g), tmp: !!g.tmp, members: g.members.map((m) => ({ addr: m.a, name: m.a === this.me ? this.d.nick : this.title(m.a, g), me: m.a === this.me, reach: m.a === this.me ? 0 : this.reach(m.a) })) }));
-    const chats = {}; for (const [k, v] of Object.entries(this.d.chats)) chats[k] = v.slice(-(this.shown.key === k ? this.shown.n : 200)).map((m) => (m.f || (m.mid && m.m) || m.x.includes('📍') ? { ...m, ...(m.x.includes('📍') ? { g: place.parse(m.x) } : {}), ...(m.mid && m.m ? { s: this._status(m.mid) } : {}), ...(m.f && IMG.test(m.f) ? { u: pathToFileURL(m.f).href } : {}) } : m));
+    const chats = {}; if (!this.locked) for (const [k, v] of Object.entries(this.d.chats)) chats[k] = v.slice(-(this.shown.key === k ? this.shown.n : 200)).map((m) => this._show(k, m));
     return {
       lang: this.d.lang, nick: this.d.nick, added: this.added, me: this.me, myAv: !!this.d.myAv.d, fw: !!this.d.fwAsk, started: !!n, encrypted: this.store.encrypted,
       fp: Ident.short(Ident.fpFull(this.ident.pub())), myId: this.d.nick ? this.myId() : '', qr: this.d.nick ? this._qr() : '',
-      peers, contacts, groups, net: this._netInfo(), paths: this._paths(), known: Object.values(this.d.contacts).filter((c) => c.implicit && this.reach(c.addr) > 0).map((c) => ({ addr: c.addr, name: c.name, reach: this.reach(c.addr) })), chats, calls: this.d.calls.slice(0, 200), unread: { ...this.unread }, counts: Object.fromEntries(Object.entries(this.d.chats).map(([k, v]) => [k, v.length])), names: { ...this.d.names }, photoVer: this.photoVer,
-      verify: this.verifyQ[0] || null, alert: this.alertNick, offer: this.offers[0] ? { ...this.offers[0], from: this.title(this.offers[0].addr) } : null, request: this.d.reqs[0] || null, phone: this.d.phone, look: this.d.look.map((l) => l.ph), tun: this.tun ? this.tun.list() : [], viaNear: !!(this.wan && this.wan.viaNear),
+      locked: this.locked, pin: !!this.d.pin, lockMin: this.d.lockMin, pinWait: this._pinWait(), theme: this.d.theme, receipts: !!this.d.receipts, trTo: this.d.trTo, typing: this._typing(),
+      peers, contacts, groups, net: this._netInfo(), paths: this._paths(), known: Object.values(this.d.contacts).filter((c) => c.implicit && this.reach(c.addr) > 0).map((c) => ({ addr: c.addr, name: c.name, reach: this.reach(c.addr) })), chats, calls: this.locked ? [] : this.d.calls.slice(0, 200), unread: { ...this.unread }, counts: Object.fromEntries(Object.entries(this.d.chats).map(([k, v]) => [k, v.length])), names: { ...this.d.names }, photoVer: this.photoVer,
+      verify: this.verifyQ[0] || null, alert: this.alertNick, offer: this.offers[0] && !this.locked ? { ...this.offers[0], from: this.title(this.offers[0].addr) } : null, request: this.locked ? null : this.d.reqs[0] || null, phone: this.d.phone, look: this.d.look.map((l) => l.ph), tun: this.tun ? this.tun.list() : [], viaNear: !!(this.wan && this.wan.viaNear),
       progress: this.files ? this.files.list() : [], inet: !!this.d.inet, inetUp: !!(this.wan && this.wan.up), 
       relay: this.d.relay, relayKb: this.mesh ? Math.floor(this.mesh.relayedBytes / 1024) : 0, autostart: !!this.d.autostart, noSleep: !!this.d.noSleep,
       version: this.version, update: this.updater ? { ...this.updater.state } : null,
       trusted: Object.entries(this.trust.all()).map(([nick, fp]) => ({ nick, fp: Ident.short(fp) })),
     };
   }
+  /** Сообщение для экрана: место на карте, доставка, картинка, голосовое. */
+  _show(k, m) {
+    if (!m.f && !m.mid && !m.rd && !m.x.includes('📍') && !m.vm) return m; const o = { ...m };
+    if (m.x.includes('📍')) o.g = place.parse(m.x);
+    if (m.m) { const s = this._isRead(k, m) ? 'read' : m.vm ? m.vs || 'wait' : m.mid ? this._status(m.mid) : ''; if (s) o.s = s; }
+    if (m.f && (m.vm || IMG.test(m.f))) o.u = pathToFileURL(m.f).href;
+    return o;
+  }
+  _isRead(k, m) { if (!m.rd) return false; if (!k.startsWith('g:')) return true; const g = this.d.groups[k.slice(2)]; return !!g && Array.isArray(m.rd) && this.others(g).every((a) => m.rd.includes(a)); }
+  _typing() { const o = {}, t = Date.now(); for (const [k, m] of this.typing) { const l = [...m].filter(([, e]) => e.t > t); if (l.length && !this.locked) o[k] = l.map(([a, e]) => ({ n: this.title(a, k.startsWith('g:') ? this.d.groups[k.slice(2)] : null), v: e.v })); } return o; }
   // ---- полоса связи: каким путём мы связаны с каждым ----
   _who(id) { const a = this.net && this.net.linkAddr.get(id); return a ? this.title(a) : (this.net && this.net.names.get(id)) || '?'; }
   _netInfo() {
@@ -151,8 +175,8 @@ class Controller extends EventEmitter {
       gate: () => { const w = this.wan; return !w ? null : w.direct ? 'me' : w.viaNear ? w.near.id : null; },
       pipe: (k, o) => this.host.signal({ pipe: k, ...o }) });
     m.onTick = () => { this.tun.tick(); this._profTick(); this._qrTell(); this.routes.tick(); this._retryWipes(); this._pumpOutbox(); this._lookup(); this._autoDial(); for (const [a, p] of this.pipes) if (p.on && !this.files.busy(a) && Date.now() - (p.t || 0) > 120000) this._pipeEnd(a); };
-    this.files = new Files({ send: (a, j) => this._fsend(a, j), sure: (a, j) => this._deliver(a, j), way: (a) => this._way(a) },
-      { dir: this.downloads, store: this.store, askMs: this.netOpts.askMs, note: (a, x, mine, f) => { this._add(a, mine, x, '', f); if (!mine) this._notify(a, x); this.push(); }, change: () => this.push() });
+    this.files = new Files({ send: (a, j) => this._fsend(a, j), sure: (a, j) => this._deliver(a, j), way: (a, x) => this._way(a, x) },
+      { dir: this.downloads, voiceDir: path.join(this.dir, 'voice'), voice: (ev, a, x, f) => this._voiceEv(ev, a, x, f), store: this.store, askMs: this.netOpts.askMs, note: (a, x, mine, f) => { this._add(a, mine, x, '', f); if (!mine) this._notify(a, x); this.push(); }, change: () => this.push() });
     n.routeJson = (addr, j) => m.sendJson(addr, j);
     n.on('change', () => this.push());
     n.on('verify', (v) => { this.verifyQ = this.verifyQ.filter((x) => x.id !== v.id); this.verifyQ.push(v); this.host.notify('Talk Wi-Fi', '🔒 ' + v.name); this.push(); });
@@ -273,14 +297,15 @@ class Controller extends EventEmitter {
     }
   }
   // ---- путь для файлов ----
-  _way(a) {
+  _way(a, x) {
     const r = this.reach(a); if (r === 0) return 'lan'; const p = this.pipes.get(a); if (p && p.on) { p.t = Date.now(); return 'pipe'; }      // прямой канал уже есть — сервер не нужен
+    if (x && x.vm && r > 0 && r < WAN - 1) return 'hop';                         // голосовое маленькое: дойдёт и по цепочке устройств
     if (r !== WAN) return null;                                                 // по цепочке и через интернет соседа — только сообщения, голос и место
     // Через интернет — только прямой канал. Не вышло — пробуем снова через 2, 4, 8… и до 60 с; файл ждёт. Просьба открыть канал (pq) могла потеряться — повторяем через 5 с.
     const t = Date.now(); if (!p || (p.fail && t - p.fail > Math.min(60000, 1000 * 2 ** p.n)) || t - p.at > (this.me < a ? 30000 : 5000) && !p.fail) { this.pipes.set(a, { at: t, on: false, n: p ? p.n || 0 : 0 }); if (this.me < a) this.host.signal({ pipe: a, open: true }); else this._sendTo(a, { t: 'pq' }); }
     return null;
   }
-  _fsend(a, j) { const p = this.pipes.get(a); if (p && p.on && this.reach(a) !== 0) { this.host.signal({ pipe: a, data: JSON.stringify(j) }); return true; } return j.t === 'fc' && this.reach(a) !== 0 ? false : this._sendTo(a, j); }
+  _fsend(a, j) { const p = this.pipes.get(a); if (p && p.on && this.reach(a) !== 0) { this.host.signal({ pipe: a, data: JSON.stringify(j) }); return true; } const r = this.reach(a), hop = r > 0 && r < WAN - 1; return j.t === 'fc' && r !== 0 && !hop ? false : this._sendTo(a, j); }
   /** Собеседник или мы только что вернулись в сеть: прежняя попытка соединиться напрямую бесполезна, начинаем новую сразу. */
   _pipeRetry(a, ms) { const p = this.pipes.get(a); if (p && !p.on && Date.now() - p.at > ms) { p.fail = 1; p.n = 1; } }
   _pipeEnd(a) { this.pipes.delete(a); this.host.signal({ pipe: a, close: true }); }
@@ -289,18 +314,119 @@ class Controller extends EventEmitter {
   shutdown() { this.stopNet(); this.store.flush(); }
 
   // ---- переписка ----
-  _add(key, mine, x, mid, f) {
-    const c = (this.d.chats[key] = this.d.chats[key] || []); const m = { m: mine, x, t: Date.now() }; if (mid) m.mid = mid; if (f) m.f = f;
+  /** Голосовое: in — пришло целиком, ok — дошло, fail — не дошло (отменено). x — запись о передаче. */
+  _voiceEv(ev, a, x, f) {
+    const v = x.vm, g = v.g ? this.d.groups[v.g] : null, key = g ? gkey(g.id) : a;
+    if (ev === 'in') {
+      if (v.g && !this.isMember(g, a)) return; const m = this._add(key, false, (g ? this.title(a, g) + ': ' : '') + '🎤 ' + this.ru('Голосовое', 'Voice message') + ' ' + dur(v.d), '', f, { i: v.i, by: a, vm: { d: v.d, l: v.l }, ...(v.re ? { re: v.re } : {}), ...(v.fw ? { fw: 1 } : {}) }); this._notify(key, m.x);
+    } else { const m = (this.d.chats[key] || []).find((y) => y.m && y.i === v.i); if (m && m.vs !== 'ok') { m.vs = ev; this.store.touch(key); this.store.save(); } }
+    this.push();
+  }
+  /** Цитата: на какое сообщение отвечают. */
+  _quote(key, t) {
+    const m = (this.d.chats[key] || []).find((x) => x.t === t); if (!m) return null; const g = key.startsWith('g:') ? this.d.groups[key.slice(2)] : null;
+    return { i: m.i || '', n: m.m ? this.d.nick : this.title(m.by || key, g), x: place.short(this._bare(key, m), this.ru('Местоположение', 'Location')).slice(0, 120) };
+  }
+  /** Текст без «Имя: », которое в группе стоит перед чужими сообщениями. */
+  _bare(key, m) { if (m.m || !key.startsWith('g:') || !m.by) return m.x; const p = this.title(m.by, this.d.groups[key.slice(2)]) + ': '; return m.x.startsWith(p) ? m.x.slice(p.length) : m.x.replace(/^[^:]{1,30}: /, ''); }
+  sendVoice(key, data, d, l, re, ext, fw) {
+    const g = key.startsWith('g:') ? this.d.groups[key.slice(2)] : null, to = this._fileTo(key), b = Buffer.from(data || []); if (!this.net || !this.files || !to.length || !b.length || b.length > VOICE_MAX) return false;
+    const dir = path.join(this.dir, 'voice'), i = newId(), z = (x) => String(x).padStart(2, '0'), n = new Date(); fs.mkdirSync(dir, { recursive: true });
+    const f = path.join(dir, `${this.ru('Голосовое', 'Voice')} ${n.getFullYear()}-${z(n.getMonth() + 1)}-${z(n.getDate())} ${z(n.getHours())}-${z(n.getMinutes())}-${z(n.getSeconds())} ${i.slice(0, 4)}.${ext === 'm4a' ? 'm4a' : 'webm'}`); fs.writeFileSync(f, b);
+    const vm = { d: Math.min(600, Math.max(1, Math.round(d) || 1)), l: lang(l), i, ...(g ? { g: g.id } : {}), ...(re ? { re } : {}), ...(fw ? { fw: 1 } : {}) };
+    this._add(key, true, '🎤 ' + this.ru('Голосовое', 'Voice message') + ' ' + dur(vm.d), '', f, { i, vm: { d: vm.d, l: vm.l }, vs: 'wait', ...(re ? { re } : {}), ...(fw ? { fw: 1 } : {}) });
+    this.files.offer(f, to, vm); this.push(); return true;
+  }
+  /** Переслать сообщение в другие переписки. Кто его написал, не сообщаем. */
+  forward(key, t, to) {
+    const m = (this.d.chats[key] || []).find((x) => x.t === t); if (!m) return false; let ok = false;
+    for (const k of [...new Set((to || []).map(String))].slice(0, 20)) {
+      if (m.vm) { try { ok = this.sendVoice(k, fs.readFileSync(m.f), m.vm.d, m.vm.l, null, path.extname(m.f).slice(1), true) || ok; } catch (e) { /* файла уже нет */ } }
+      else if (m.f) { const a = this._fileTo(k); if (a.length && this.files && fs.existsSync(m.f)) ok = this.files.offer(m.f, a) || ok; }
+      else ok = this._text(k, this._bare(key, m), { fw: 1 }) || ok;
+    }
+    return ok;
+  }
+  /** Поиск по всей переписке (или по одной): свежее — первым. */
+  search(q, key) {
+    q = String(q || '').trim().toLowerCase(); if (q.length < 2) return []; const out = [];
+    for (const [k, l] of Object.entries(this.d.chats)) if (!key || k === key) for (const m of l) if ([m.x, m.tx, m.tr && m.tr.x].some((x) => x && x.toLowerCase().includes(q))) out.push({ key: k, t: m.t, m: m.m, x: m.x, ...(m.tx ? { tx: m.tx } : {}) });
+    return out.sort((a, b) => b.t - a.t).slice(0, 200);
+  }
+  /** Переписку увидели: сообщаем авторам, что прочитали. Просим не больше одного раза. */
+  _read(key) {
+    const l = this.d.chats[key] || [], by = new Map(); let ch = false;
+    for (let n = l.length - 1, k = 0; n >= 0 && k < 1000; n--, k++) { const m = l[n]; if (m.m || !m.i) continue; if (m.r) break; m.r = 1; ch = true; const a = m.by || key; if (!by.has(a)) by.set(a, []); by.get(a).push(m.i); }
+    if (!ch) return; this.store.touch(key); this.store.save(); if (!this.d.receipts) return;
+    for (const [a, i] of by) for (let n = 0; n < i.length; n += 60) this._deliver(a, { t: 'rd', i: i.slice(n, n + 60), ...(key.startsWith('g:') ? { gid: key.slice(2) } : {}) });
+  }
+  _onRead(addr, g, o) {
+    if (o.gid && !this.isMember(g, addr)) return; const key = g ? gkey(g.id) : addr, ids = new Set((Array.isArray(o.i) ? o.i : []).slice(0, 100).map(String)), l = this.d.chats[key] || [];
+    for (let n = l.length - 1; n >= 0 && ids.size; n--) { const m = l[n]; if (!m.m || !ids.delete(m.i)) continue; if (g) { if (!(m.rd = m.rd || []).includes(addr)) m.rd.push(addr); } else m.rd = 1; }
+    this.store.touch(key);
+  }
+  /** «Печатает…»: не чаще раза в 4 секунды и только тем, кто на связи. */
+  _tell(key, v) {
+    const t = Date.now(); if (!this.net || !this.d.receipts || t - (this.tyAt.get(key) || 0) < 4000) return; this.tyAt.set(key, t);
+    const g = key.startsWith('g:') ? this.d.groups[key.slice(2)] : null; for (const a of g ? this.others(g) : [key]) if (this.reach(a) >= 0) this._sendTo(a, { t: 'ty', ...(v ? { v: 1 } : {}), ...(g ? { gid: g.id } : {}) });
+  }
+  _onTyping(addr, g, o) {
+    if (o.gid && !this.isMember(g, addr)) return; const k = g ? gkey(g.id) : addr; if (!this.typing.has(k)) this.typing.set(k, new Map());
+    this.typing.get(k).set(addr, { t: Date.now() + 6000, v: !!o.v }); setTimeout(() => this.push(), 6100).unref();
+  }
+  _quiet(key, addr) { const m = this.typing.get(key); if (m) m.delete(addr); }
+  // ---- перевод: распознаёт и переводит телефон собеседника (на нём есть службы Google), компьютер только просит ----
+  translate(key, t, to) {
+    const m = (this.d.chats[key] || []).find((x) => x.t === t), g = key.startsWith('g:') ? this.d.groups[key.slice(2)] : null; if (!m || !this.net) return Promise.resolve({ err: 'no' });
+    this.d.trTo = lang(to) || 'ru'; this.store.save(); const who = (g ? [...new Set([m.by, ...this.others(g)])] : [key]).filter((a) => a && a !== this.me && this.reach(a) >= 0); if (!who.length) return Promise.resolve({ err: 'off' });
+    if (m.vm && !m.tx && !m.i) return Promise.resolve({ err: 'no' });
+    const ask = (a) => new Promise((done) => {
+      const q = newId(), end = (r) => { clearTimeout(tm); this.trq.delete(q); done(r); }; let tm = setTimeout(() => end({ err: 'time' }), this.netOpts.trMs || 12000);
+      this.trq.set(q, { a, end, wait: () => { clearTimeout(tm); tm = setTimeout(() => end({ err: 'time' }), 180000); } });
+      this._sendTo(a, { t: 'tq', q, to: this.d.trTo, ...(m.vm && !m.tx ? { i: m.i, ...(g ? { gid: g.id } : {}) } : { x: m.tx || this._bare(key, m) }) });
+    });
+    return (async () => {
+      let last = { err: 'time' };
+      for (const a of who.slice(0, 5)) { const r = await ask(a); if (r.x) { if (r.s) m.tx = r.s; m.tr = { l: this.d.trTo, x: r.x }; this.store.touch(key); this.store.save(); this.push(); return { ok: true }; } if (last.err === 'time' || r.err === 'ask') last = r; }
+      return last;
+    })();
+  }
+  _onTr(addr, o) {
+    if (o.t === 'tq') { this._sendTo(addr, { t: 'tr', q: String(o.q || '').slice(0, 16), err: 'pc' }); return; }        // на компьютере служб Google нет
+    const w = this.trq.get(String(o.q || '')); if (!w || w.a !== addr) return; if (o.w) { w.wait(); return; }
+    w.end(o.x ? { x: String(o.x).slice(0, 8000), s: String(o.s || '').slice(0, 8000) } : { err: /^[a-z]{2,8}$/.test(o.err) ? o.err : 'no' });
+  }
+  // ---- блокировка PIN-кодом ----
+  _pinHash(pin, s) { return crypto.scryptSync(String(pin), Buffer.from(s, 'hex'), 32).toString('hex'); }
+  _pinWait() { const b = this.pinBad; return b.n < 5 ? 0 : Math.max(0, Math.ceil((b.t + Math.min(3600, 30 * 2 ** (b.n - 5)) * 1000 - Date.now()) / 1000)); }
+  _pinOk(pin) {
+    const p = this.d.pin; if (!p) return true; if (this._pinWait()) return false; const ok = crypto.timingSafeEqual(Buffer.from(this._pinHash(pin, p.s), 'hex'), Buffer.from(p.h, 'hex'));
+    this.pinBad = this.d.pinBad = ok ? { n: 0, t: 0 } : { n: this.pinBad.n + 1, t: Date.now() }; this.store.save(); return ok;
+  }
+  setPin(old, pin) {
+    if (!this._pinOk(old)) return false; if (!pin) this.d.pin = null; else { if (!/^\d{4,8}$/.test(pin)) return false; const s = crypto.randomBytes(16).toString('hex'); this.d.pin = { s, h: this._pinHash(pin, s) }; }
+    this.locked = false; this.store.save(); this.push(); return true;
+  }
+  /** «Забыли PIN»: стереть на этом компьютере переписку, контакты и группы и снять блокировку. */
+  resetAll() {
+    for (const a of Object.keys(this.d.contacts)) { delete this.d.contacts[a]; if (this.mesh) this.mesh.forget(a); } Object.assign(this.d, { photos: {}, av: {}, names: {}, reqs: [], look: [], offers: [], wipes: [], pin: null, pinBad: null }); this.pinBad = { n: 0, t: 0 }; this.locked = false; this.photoVer++;
+    if (this.wan) this.wan.sync(); return this.cmd('clearAll', {});
+  }
+  _add(key, mine, x, mid, f, ex) {
+    const c = (this.d.chats[key] = this.d.chats[key] || []); const m = { m: mine, x, t: Date.now() }; if (mid) m.mid = mid; if (f) m.f = f; if (ex) Object.assign(m, ex); const prev = c[c.length - 1]; if (prev && m.t <= prev.t) m.t = prev.t + 1;      // время — ещё и номер сообщения в переписке
     c.push(m); if (c.length > HISTORY) c.splice(0, c.length - HISTORY);
     if (!mine) this.unread[key] = (this.unread[key] || 0) + 1;
-    this.store.save();
+    this.store.save(); return m;
   }
-  _notify(key, x) { this.host.notify(key.startsWith('g:') ? '👥 ' + ((this.d.groups[key.slice(2)] || {}).name || '') : this.title(key), place.short(String(x), this.ru('Местоположение', 'Location')).slice(0, 100)); }
+  _notify(key, x) { if (this.locked) { this.host.notify('Talk Wi-Fi', this.ru('Новое сообщение', 'New message')); return; } this.host.notify(key.startsWith('g:') ? '👥 ' + ((this.d.groups[key.slice(2)] || {}).name || '') : this.title(key), place.short(String(x), this.ru('Местоположение', 'Location')).slice(0, 100)); }
   _wipeLocal(key) { delete this.d.chats[key]; delete this.unread[key]; this.d.calls = this.d.calls.filter((c) => c.key !== key); this.store.save(); this._shotsGc(); }
   /** Снимки, на которые больше не ссылается ни переписка, ни передача, удаляем. */
   _shotsGc() {
-    const dir = path.join(this.dir, 'shots'); let l; try { l = fs.readdirSync(dir); } catch (e) { return; }
-    const used = new Set([...Object.values(this.d.chats).flat().map((m) => m.f), ...Object.values(this.d.fo || {}).map((x) => x.file)]); for (const f of l) if (!used.has(path.join(dir, f))) try { fs.unlinkSync(path.join(dir, f)); } catch (e) { /* занят */ }
+    for (const sub of ['shots', 'voice']) this._gc(path.join(this.dir, sub));
+  }
+  _gc(dir) {
+    let l; try { l = fs.readdirSync(dir); } catch (e) { return; }
+    const used = new Set([...Object.values(this.d.chats).flat().map((m) => m.f), ...Object.values(this.d.fo || {}).map((x) => x.file), ...Object.values(this.d.fi || {}).flatMap((x) => [x.out, x.out + '.part'])]); for (const f of l) if (!used.has(path.join(dir, f))) try { fs.unlinkSync(path.join(dir, f)); } catch (e) { /* занят */ }
   }
   /** Кому уйдёт файл из этого чата. */
   _fileTo(key) { const g = key.startsWith('g:') ? this.d.groups[key.slice(2)] : null; return (g ? this.others(g) : [key]).filter((x) => this.reach(x) >= 0 || (this.d.contacts[x] || {}).ek); }
@@ -343,7 +469,7 @@ class Controller extends EventEmitter {
     if (t === 'qo') { if (this.qTok.delete(addr) && c) { this._addedNote(c.name); this.push(); } return; }
     if (t === 'pf' || t === 'pfq' || t === 'pfd') { this._onProf(addr, o); return; }
     if (t === 'tv') { this.tun.farMsg(addr, o); return; }
-    const mid = typeof o.mid === 'string' ? o.mid.slice(0, 32) : '', tracked = mid && ['chat', 'gm', 'g', 'fo', 'fn', 'fx', 'cd'].includes(t);
+    const mid = typeof o.mid === 'string' ? o.mid.slice(0, 32) : '', tracked = mid && ['chat', 'gm', 'g', 'fo', 'fn', 'fx', 'cd', 'rd'].includes(t);
     if (tracked) {
       if (this.d.seen.includes(mid)) { this._ackTo(addr, mid); return; }
       this.d.seen.push(mid); if (this.d.seen.length > 1000) this.d.seen.shift();
@@ -351,8 +477,11 @@ class Controller extends EventEmitter {
     if ((t === 'ring' || t === 'up') && o.mem) this._tmpGroup(addr, o);                    // разговор превращают в групповой
     const g = Object.prototype.hasOwnProperty.call(this.d.groups, String(o.gid || o.g)) ? this.d.groups[String(o.gid || o.g)] : null;
     if (t === 'cd') { const ph = phone.norm(o.ph); if (c && !c.implicit && (!c.ph || c.pa)) { c.ph = ph; c.pa = true; } }
-    else if (t === 'chat') { const x = String(o.x || '').slice(0, 2000); this._add(addr, false, x); this._notify(addr, x); }
-    else if (t === 'gm') { if (this.isMember(g, addr)) { const x = `${this.title(addr, g)}: ${String(o.x || '').slice(0, 2000)}`; this._add(gkey(g.id), false, x); this._notify(gkey(g.id), x); } }
+    else if (t === 'chat') { const x = String(o.x || '').slice(0, 2000); this._quiet(addr, addr); this._add(addr, false, x, '', '', extra(o, addr)); this._notify(addr, x); }
+    else if (t === 'gm') { if (this.isMember(g, addr)) { const x = `${this.title(addr, g)}: ${String(o.x || '').slice(0, 2000)}`; this._quiet(gkey(g.id), addr); this._add(gkey(g.id), false, x, '', '', extra(o, addr)); this._notify(gkey(g.id), x); } }
+    else if (t === 'rd') this._onRead(addr, g, o);
+    else if (t === 'ty') this._onTyping(addr, g, o);
+    else if (t === 'tq' || t === 'tr') { this._onTr(addr, o); return; }
     else if (t === 'g') this._onGroup(addr, o);
     else if (t === 'ack') { const k = String(o.mid || ''); const had = this.d.outbox.length; this.d.outbox = this.d.outbox.filter((x) => x.m !== k); if (had !== this.d.outbox.length) { this.d.acked.push(k); if (this.d.acked.length > 500) this.d.acked.shift(); } this.store.save(); }
     else if (t === 'wipe') {                                              // собеседник просит удалить переписку у обоих
@@ -367,6 +496,7 @@ class Controller extends EventEmitter {
       if (!f || this.offers.some((x) => x.addr === addr && x.f === f) || this.files.known(addr, f)) { /* повтор */ }
       else if (o.v !== 2) { n.send(id, { t: 'fn', f }); this._add(addr, false, '⚠ 📎 ' + String(o.n || '').slice(0, 80) + this.ru(': у собеседника старая версия программы, ему нужно обновиться', ': the sender must update the app')); }
       else if (!(size > 0 && size <= 4 * 1024 ** 3) || this.offers.length >= 20) this.files.reject(addr, f);
+      else if (o.vm && size <= VOICE_MAX && (!relay || (c && !c.implicit) || (o.vm.g && this.isMember(this.d.groups[String(o.vm.g)], addr)))) { this._quiet(o.vm.g ? gkey(String(o.vm.g)) : addr, addr); this.files.accept(addr, f, String(o.n || 'voice.m4a').slice(0, 80), size, { d: Math.min(600, Math.max(1, Math.round(Number(o.vm.d)) || 1)), l: lang(o.vm.l), ...(o.vm.g ? { g: String(o.vm.g).slice(0, 16) } : {}), ...extra(o.vm, addr) }); }      // голосовое принимаем без вопроса
       else { this.offers.push({ addr, f, name: String(o.n || 'file').slice(0, 80), size }); this.host.notify(this.title(addr), '📎 ' + String(o.n || '').slice(0, 80)); }
     } else if (FILE.has(t)) { if (t === 'fx') this.d.offers = this.offers.filter((x) => !(x.addr === addr && x.f === o.f)); this.files.handle(addr, o); if (t === 'fc' || t === 'fa') return; }
     else if (t === 'pq') { const p = this.pipes.get(addr); if (this.me < addr && !(p && (p.on || Date.now() - p.at < 8000))) { this.pipes.set(addr, { at: Date.now(), on: false }); this.host.signal({ pipe: addr, open: true }); } return; }
@@ -438,18 +568,19 @@ class Controller extends EventEmitter {
     this.d.reqs = this.d.reqs.filter((x) => implicit || x.a !== addr); if (old) Object.assign(this.d.contacts[addr], { w: old.w, rq: old.rq, ph: old.ph, pa: old.pa });
     this.store.save(); if (this.mesh) { if (this.wan) this.wan.sync(); this.mesh.pump(addr); this.mesh.refresh(); if (!implicit) this._requests(addr); } return true;
   }
-  _text(key, text) {
-    const x = String(text || '').trim().slice(0, 2000); if (!this.net || !x) return false;
+  _text(key, text, ex = {}) {
+    const x = String(text || '').trim().slice(0, 2000); if (!this.net || !x) return false; const i = newId(), w = { i, ...(ex.re ? { re: ex.re } : {}), ...(ex.fw ? { fw: 1 } : {}) };
     if (key.startsWith('g:')) {
       const g = this.d.groups[key.slice(2)]; if (!g) return false;
-      for (const a of this.others(g)) this._deliver(a, { t: 'gm', gid: g.id, x });
-      this._add(key, true, x);
-    } else { const ok = this._deliver(key, { t: 'chat', x }); if (!ok) return false; this._add(key, true, x, typeof ok === 'string' ? ok : ''); }
+      for (const a of this.others(g)) this._deliver(a, { t: 'gm', gid: g.id, x, ...w });
+      this._add(key, true, x, '', '', w);
+    } else { const ok = this._deliver(key, { t: 'chat', x, ...w }); if (!ok) return false; this._add(key, true, x, typeof ok === 'string' ? ok : '', '', w); }
+    this.tyAt.delete(key);
     this.push(); return true;
   }
   /** Команды от окна. */
   cmd(name, a) {
-    const n = this.net;
+    const n = this.net; if (this.locked && !WHEN_LOCKED.has(name)) return false;
     switch (name) {
       case 'state': return this.snapshot();
       case 'start': this.start(a.nick); return true;
@@ -463,7 +594,21 @@ class Controller extends EventEmitter {
       case 'wake': { if (!n) return false; const ad = String(a.addr || ''); n.wake(String(a.id || ''), ad.slice(0, 8)); if (ad) { this.mesh._wrq(ad); this.mesh.refreshAll(); } return true; }      // позвать в разговор того, кто рядом, но ещё не подключён
       case 'sendAddr': if (n && a.obj && SIGNAL.has(a.obj.t)) return this._sendTo(String(a.addr), a.obj); return false;
       case 'voice': if (n) { const b = Buffer.from(a.data); if (b.length <= 2000) for (const x of (a.addrs || []).slice(0, 20)) { const id = this.directId(x); if (id) n.sendBin(id, Buffer.concat([Buffer.from([0x41]), b])); else this.mesh.sendAudio(x, b); } } return true;
-      case 'chat': return this._text(String(a.addr), a.text);
+      case 'chat': return this._text(String(a.addr), a.text, { re: a.re ? this._quote(String(a.addr), a.re) : null });
+      case 'sendVoice': return this.sendVoice(String(a.key), a.data, a.d, a.l, a.re ? this._quote(String(a.key), a.re) : null, a.ext);
+      case 'forward': return this.forward(String(a.key), a.t, a.to);
+      case 'search': return this.search(a.q, a.key ? String(a.key) : '');
+      case 'goto': { const k = String(a.key), l = this.d.chats[k] || [], n0 = l.findIndex((m) => (a.i ? m.i === a.i : m.t === a.t)); if (n0 < 0) return false; this.shown = { key: k, n: Math.max(200, l.length - n0 + 50) }; this.push(); return l[n0].t; }
+      case 'typing': this._tell(String(a.key), !!a.v); return true;
+      case 'translate': return this.translate(String(a.key), a.t, a.to);
+      case 'openTr': { const m = (this.d.chats[String(a.key)] || []).find((x) => x.t === a.t), x = m && (m.tx || (m.vm ? '' : this._bare(String(a.key), m))); if (!x || !this.host.openUrl) return false; this.host.openUrl('https://translate.google.com/?sl=auto&tl=' + (lang(a.to) || 'ru') + '&op=translate&text=' + encodeURIComponent(x.slice(0, 1500))); return true; }
+      case 'theme': if (THEMES.includes(a.theme)) { this.d.theme = a.theme; this.store.save(); this.push(); } return true;
+      case 'receipts': this.d.receipts = !!a.on; this.store.save(); this.push(); return true;
+      case 'setPin': return this.setPin(a.old, a.pin);
+      case 'lockMin': if ([0, 1, 5, 15, 60].includes(a.min)) { this.d.lockMin = a.min; this.store.save(); this.push(); } return true;
+      case 'lock': if (this.d.pin && !this.locked) { this.locked = true; this.push(); } return true;
+      case 'unlock': { const ok = this._pinOk(a.pin); if (ok) this.locked = false; this.push(); return ok; }
+      case 'resetAll': return this.resetAll();
       case 'sendShot': {                                                       // снимок с камеры: байты как их отдала камера
         const to = this._fileTo(String(a.key)), b = Buffer.from(a.data || []), ext = a.ext === 'png' ? 'png' : 'jpg'; if (!n || !to.length || !this.files || !b.length || b.length > 64 << 20) return false;
         const d = new Date(), z = (x) => String(x).padStart(2, '0'), dir = path.join(this.dir, 'shots'); fs.mkdirSync(dir, { recursive: true });
@@ -475,7 +620,7 @@ class Controller extends EventEmitter {
       case 'locSettings': if (this.host.openUrl) this.host.openUrl('ms-settings:privacy-location'); return true;
       case 'openMsg': { const m = (this.d.chats[String(a.key)] || []).find((x) => x.t === a.t && x.f); if (!m || !this.host.openFile || !fs.existsSync(m.f)) return false; this.host.openFile(m.f, IMG.test(m.f)); return true; }
       case 'older': { const k = String(a.key); this.shown = { key: k, n: (this.shown.key === k ? this.shown.n : 200) + 300 }; this.push(); return true; }
-      case 'read': if (this.shown.key !== a.key) this.shown = { key: '', n: 200 }; if (this.unread[a.key]) { delete this.unread[a.key]; this.push(); } return true;
+      case 'read': if (this.shown.key !== a.key) this.shown = { key: '', n: 200 }; this._read(String(a.key)); if (this.unread[a.key]) { delete this.unread[a.key]; this.push(); } return true;
       case 'createGroup': return this.createGroup(a.name, a.sel);
       case 'callGroup': return this.callGroup(a.gid ? String(a.gid) : '', a.sel);
       case 'tmpEnd': { const g = this.d.groups[String(a.gid)]; if (g && g.tmp) { delete this.d.groups[g.id]; this.push(); } return true; }
@@ -502,7 +647,7 @@ class Controller extends EventEmitter {
       case 'tun': if (n) for (const x of (a.addrs || []).slice(0, 20)) if (this.d.contacts[x]) this.tun.need(x); return true;      // с кем сейчас говорим голосом через интернет
       case 'full': if (this.host.full) this.host.full(!!a.on); return true;
       case 'screens': return this.host.screens ? this.host.screens() : [];
-      case 'pickScreen': if (this.host.pickScreen) this.host.pickScreen(String(a.id || '')); return true;
+      case 'pickScreen': return this.host.pickScreen ? this.host.pickScreen(String(a.id || ''), !!a.mute) || true : true;
       case 'inCall': if (this.host.power) this.host.power(!!a.on); return true;
       case 'noSleep': this.d.noSleep = !!a.on; if (this.host.power) this.host.power(); this.store.save(); this.push(); return true;
       case 'ringEnd': if (this.host.ringEnd) this.host.ringEnd(); return true;
@@ -535,6 +680,8 @@ class Controller extends EventEmitter {
       case 'relay': this.d.relay = !!a.on; if (this.mesh) { this.mesh.relay = this.net.relay = this.d.relay; this._gwTell(); } this.store.save(); this.push(); return true;
       case 'autostart': this.d.autostart = !!a.on; if (this.host.setAutostart) this.host.setAutostart(this.d.autostart); this.store.save(); this.push(); return true;
       case 'updateApp': if (this.updater) this.updater.start(); return true;
+      case 'refreshPin': this.push(); return true;
+      case 'copyText': this.host.copy(String(a.text || '').slice(0, 20000)); return true;
       case 'copyId': this.host.copy(this.myId()); return true;
       default: return false;
     }

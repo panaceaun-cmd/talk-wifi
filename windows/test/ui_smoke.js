@@ -20,7 +20,7 @@ const S = { lang: 'ru', nick: 'Алиса', started: true, encrypted: true, fp: 
   groups: [{ id: 'g1', name: 'Семья', members: [{ addr: 'me', name: 'Алиса', me: true, reach: 0 }, { addr: 'a1', name: 'Боб', reach: 0 }] }],
   calls: [{ key: 'a1', name: 'Боб', dir: 'miss', mode: 'v', t: 1, dur: 0 }, { key: 'g:g1', name: 'Семья', dir: 'out', mode: 'a', t: 2, dur: 65 }],
   chats: { a7: [{ m: false, x: '✅ кот.jpg', t: 9, f: 'x', u: 'file:///x' }], a1: [{ m: true, x: 'Привет', t: 1 }, { m: false, x: '<b>hi</b>', t: 2 }], a6: [{ m: false, x: '📍 https://x', t: 10, g: { lat: 39.889, lon: -0.085, acc: 12, raw: '📍 https://x' } }], a9: [{ m: true, x: 'потом', t: 3, mid: 'z', s: 'wait' }] }, verify: null, alert: null, counts: { a1: 900, a9: 1 }, names: { a7: 'Ушедший' }, version: '0.15.1', update: { s: 'idle', version: '0.15.1', newVersion: '', pct: 0, err: '' }, trusted: [{ nick: 'Боб', fp: 'AAAA BBBB CCCC DDDD' }] };
-for (const f of ['voice.js', 'pipe.js', 'vq.js', 'calls.js', 'app.js']) vm.runInContext(fs.readFileSync(path.join(__dirname, '../renderer', f), 'utf8'), sandbox);
+for (const f of ['voice.js', 'pipe.js', 'vq.js', 'calls.js', 'msgs.js', 'app.js']) vm.runInContext(fs.readFileSync(path.join(__dirname, '../renderer', f), 'utf8'), sandbox);
 const texts = () => { const o = []; (function w(x) { if (!x) return; if (x.text) o.push(x.text); (x.children || []).forEach(w); })(byId.app); return o; };
 const need = (s, where) => { if (!texts().some((x) => x.includes(s))) throw new Error(`«${where}»: нет текста «${s}»`); };
 const run = (c) => vm.runInContext(c, sandbox);
@@ -37,7 +37,7 @@ const run = (c) => vm.runInContext(c, sandbox);
   }
   stateCb(S); need('Роутер 192.168.1.1', 'полоса'); need('через Боб', 'полоса: ретранслятор'); run('ui.links = true; render();'); need('через роутер', 'путь'); need('интернет соседа', 'путь'); need('без роутера', 'путь'); run('ui.links = false; render();'); console.log('OK полоса связи');
   const T = run('T'), a = Object.keys(T.ru), b = Object.keys(T.en); const miss = a.filter((k) => !b.includes(k)).concat(b.filter((k) => !a.includes(k))); if (miss.length) throw new Error('нет перевода: ' + miss);
-  const src = ['calls.js', 'app.js'].map((f) => fs.readFileSync(path.join(__dirname, '../renderer', f), 'utf8')).join('\n'); for (const m of src.matchAll(/\bt\('(\w+)'\)/g)) if (!T.ru[m[1]]) throw new Error('нет текста для ключа ' + m[1]);
+  const src = ['calls.js', 'msgs.js', 'app.js'].map((f) => fs.readFileSync(path.join(__dirname, '../renderer', f), 'utf8')).join('\n'); for (const m of src.matchAll(/\bt\('(\w+)'\)/g)) if (!T.ru[m[1]]) throw new Error('нет текста для ключа ' + m[1]);
   console.log('OK вкладки, чаты, диалоги, переводы RU/EN');
   for (const v of [{ verify: { id: 'L:1', name: 'Боб', digits: '1234' } }, { alert: 'Мошенник' }, { offer: { id: 'L:1', f: 'x', name: 'f.pdf', size: 5e6, from: 'Боб' } }, { request: { a: 'x', n: 'Гость', fp: 'AAAA' } }, { started: false }]) stateCb({ ...S, ...v });
   run('ui.tab = 3; render();');

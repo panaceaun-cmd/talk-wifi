@@ -28,6 +28,8 @@ class Store {
     this.data.chats = { ...chats, ...old };
   }
   _write(file, buf) { fs.mkdirSync(path.dirname(file), { recursive: true }); const tmp = file + '.tmp'; fs.writeFileSync(tmp, buf); fs.renameSync(tmp, file); }
+  /** Изменилось сообщение в середине переписки: записать её заново. */
+  touch(k) { if (this.saved.has(k)) this.saved.set(k, ''); }
   save() {
     clearTimeout(this.timer);
     this.timer = setTimeout(() => this.flush(), 300);

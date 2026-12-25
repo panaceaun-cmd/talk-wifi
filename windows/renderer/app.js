@@ -187,8 +187,9 @@ nodirect: "Could not connect directly: the network of one of you does not allow 
     relay: 'Work as a relay', relayinfo: 'This computer forwards other people\'s encrypted packets so messages and calls reach farther, and shares the app\'s internet connection with nearby devices that have none. It cannot read them.', relayed: 'Relayed through you, KB', auto: 'Start with Windows (icon near the clock)', nosleep: 'Keep the computer awake while plugged in (a sleeping one cannot take calls)', trayinfo: 'Closing the window hides it to the icon near the clock: calls and messages keep arriving. To exit, right-click the icon → Quit.', quit: '⏻ Go offline' },
 };
 
+for (const l of ['ru', 'en']) Object.assign(T[l], T_MSG[l]);
 let S = null, lastJson = '', photos = {}, photoVer = -1;
-const ui = { links: false, toast: '', toastT: 0, addedT: 0, find: '', findMsg: '', prof: false, profNick: '', profPh: '', profErr: false, tab: 0, chat: null, draft: '', add: false, paste: '', addErr: false, edit: null, editName: '', wipe: null, menu: false, refreshing: false, remember: true, confirmClear: false, newg: false, gname: '', att: false, sel: new Set(), micErr: false, dial: '', dialMsg: '', myph: null, myphErr: false, editPh: '', phErr: false };
+const ui = { re: null, mm: 0, fw: null, tr: null, pin: null, sOn: false, sq: '', shits: [], si: 0, mhits: [], hit: 0, jump: 0, links: false, toast: '', toastT: 0, addedT: 0, find: '', findMsg: '', prof: false, profNick: '', profPh: '', profErr: false, tab: 0, chat: null, draft: '', add: false, paste: '', addErr: false, edit: null, editName: '', wipe: null, menu: false, refreshing: false, remember: true, confirmClear: false, newg: false, gname: '', att: false, sel: new Set(), micErr: false, dial: '', dialMsg: '', myph: null, myphErr: false, editPh: '', phErr: false };
 const t = (k) => (T[S ? S.lang : 'ru'][k]) || k;
 
 function h(tag, props, ...kids) {
@@ -222,13 +223,13 @@ const fmtDate = (ts) => new Date(ts).toLocaleString([], { day: '2-digit', month:
 const badge = (key) => (S.unread[key] ? h('span', { class: 'badge' }, S.unread[key]) : null);
 const sizeOf = (n) => (n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB');
 function avatar(addr, name, cls) { const x = photos[addr]; return x ? h('img', { class: 'avatar ' + (cls || ''), src: x, alt: '' }) : h('div', { class: 'avatar ' + (cls || '') }, (name || '?').slice(0, 1).toUpperCase()); }
-function openChat(key) { ui.chat = key; ui.draft = ''; ui.menu = ui.att = false; cmd('read', { key }); render(); const d = document.getElementById('draft'); if (d) d.focus(); }
+function openChat(key) { ui.chat = key; ui.draft = ''; ui.re = null; ui.mm = 0; ui.sOn = false; ui.sq = ''; ui.shits = []; ui.hit = 0; ui.jump = 0; ui.menu = ui.att = false; cmd('read', { key }); render(); const d = document.getElementById('draft'); if (d) d.focus(); }
 
 /* ---------- вид ---------- */
 function banner() {
   return h('div', { id: 'banner' },
     h('div', { class: 'top' }, h('img', { class: 'logo', src: 'logo.png', alt: 'Panacea Universal' }), h('div', { class: 'mid' }, h('img', { class: 'art', src: 'banner.jpg', alt: 'Talk Wi-Fi' }))),
-    S.started ? meBar() : null, S.started ? linkBar() : null,
+    S.started && !S.locked ? meBar() : null, S.started && !S.locked ? linkBar() : null,
     h('div', { class: 'strip' }, h('div', { class: 'tag' }, t('tagline')), h('button', { class: 'lang', onclick: () => cmd('lang', { lang: S.lang === 'ru' ? 'en' : 'ru' }) }, S.lang === 'ru' ? 'EN' : 'RU')));
 }
 /** Полоса на всю ширину: каким путём мы связаны. В разговоре и в открытой переписке — путь до этого человека, иначе — общая картина (нажмите — путь до каждого). */
@@ -257,13 +258,13 @@ function linkRow(a) {
 /** Под торговой маркой: поиск по номеру (или имени) и профиль — аватарка с ником. */
 function meBar() {
   const q = ui.find.trim().toLowerCase(), dg = q.replace(/\D/g, ''), hits = q ? S.contacts.filter((c) => c.name.toLowerCase().includes(q) || (dg.length > 2 && (c.phone || '').replace(/\D/g, '').includes(dg.replace(/^0+/, '')))).slice(0, 6) : [];
-  return h('div', { class: 'mebar' }, h('div', { class: 'find' }, h('input', { type: 'tel', id: 'find', maxlength: 24, placeholder: '🔍 ' + t('findH'), value: ui.find, oninput: (e) => { ui.find = e.target.value; ui.findMsg = ''; render(); }, onkeydown: (e) => { if (e.key === 'Enter') findNumber(); if (e.key === 'Escape') { ui.find = ''; ui.findMsg = ''; render(); } } }),
+  return h('div', { class: 'mebar' }, h('div', { class: 'find' }, h('input', { type: 'text', id: 'find', maxlength: 60, placeholder: '🔍 ' + t('findAll'), value: ui.find, oninput: (e) => { ui.find = e.target.value; ui.findMsg = ''; findMsgs(ui.find, ''); render(); }, onkeydown: (e) => { if (e.key === 'Enter') findNumber(); if (e.key === 'Escape') { ui.find = ''; ui.findMsg = ''; render(); } } }),
     btn(t('findGo'), 'green', findNumber, { cls: 'small' }),
-    hits.length || ui.findMsg ? h('div', { class: 'found' }, hits.map((c) => h('div', { class: 'card click', onclick: () => { ui.find = ''; openChat(c.addr); } }, face(c.addr, c.name, c.online), h('div', { class: 'grow' }, h('div', { class: 'nm' }, c.name), h('div', { class: 'sub' }, c.phone || reachText(c))))), ui.findMsg ? h('p', { class: 'note', id: 'findMsg' }, ui.findMsg) : null) : null),
+    hits.length || ui.findMsg || (q.length > 1 && ui.mhits.length) ? h('div', { class: 'found' }, q.length > 1 && ui.mhits.length ? [h('div', { class: 'note' }, '💬 ' + t('fHits') + ': ' + ui.mhits.length), ui.mhits.slice(0, 30).map((m) => h('div', { class: 'card click mhit', onclick: () => { ui.find = ''; ui.mhits = []; openChat(m.key); ui.hit = m.t; jumpTo(m.key, { t: m.t }); } }, h('div', { class: 'grow', style: 'min-width:0' }, h('div', { class: 'nm' }, nameOf(m.key)), h('div', { class: 'sub last' }, (m.m ? t('you') + ': ' : '') + m.x + (m.tx ? ' · ' + m.tx : ''))), h('div', { class: 'when' }, dayOf(m.t) === dayOf(Date.now()) ? fmtTime(m.t) : dayName(m.t))))] : null, hits.map((c) => h('div', { class: 'card click', onclick: () => { ui.find = ''; openChat(c.addr); } }, face(c.addr, c.name, c.online), h('div', { class: 'grow' }, h('div', { class: 'nm' }, c.name), h('div', { class: 'sub' }, c.phone || reachText(c))))), ui.findMsg ? h('p', { class: 'note', id: 'findMsg' }, ui.findMsg) : null) : null),
     h('button', { class: 'me', id: 'me', title: t('prof'), onclick: () => { ui.prof = true; ui.profNick = S.nick; ui.profPh = S.phone; ui.phErr = false; render(); } }, avatar(S.me, S.nick), h('span', { class: 'nm' }, S.nick), h('span', null, '✏')));
 }
 async function findNumber() {
-  if (!ui.find.trim()) return; const r = await cmd('dial', { text: ui.find, mode: '' }); ui.findMsg = '';
+  if (!ui.find.trim()) return; if (/[^\d\s+()-]/.test(ui.find)) { ui.findMsg = ui.mhits.length || S.contacts.some((c) => c.name.toLowerCase().includes(ui.find.trim().toLowerCase())) ? '' : t('fNone'); render(); return; } const r = await cmd('dial', { text: ui.find, mode: '' }); ui.findMsg = '';
   if (r && r.addr) { ui.find = ''; openChat(r.addr); return; } if (r && r.err) ui.findMsg = t('d' + r.err); else if (r && r.wait) { ui.findMsg = '🔎 ' + t('dwait') + ' ' + r.wait + '. ' + t('findW'); ui.find = ''; }
   render();
 }
@@ -300,7 +301,7 @@ function nearTab() {
   const row = (k) => {
     const m = last(k), g = isG(k) ? groupBy(k) : null, link = g ? null : linkTo(k), on = g ? g.members.some((x) => !x.me && x.reach >= 0) : !!link;
     return h('div', { class: 'card click chatrow', onclick: () => openChat(k) }, g ? h('div', { class: 'face' }, h('div', { class: 'avatar' }, '👥'), h('i', { class: 'dot' + (on ? ' on' : '') })) : face(k, nameOf(k), on),
-      h('div', { class: 'grow', style: 'min-width:0' }, h('div', { class: 'nm' }, g ? g.name : nameOf(k)), h('div', { class: 'sub last' }, m ? (m.m ? (m.s ? MARK[m.s].trim() + ' ' : '') + t('you') + ': ' : '') + plain(m) : g ? g.members.map((x) => x.name).join(', ') : '')),
+      h('div', { class: 'grow', style: 'min-width:0' }, h('div', { class: 'nm' }, g ? g.name : nameOf(k)), h('div', { class: 'sub last' + (typingText(k) ? ' typing' : '') }, typingText(k) ? typingText(k) : m ? (m.m ? (m.s ? MARK[m.s].trim() + ' ' : '') + t('you') + ': ' : '') + plain(m) : g ? g.members.map((x) => x.name).join(', ') : '')),
       h('div', { class: 'when' }, m ? (dayOf(m.t) === dayOf(Date.now()) ? fmtTime(m.t) : dayName(m.t)) : '', badge(k)),
       g ? callPic('a', (e) => { e.stopPropagation(); ringGroup(g.id, 'a'); }, { disabled: !on || !!call }) : callPic('a', (e) => { e.stopPropagation(); const l = linkTo(k); if (l) ring(k, l.id, nameOf(k), 'a'); }, { disabled: !link || !!call }));
   };
@@ -371,6 +372,7 @@ function moreTab() {
     h('h3', null, t('upd_title')), h('p', { class: 'note' }, t('upd_ver') + ': ' + (S.version || '')), status ? h('p', { class: 'note' }, status) : null,
     btn('🔄 ' + (u.s === 'ready' ? t('upd_restart') : t('upd_btn')), 'green', () => cmd('updateApp'), { cls: 'big', disabled: ['checking', 'downloading', 'dev'].includes(u.s) }),
     h('hr'), h('h3', null, '📱 ' + t('myph')), h('div', { class: 'row' }, h('input', { type: 'tel', id: 'myph', class: 'grow', maxlength: 24, placeholder: t('dialH'), value: ui.myph === null ? S.phone : ui.myph, oninput: (e) => { ui.myph = e.target.value; } }), btn(t('save'), 'green', async () => { ui.myphErr = !(await cmd('setPhone', { text: ui.myph === null ? S.phone : ui.myph })); if (!ui.myphErr) ui.myph = null; render(); }, { cls: 'small' })), ui.myphErr ? h('p', { class: 'note', style: 'color:#b00020' }, t('dbad')) : null, h('p', { class: 'note' }, t('myphinfo')),
+    lookSettings(),
     h('hr'), check(t('auto'), S.autostart, (on) => cmd('autostart', { on })), check(t('nosleep'), S.noSleep, (on) => cmd('noSleep', { on })), h('p', { class: 'note' }, t('trayinfo')),
     check(t('inet'), S.inet, (on) => cmd('inet', { on })), h('p', { class: 'note' }, t('inetinfo')), S.inet ? h('p', { class: 'note', id: 'inetState' }, S.inetUp ? t('inet_on') : t('inet_off')) : null,
     check(t('relay'), S.relay, (on) => cmd('relay', { on })), h('p', { class: 'note' }, t('relayinfo') + ' ' + t('relayed') + ': ' + S.relayKb), btn(t('openf'), 'light', () => cmd('openFolder')),
@@ -379,30 +381,33 @@ function moreTab() {
     S.trusted.length ? S.trusted.map((x) => h('div', { class: 'row' }, h('span', { class: 'grow note' }, x.nick + ' · ' + x.fp), pic('delete_s', t('pdel'), () => cmd('forgetTrust', { nick: x.nick })))) : h('p', { class: 'note' }, t('none')),
     h('div', { class: 'row', style: 'margin-top:10px' }, btn(t('clear'), 'light', () => { ui.confirmClear = true; render(); }), btn(t('quit'), 'red', () => { if (call) endCall(true); cmd('stop'); }))));
 }
-const MARK = { ok: ' ✓', wait: ' ⏳', fail: ' ✗' };
+const MARK = { ok: ' ✓', wait: ' ⏳', fail: ' ✗', read: ' ✓✓' };
 function chatView() {
   const key = ui.chat, grp = isG(key) ? groupBy(key) : null, c = contact(key), link = grp ? null : linkTo(key), msgs = S.chats[key] || [];
   const online = grp ? grp.members.some((m) => !m.me && m.reach >= 0) : !!link;
   const can = !!grp || online || !!(c && c.later);
-  const send = () => { const el = document.getElementById('draft'); const x = ui.draft.trim(); if (x && can) { cmd('chat', { addr: key, text: x }); ui.draft = ''; if (el) el.value = ''; } };
+  const send = () => { const el = document.getElementById('draft'); const x = ui.draft.trim(); if (x && can) { cmd('chat', { addr: key, text: x, ...(ui.re ? { re: ui.re.t } : {}) }); ui.draft = ''; ui.re = null; if (el) el.value = ''; render(); } };
   const item = (label, kind, f) => btn(label, kind, () => { ui.menu = false; f(); render(); });
   return h('div', { class: 'body' },
-    h('div', { class: 'row' }, btn('←', 'light', () => { ui.chat = null; ui.menu = false; render(); }, { cls: 'small' }), c ? avatar(key, c.name) : null, h('div', { class: 'grow', style: 'min-width:0' }, h('h3', { class: 'nm' }, nameOf(key)), grp ? h('div', { class: 'note' }, grp.members.map((m) => m.name + (m.me || m.reach >= 0 ? ' 🟢' : '')).join(', ')) : null),
+    h('div', { class: 'row' }, btn('←', 'light', () => { ui.chat = null; ui.menu = false; render(); }, { cls: 'small' }), c ? avatar(key, c.name) : null, h('div', { class: 'grow', style: 'min-width:0' }, h('h3', { class: 'nm' }, nameOf(key)), typingText(key) ? h('div', { class: 'note typing', id: 'typing' }, typingText(key)) : null, grp ? h('div', { class: 'note' }, grp.members.map((m) => m.name + (m.me || m.reach >= 0 ? ' 🟢' : '')).join(', ')) : null),
       grp ? ['a', 'w', 'v'].map((m) => callPic(m, () => ringGroup(grp.id, m), { disabled: !online || !!call })) : callButtons(key, link, nameOf(key)),
-      h('div', { style: 'position:relative' }, btn('⋮', 'light', () => { ui.menu = !ui.menu; render(); }, { cls: 'small' }),
+      btn('🔍', 'light', () => { ui.sOn = !ui.sOn; ui.hit = 0; render(); if (ui.sOn) document.getElementById('sq').focus(); }, { cls: 'small', title: t('findIn') }), h('div', { style: 'position:relative' }, btn('⋮', 'light', () => { ui.menu = !ui.menu; render(); }, { cls: 'small' }),
         ui.menu ? h('div', { class: 'menu' },
           !c && link ? item(t('tocon'), 'orange', () => cmd('addContactNearby', { id: link.id })) : null,
           item(grp ? t('delg') : t('delme'), 'light', () => { ui.wipe = { addr: key, both: false }; }),
           grp ? null : item(t('delboth'), 'light', () => { ui.wipe = { addr: key, both: true }; })) : null)),
+    ui.sOn ? chatSearch(key) : null,
     link && link.reach > 0 ? h('div', { class: 'note' }, reachText(link)) : null,
     online ? null : h('div', { class: 'note', style: 'color:#b00020;font-weight:700' }, can ? t('queued') : c ? t('nokey') : t('offline')),
     h('div', { class: 'msgs', id: 'msgs' }, (S.counts[key] || 0) > msgs.length ? btn(t('older'), 'light', () => cmd('older', { key }), { cls: 'small older' }) : null,
       msgs.map((m, i) => [!i || dayOf(m.t) !== dayOf(msgs[i - 1].t) ? h('div', { class: 'day' }, dayName(m.t)) : null,
-        h('div', { class: 'm' + (m.m ? ' me' : '') + (m.f ? ' click' : ''), onclick: m.f ? () => cmd('openMsg', { key, t: m.t }) : null }, m.u ? h('img', { class: 'pic', src: m.u, alt: '', onerror: (e) => e.target.remove() }) : null, plain(m), m.g ? placeCard(m.g) : null, h('small', null, fmtTime(m.t) + (m.s ? MARK[m.s] : '')))])),
+        msgView(key, m)])),
     S.progress.filter((p) => p.addr === key || (grp && grp.members.some((m) => m.addr === p.addr))).map((p) => h('div', { class: 'note file' }, h('div', { class: 'row' }, h('span', { class: 'grow' }, (p.mine ? '📤 ' : '📥 ') + p.name + ' · ' + p.pct + '%' + (p.st === 'go' ? '' : ' · ' + t('f_' + p.st))), btn('✖', 'light', () => cmd('fileCancel', { key: p.key }), { cls: 'small', title: t('f_cancel') })), h('progress', { max: 100, value: p.pct, style: 'width:100%' }))),
-    h('div', { class: 'row' }, h('div', { style: 'position:relative' }, btn('📎', 'light', () => { ui.att = !ui.att; render(); }, { disabled: !can }), ui.att ? h('div', { class: 'menu up' }, btn(t('attShot'), 'light', () => { ui.att = false; render(); takeShot(key); }), btn(t('attPlace'), 'light', () => { ui.att = false; render(); sharePlace(key); }), btn(t('attFile'), 'light', () => { ui.att = false; render(); cmd('pickFile', { key }); })) : null),
+    ui.re ? h('div', { class: 'rebar', id: 'rebar' }, h('div', { class: 'quote grow' }, h('b', null, ui.re.m ? t('you') : isG(key) ? ui.re.x.split(': ')[0] : nameOf(key)), h('span', null, bare(ui.re, key).slice(0, 120))), btn('✖', 'light', () => { ui.re = null; render(); }, { cls: 'small' })) : null,
+    h('div', { class: 'row' }, rec && rec.key === key ? h('div', { class: 'recbar grow' + (rec.off ? ' off' : ''), id: 'recbar' }, h('b', null, '🔴 '), h('b', { id: 'recT' }, mmss((Date.now() - rec.t) / 1000)), h('span', null, rec.off ? t('recOff') : t('recNow')), h('small', null, rec.off ? '' : t('recNo'))) : [h('div', { style: 'position:relative' }, btn('📎', 'light', () => { ui.att = !ui.att; render(); }, { disabled: !can }), ui.att ? h('div', { class: 'menu up' }, btn(t('attShot'), 'light', () => { ui.att = false; render(); takeShot(key); }), btn(t('attPlace'), 'light', () => { ui.att = false; render(); sharePlace(key); }), btn(t('attFile'), 'light', () => { ui.att = false; render(); cmd('pickFile', { key }); })) : null),
       h('input', { type: 'text', id: 'draft', class: 'grow', maxlength: 2000, placeholder: t('msg'), value: ui.draft, disabled: !can,
-        oninput: (e) => { ui.draft = e.target.value; }, onkeydown: (e) => { if (e.key === 'Enter' && !e.isComposing) send(); } }), btn(t('send'), 'green', send, { disabled: !can })));
+        oninput: (e) => { const was = !ui.draft; ui.draft = e.target.value; if (ui.draft.trim()) cmd('typing', { key }); if (was !== !ui.draft) render(); }, onkeydown: (e) => { if (e.key === 'Enter' && !e.isComposing) send(); if (e.key === 'Escape' && ui.re) { ui.re = null; render(); } } })],
+      ui.draft.trim() && !rec ? btn(t('send'), 'green', send, { disabled: !can }) : h('button', { class: 'btn green mic', id: 'bRec', title: t('recTip'), 'aria-label': t('recTip'), disabled: !can || !!call, onpointerdown: (e) => { e.preventDefault(); recStart(key, e); } }, '🎤')));
 }
 /** Важное окно должно быть видно и поверх экрана разговора. */
 function topmost(d) { d.className = 'overlay over'; return d; }
@@ -418,6 +423,7 @@ function dialogs() {
   const out = [], close = (k, v) => () => { ui[k] = v; render(); };
   if (ui.wipe) { const g = isG(ui.wipe.addr); out.push(dialog(g ? t('delg') : ui.wipe.both ? t('delboth') : t('delme'), h('p', null, g ? t('dqg') : ui.wipe.both ? t('dq2') : t('dq1')),
     [btn(t('cancel'), 'light', close('wipe', null)), btn(t('yes'), 'green', () => { const w = ui.wipe; ui.wipe = null; ui.chat = null; if (g) cmd('deleteGroup', { gid: w.addr.slice(2) }); else cmd('wipe', w); render(); })])); }
+  msgDialogs(out);
   if (ui.confirmClear) out.push(dialog(t('clear'), h('p', null, t('clq')), [btn(t('cancel'), 'light', close('confirmClear', false)), btn(t('yes'), 'green', () => { ui.confirmClear = false; cmd('clearAll'); render(); })]));
   if (ui.newg) {
     const c = S.contacts.map((x) => [x.addr, x.name]).concat(S.peers.filter((p) => p.connected && p.addr && !p.isContact).map((p) => [p.addr, p.name]));
@@ -468,12 +474,13 @@ function dialogs() {
 }
 function render() {
   if (!S) return;
-  const root = document.getElementById('app');
+  const root = document.getElementById('app'); applyTheme();
   const act = document.activeElement; const keep = act && act.id; const pos = act && act.selectionStart;
   const pg = document.scrollingElement, top = pg && root.dataset.tab === (ui.chat ? 'chat' : String(ui.tab)) ? pg.scrollTop : 0;
   const om = document.getElementById('msgs'), stick = !om || om.dataset.key !== ui.chat || om.scrollHeight - om.scrollTop - om.clientHeight < 60, mtop = om ? om.scrollTop : 0, mh = om ? om.scrollHeight : 0, mfirst = om ? om.dataset.first : ''; const st2 = document.getElementById('strip2'), sleft = st2 && st2.scrollLeft;
   const kids = [banner()]; if (ui.toast) kids.push(h('div', { id: 'toast', onclick: () => { ui.toast = ''; render(); } }, ui.toast));
-  if (!S.started) kids.push(loginView());
+  if (S.locked) kids.push(lockView());
+  else if (!S.started) kids.push(loginView());
   else if (ui.chat) kids.push(chatView());
   else {
     const body = h('div', { class: 'body' }, tabsBar());
@@ -483,8 +490,8 @@ function render() {
     kids.push(body);
   }
   root.className = S.started && ui.chat ? 'inchat' : 'page';                       // вкладки: вся страница прокручивается целиком, вместе с шапкой
-  root.replaceChildren(...kids, ...dialogs());
-  const m = document.getElementById('msgs'); if (m) { const f = String(((S.chats[ui.chat] || [])[0] || {}).t || ''); m.dataset.key = ui.chat; m.dataset.first = f; m.scrollTop = stick ? m.scrollHeight : f !== mfirst ? mtop + m.scrollHeight - mh : mtop; }      // подгрузили раньше — остаёмся на том же месте
+  root.replaceChildren(...kids, ...(S.locked ? dialogs().filter((d) => d.classList.contains('over')) : dialogs()));
+  const m = document.getElementById('msgs'); if (m) { const f = String(((S.chats[ui.chat] || [])[0] || {}).t || ''); m.dataset.key = ui.chat; m.dataset.first = f; m.scrollTop = stick ? m.scrollHeight : f !== mfirst ? mtop + m.scrollHeight - mh : mtop; if (ui.jump) { const e = m.querySelector(`[data-t="${ui.jump}"]`); if (e) { ui.jump = 0; e.scrollIntoView({ block: 'center' }); } } }      // подгрузили раньше — остаёмся на том же месте
   const s2 = document.getElementById('strip2'); if (s2 && s2.dataset && sleft) s2.scrollLeft = sleft;
   if (keep) { const el = document.getElementById(keep); if (el) { el.focus({ preventScroll: true }); try { el.setSelectionRange(pos, pos); } catch (e) { /* не текстовое поле */ } } }
   root.dataset.tab = ui.chat ? 'chat' : String(ui.tab); if (pg) pg.scrollTop = top;
@@ -494,6 +501,7 @@ function doRefresh() { ui.refreshing = true; render(); cmd('refresh'); setTimeou
 function onState(s) {
   const j = JSON.stringify(s); if (j === lastJson) return; lastJson = j; const first = !S; S = s;
   if (s.added && s.added.t !== ui.addedT) { ui.addedT = s.added.t; if (!first) { ui.add = false; ui.toast = '✅ ' + s.added.n + ' — ' + t('addedBoth'); clearTimeout(ui.toastT); ui.toastT = setTimeout(() => { ui.toast = ''; render(); }, 6000); } }
+  if (S.locked) Object.assign(ui, { find: '', mhits: [], shits: [], sq: '', draft: '', re: null, fw: null, tr: null, pin: null, chat: null, edit: null, prof: false, add: false, newg: false });
   if (!S.started || (ui.chat && isG(ui.chat) && !groupBy(ui.chat))) ui.chat = null;
   if (ui.chat && S.unread[ui.chat] && document.hasFocus()) cmd('read', { key: ui.chat });
   if (S.photoVer !== photoVer) { photoVer = S.photoVer; cmd('photos').then((p) => { photos = p || {}; render(); }); }
