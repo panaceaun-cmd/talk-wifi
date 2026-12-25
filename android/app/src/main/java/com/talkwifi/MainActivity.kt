@@ -770,7 +770,7 @@ val page = c.started && c.open == null                    // вкладки: в�
                     val ck = c.chatKey(id); var re by remember(id) { mutableStateOf<Msg?>(null) }; var fwd by remember(id) { mutableStateOf<Msg?>(null) }; var tr by remember(id) { mutableStateOf<Msg?>(null) }; var hit by remember(id) { mutableLongStateOf(0L) }
                     var sOn by remember(id) { mutableStateOf(false) }; var sq by remember(id) { mutableStateOf("") }; var si by remember(id) { mutableIntStateOf(0) }
                     val hits = remember(id, sq, msgs.size, sOn) { if (sOn) c.search(sq, ck).map { it.second.t } else emptyList() }
-                    LaunchedEffect(id, c.jump, msgs.size) { val j = c.jump; if (j > 0) { val i = msgs.indexOfFirst { it.t == j }; if (i >= 0) { first = false; hit = j; ls.scrollToItem(i, -200) }; c.jump = 0 } }
+                    LaunchedEffect(id, c.jump, msgs.size) { val j = c.jump; if (j > 0) { val i = msgs.indexOfFirst { it.t == j }; if (i >= 0) { first = false; hit = j; ls.scrollToItem(i, -ls.layoutInfo.viewportSize.height / 6) }; c.jump = 0 } }
                     LaunchedEffect(id, msgs.size, c.resumeTick, c.appVisible) { if (c.appVisible) c.read(ck); if (hit > 0 && msgs.lastOrNull()?.mine != true) { first = false; return@LaunchedEffect }; if (msgs.isNotEmpty() && c.jump == 0L) { if (first) ls.scrollToItem(msgs.size - 1) else ls.animateScrollToItem(msgs.size - 1) }; first = false }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         GButton({ c.open = null }, kind = GKind.Light, contentPadding = PaddingValues(12.dp, 6.dp)) { Text("←", fontSize = 18.sp) }
