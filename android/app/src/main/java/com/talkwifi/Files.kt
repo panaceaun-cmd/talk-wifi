@@ -18,7 +18,7 @@ import java.io.RandomAccessFile
 import java.security.SecureRandom
 
 /** Одна передача файла: для экрана и для докачки после перезапуска. */
-class Xfer(val f: String, val addr: String, val name: String, val size: Long, val mine: Boolean, val uri: String, val t: Long, val mt: Long = 0) {
+class Xfer(val f: String, val addr: String, val name: String, val size: Long, val mine: Boolean, val uri: String, val t: Long, val mt: Long = 0, val vm: JSONObject? = null) {      // vm — это голосовое сообщение
     @Volatile var pos = 0L                 // приём: записано байт; отправка: подтверждено получателем
     @Volatile var ok = !mine               // получатель согласился
     @Volatile var st = "wait"              // go — идёт, wait — ждём связь, ask — ждём согласия, big — ждём прямого пути
@@ -35,7 +35,8 @@ class Files(private val ctx: Context, private val main: Handler, private val hos
     interface Host {
         fun send(a: String, j: JSONObject): Boolean
         fun sure(a: String, j: JSONObject)                       // с доставкой «на потом»
-        fun way(a: String): String?                              // lan | pipe | null; только в главном потоке
+        fun way(a: String, voice: Boolean): String?              // lan | pipe | hop | null; только в главном потоке
+        fun voice(ev: String, x: Xfer, uri: String)              // голосовое: in — пришло, ok — дошло, fail — не дошло
         fun chunk(a: String, way: String, j: JSONObject): Boolean   // кусок файла: вызывается из потока отправки
         fun note(a: String, text: String, mine: Boolean, uri: String = "")
         fun changed(save: Boolean)
@@ -44,25 +45,26 @@ class Files(private val ctx: Context, private val main: Handler, private val hos
         const val MAX = 4L * 1024 * 1024 * 1024; const val SLOW_MAX = 25L * 1024 * 1024; const val MONTH = 30L * 24 * 3600 * 1000
         var ASK = 5000L
         /** Путь → размер куска, сколько байт может быть «в дороге», сколько кусков подряд, пауза. wan — через общедоступный узел: бережно. */
-        private val WAY = mapOf("lan" to longArrayOf(16384, 2L shl 20, 4, 10), "pipe" to longArrayOf(16384, 1L shl 20, 4, 10))
+        private val WAY = mapOf("lan" to longArrayOf(16384, 2L shl 20, 4, 10), "pipe" to longArrayOf(16384, 1L shl 20, 4, 10), "hop" to longArrayOf(8192, 65536, 1, 40))      // hop — по цепочке устройств, только голосовые
     }
     val outs = LinkedHashMap<String, Xfer>(); val ins = LinkedHashMap<String, Xfer>(); private val done = LinkedHashSet<String>()
     private class Job(@Volatile var off: Long) { @Volatile var tick = System.currentTimeMillis() }
     private val ways = java.util.concurrent.ConcurrentHashMap<String, String>()        // путь к каждому получателю: для потоков отправки
-    private fun look(a: String) { val w = host.way(a); if (w == null) ways.remove(a) else ways[a] = w }
+    private fun look(x: Xfer) { val w = host.way(x.addr, x.vm != null); if (w == null) ways.remove(x.key) else ways[x.key] = w }
     private val jobs = java.util.concurrent.ConcurrentHashMap<String, Job>()
     private fun now() = System.currentTimeMillis()
+    private fun say(x: Xfer, text: String, ev: String = "", uri: String = "") { if (x.vm == null) host.note(x.addr, text, x.mine, uri) else if (ev.isNotEmpty()) host.voice(ev, x, uri) }
     private fun dir() = File(ctx.filesDir, "parts").apply { mkdirs() }
     private fun part(x: Xfer) = File(dir(), x.addr.take(16) + "_" + x.f)
     fun list(): List<Xfer> = outs.values.toList() + ins.values.toList()
     fun pct(x: Xfer) = minOf(99, (x.pos * 100 / x.size).toInt())
     fun st(x: Xfer) = if (x.mine && !x.ok) "ask" else x.st
 
-    fun save(): JSONObject = JSONObject().put("x", JSONArray(list().map { JSONObject().put("f", it.f).put("a", it.addr).put("n", it.name).put("s", it.size).put("m", it.mine).put("u", it.uri).put("t", it.t).put("k", it.ok).put("z", it.mt) })).put("d", JSONArray(done.toList().takeLast(300)))
+    fun save(): JSONObject = JSONObject().put("x", JSONArray(list().map { JSONObject().put("f", it.f).put("a", it.addr).put("n", it.name).put("s", it.size).put("m", it.mine).put("u", it.uri).put("t", it.t).put("k", it.ok).put("z", it.mt).apply { it.vm?.let { v -> put("v", v) } } })).put("d", JSONArray(done.toList().takeLast(300)))
     fun load(o: JSONObject?) {
         o?.optJSONArray("d")?.let { d -> for (i in 0 until d.length()) done.add(d.getString(i)) }
         o?.optJSONArray("x")?.let { a -> for (i in 0 until a.length()) { val j = a.getJSONObject(i)
-            val x = Xfer(j.getString("f"), j.getString("a"), j.getString("n"), j.getLong("s"), j.getBoolean("m"), j.optString("u"), j.getLong("t"), j.optLong("z")); x.ok = j.optBoolean("k")
+            val x = Xfer(j.getString("f"), j.getString("a"), j.getString("n"), j.getLong("s"), j.getBoolean("m"), j.optString("u"), j.getLong("t"), j.optLong("z"), j.optJSONObject("v")); x.ok = j.optBoolean("k")
             if (now() - x.t > MONTH) { if (!x.mine) part(x).delete(); continue }
             if (x.mine) outs[x.key] = x else {                  // телефон могли выключить внезапно: последние 256 КБ скачиваем ещё раз
                 try { RandomAccessFile(part(x), "rw").use { r -> val n = maxOf(0L, r.length() - 262144); r.setLength(n); x.pos = n } } catch (e: Exception) { x.pos = 0 }
@@ -86,16 +88,16 @@ class Files(private val ctx: Context, private val main: Handler, private val hos
     private fun safe(n: String) = n.substringAfterLast('/').substringAfterLast('\\')
         .filter { it !in "<>:\"|?*" && !it.isISOControl() && Character.getType(it) != Character.FORMAT.toInt() }.trim('.', ' ')          // имя как есть, кроме запрещённых знаков
         .let { if (it.length <= 150) it else { val e = if ('.' in it) "." + it.substringAfterLast('.').take(11) else ""; it.take(150 - e.length) + e } }.ifBlank { "file" }
-    private fun offerMsg(x: Xfer) = JSONObject().put("t", "fo").put("v", 2).put("f", x.f).put("n", x.name).put("s", x.size)
+    private fun offerMsg(x: Xfer) = JSONObject().put("t", "fo").put("v", 2).put("f", x.f).put("n", x.name).put("s", x.size).apply { x.vm?.let { put("vm", it) } }
 
     /** Предложить файл (получатель должен согласиться). */
-    fun offer(uri: Uri, addrs: List<String>) {
+    fun offer(uri: Uri, addrs: List<String>, vm: JSONObject? = null) {
         if (addrs.isEmpty()) return
         try { ctx.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (e: Exception) { }      // чтобы продолжить и после перезапуска
         val (n, size, mt) = try { meta(uri) } catch (e: Exception) { Triple("file", -1L, 0L) }; val name = safe(n)
         if (size <= 0 || size > MAX) { host.note(addrs.first(), "⚠ $name: max 4 GB", true); return }
         val f = ByteArray(6).also { SecureRandom().nextBytes(it) }.joinToString("") { "%02x".format(it) }
-        addrs.forEach { a -> val x = Xfer(f, a, name, size, true, uri.toString(), now(), mt); outs[x.key] = x; host.sure(a, offerMsg(x)); host.note(a, "📎 → $name", true, uri.toString()) }
+        addrs.forEach { a -> val x = Xfer(f, a, name, size, true, uri.toString(), now(), mt, vm); outs[x.key] = x; host.sure(a, offerMsg(x)); say(x, "📎 → $name", "", uri.toString()) }
         host.changed(true)
     }
     /** Получатель снова на связи: вдруг предложение до него не дошло. Повтор он узнает по номеру. */
@@ -103,14 +105,14 @@ class Files(private val ctx: Context, private val main: Handler, private val hos
     fun known(a: String, f: String) = "$a|$f" in ins || "$a|$f" in done
     fun reject(a: String, f: String) { finish("$a|$f"); host.sure(a, JSONObject().put("t", "fn").put("f", f)); host.changed(true) }
     /** Принять входящий файл: по окончании он окажется в «Загрузки/TalkWifi». */
-    fun accept(a: String, f: String, name: String, size: Long) {
+    fun accept(a: String, f: String, name: String, size: Long, vm: JSONObject? = null) {
         if (size <= 0 || size > MAX) return reject(a, f)
-        val x = Xfer(f, a, safe(name), size, false, "", now()); part(x).delete()
+        val x = Xfer(f, a, safe(name), size, false, "", now(), 0, vm); part(x).delete()
         if (dir().usableSpace < size + (20L shl 20)) { host.note(a, "⚠ ${x.name}: " + Notifs.s("nospace"), false); return reject(a, f) }
         ins[x.key] = x; ask(x, true); host.changed(true)
     }
     /** Кнопка ✖: отменить у обоих. */
-    fun cancel(x: Xfer) { host.sure(x.addr, JSONObject().put("t", "fx").put("f", x.f)); if (x.mine) outs.remove(x.key) else drop(x); host.note(x.addr, "✗ ${x.name}", x.mine); host.changed(true) }
+    fun cancel(x: Xfer) { host.sure(x.addr, JSONObject().put("t", "fx").put("f", x.f)); if (x.mine) outs.remove(x.key) else drop(x); say(x, "✗ ${x.name}", if (x.mine) "fail" else ""); host.changed(true) }
     private fun finish(key: String) { done.add(key); if (done.size > 300) done.remove(done.first()) }
     private fun close(x: Xfer) { try { x.raf?.close() } catch (e: Exception) { }; x.raf = null }
     private fun drop(x: Xfer) { x.ackT?.let { main.removeCallbacks(it) }; close(x); ins.remove(x.key); part(x).delete(); finish(x.key) }
@@ -118,13 +120,13 @@ class Files(private val ctx: Context, private val main: Handler, private val hos
 
     private fun ask(x: Xfer, now: Boolean) {
         val t = now(); if (!now && t - x.asked < ASK) return
-        val w = host.way(x.addr) ?: return state(x, "wait")
+        val w = host.way(x.addr, x.vm != null) ?: return state(x, "wait")
         if (w == "wan" && x.size - x.pos > SLOW_MAX) return state(x, "big")       // общедоступный узел не для больших файлов: ждём прямого пути
         x.asked = t; x.way = w; host.send(x.addr, JSONObject().put("t", "fy").put("f", x.f).put("o", x.pos))
     }
     private fun tick() {
-        val t = now(); jobs.keys.map { it.substringBefore('|') }.toSet().forEach { look(it) }
-        ins.values.toList().forEach { x -> val w = host.way(x.addr)
+        val t = now(); jobs.keys.forEach { k -> outs[k]?.let { look(it) } }
+        ins.values.toList().forEach { x -> val w = host.way(x.addr, x.vm != null)
             if (w == null) { state(x, "wait"); x.way = null } else if (w != x.way) ask(x, true)             // связь вернулась или нашёлся путь лучше — сразу продолжаем
             else if (t - x.last > ASK) { if (x.st == "go") state(x, "wait"); ask(x, false) } }
         outs.values.toList().forEach { x -> if (x.ok && x.pos >= x.size && !jobs.containsKey(x.key) && t - x.fin > ASK) { x.fin = t; host.send(x.addr, JSONObject().put("t", "fe").put("f", x.f)) } }   // не дождались «получено»
@@ -135,8 +137,8 @@ class Files(private val ctx: Context, private val main: Handler, private val hos
         when (t) {
             "fy" -> if (o == null) say("fx") else if (!m.has("o")) host.note(a, "⚠ ${o.name}: " + Notifs.s("oldver"), true) else { val p = m.getLong("o"); if (p in 0..o.size) { o.ok = true; start(o, p); host.changed(true) } }
             "fa" -> { val n = m.getLong("n"); if (o != null && n > o.pos && n <= o.size) { val was = pct(o); o.pos = n; if (pct(o) != was) host.changed(false) }; jobs[key]?.tick = now() }
-            "fd" -> if (o != null) { outs.remove(key); host.note(a, "✅ → ${o.name}", true); host.changed(true) }
-            "fn", "fx" -> (o ?: i)?.let { x -> if (x.mine) outs.remove(key) else drop(x); host.note(a, "✗ ${x.name}", x.mine); host.changed(true) }
+            "fd" -> if (o != null) { outs.remove(key); say(o, "✅ → ${o.name}", "ok"); host.changed(true) }
+            "fn", "fx" -> (o ?: i)?.let { x -> if (x.mine) outs.remove(key) else drop(x); say(x, "✗ ${x.name}", if (x.mine) "fail" else ""); host.changed(true) }
             "fc", "fe" -> {
                 if (i == null) { say(if (key in done) "fd" else "fx"); return }
                 if (t == "fe") { ask(i, false); return }
@@ -155,9 +157,14 @@ class Files(private val ctx: Context, private val main: Handler, private val hos
     private fun complete(a: String, x: Xfer) {
         x.ackT?.let { main.removeCallbacks(it) }; close(x); ins.remove(x.key); finish(x.key); host.send(a, JSONObject().put("t", "fd").put("f", x.f)); host.changed(true)
         Thread {
-            val p = part(x); var u = ""; val r = try { u = publish(p, x.name); p.delete(); "✅ ${x.name} → Downloads/TalkWifi" } catch (e: Exception) { "⚠ ✗ ${x.name}: ${e.message?.take(60)}" }
-            main.post { host.note(a, r, false, u) }
+            val p = part(x); var u = ""; val r = try { if (x.vm != null) { u = keep(p, x.name) } else u = publish(p, x.name); p.delete(); "✅ ${x.name} → Downloads/TalkWifi" } catch (e: Exception) { "⚠ ✗ ${x.name}: ${e.message?.take(60)}" }
+            main.post { say(x, r, if (u.isNotEmpty()) "in" else "", u) }
         }.start()
+    }
+    /** Голосовое остаётся внутри программы, в «Загрузки» не попадает. */
+    private fun keep(p: File, name: String): String {
+        val d = File(ctx.filesDir, "voice").apply { mkdirs() }; val f = File(d, "r" + System.nanoTime() + "." + name.substringAfterLast('.', "m4a").filter { it.isLetterOrDigit() }.take(4)); if (!p.renameTo(f)) p.copyTo(f)
+        return androidx.core.content.FileProvider.getUriForFile(ctx, ctx.packageName + ".fileprovider", f).toString()
     }
     /** Возвращает адрес сохранённого файла, чтобы его можно было открыть из переписки. */
     private fun publish(p: File, name: String): String {
@@ -176,12 +183,12 @@ class Files(private val ctx: Context, private val main: Handler, private val hos
         }
     }
     private fun start(o: Xfer, off: Long) {
-        o.pos = off; look(o.addr); val j = jobs[o.key]; if (j != null) { j.off = off; j.tick = now(); return }
+        o.pos = off; look(o); val j = jobs[o.key]; if (j != null) { j.off = off; j.tick = now(); return }
         val job = Job(off); jobs[o.key] = job
         Thread({ var gone = false
             try { gone = !pump(o, job) } catch (e: java.io.FileNotFoundException) { gone = true } catch (e: SecurityException) { gone = true } catch (e: Exception) { }
             jobs.remove(o.key)
-            main.post { if (outs[o.key] === o) { o.st = "wait"; if (gone) { outs.remove(o.key); host.sure(o.addr, JSONObject().put("t", "fx").put("f", o.f)); host.note(o.addr, "⚠ ✗ ${o.name}: " + Notifs.s("nofile"), true) }; host.changed(gone) } }
+            main.post { if (outs[o.key] === o) { o.st = "wait"; if (gone) { outs.remove(o.key); host.sure(o.addr, JSONObject().put("t", "fx").put("f", o.f)); say(o, "⚠ ✗ ${o.name}: " + Notifs.s("nofile"), "fail") }; host.changed(gone) } }
         }, "file-out").start()
     }
     /** Исходный файл без изменений: Android 12+ просим не перекодировать видео. */
@@ -195,7 +202,7 @@ class Files(private val ctx: Context, private val main: Handler, private val hos
         val (_, size, mt) = try { meta(Uri.parse(o.uri)) } catch (e: Exception) { return false }; if (size != o.size || mt != o.mt) return false       // файл изменили: дописывать его к старой половине нельзя
         try {
             while (!stopped && outs[o.key] === o) {
-                val w = ways[o.addr] ?: return true; val W = WAY[w]!!; val at = j.off
+                val w = ways[o.key] ?: return true; val W = WAY[w]!!; val at = j.off
                 if (at >= o.size || at - o.pos > W[1]) { if ((at >= o.size && o.pos >= o.size) || now() - j.tick > 3 * ASK) return true; Thread.sleep(5); continue }
                 if (pos != at) { s?.close(); s = open(o, at); pos = at }
                 val want = minOf(W[0], o.size - at).toInt(); var r = 0; while (r < want) { val k = s!!.read(buf, r, want - r); if (k <= 0) return false; r += k }

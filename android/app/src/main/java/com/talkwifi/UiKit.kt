@@ -34,6 +34,19 @@ import androidx.compose.ui.unit.sp
 
 /* Единый яркий стиль приложения: глянцевые кнопки с цветной рамкой, закладки, красный баннер с золотым заголовком, голубой фон. */
 
+/** Тема оформления. Картинки-кнопки и шапка у всех одинаковые, меняются фон, карточки, сообщения и обычные кнопки. */
+class Pal(val dark: Boolean, val bg: List<Color>, val text: Color, val sub: Color, val card: Color, val line: Color, val win: Color, val inn: Color, val mine: Color, val day: Color, val l1: Color, val l2: Color, val link: Color)
+private fun light(a: Long, b: Long, c: Long, sub: Long, line: Long, mine: Long, day: Long, l2: Long, link: Long) = Pal(false, listOf(Color(a), Color(b), Color(c)), Color(0xFF111111), Color(sub), Color.White.copy(alpha = 0.9f), Color(line), Color.White, Color.White, Color(mine), Color(day), Color.White, Color(l2), Color(link))
+val PALS = linkedMapOf(
+    "sky" to light(0xFFBDE5F8, 0xFFE9F7FF, 0xFFBFE8F7, 0xFF444444, 0xFF86BFEA, 0xFFCFE8FF, 0xFFDCEBF5, 0xFFD4E9FA, 0xFF1654C0),
+    "dark" to Pal(true, listOf(Color(0xFF17212B), Color(0xFF1B2733), Color(0xFF17212B)), Color(0xFFEEF4F9), Color(0xFFC0D0DD), Color(0xF2263442), Color(0xFF3D566B), Color(0xFF22303D), Color(0xFF2A3A49), Color(0xFF2B5278), Color(0xFF2C3F50), Color(0xFF3A4F62), Color(0xFF2B3D4D), Color(0xFF7DB8FF)),
+    "night" to Pal(true, listOf(Color.Black, Color.Black, Color.Black), Color(0xFFE6E6E6), Color(0xFFB8B8B8), Color(0xFF141414), Color(0xFF3A3A3A), Color(0xFF161616), Color(0xFF1F1F1F), Color(0xFF1D3A57), Color(0xFF222222), Color(0xFF2E2E2E), Color(0xFF1F1F1F), Color(0xFF7DB8FF)),
+    "warm" to light(0xFFFFE0B8, 0xFFFFF5E6, 0xFFFFD3B0, 0xFF5D4633, 0xFFE0A565, 0xFFFFE2BD, 0xFFF8E3C8, 0xFFFBE3C3, 0xFFA24B00),
+    "green" to light(0xFFC4EBC4, 0xFFEFFBE9, 0xFFBFE6C6, 0xFF3A4D3A, 0xFF79B97F, 0xFFD3F2CD, 0xFFDCEFD9, 0xFFD6EFD2, 0xFF14713A),
+    "pink" to light(0xFFFFD3E3, 0xFFFFF2F7, 0xFFF8CFE8, 0xFF5A3A4A, 0xFFE592B7, 0xFFFFDCEA, 0xFFFBE0EA, 0xFFFBDCE8, 0xFFA81C5F))
+/** «auto»: с 20:00 до 7:00 тёмная, днём «Небо». */
+val pal: Pal get() { val x = Core.theme; Core.tick; val h = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY); return PALS[if (x == "auto") (if (h >= 20 || h < 7) "dark" else "sky") else x] ?: PALS["sky"]!! }
+
 /** Цвета кнопок: верх, низ, рамка, текст — как в «Súper Calendario Español». */
 enum class GKind(val top: Color, val bottom: Color, val border: Color, val text: Color) {
     Green(Color(0xFF4BE04E), Color(0xFF0B8A1B), Color(0xFFF2B705), Color.White),      // главная (как «Напоминание в один клик»)
@@ -52,15 +65,16 @@ fun GButton(
     contentPadding: PaddingValues = PaddingValues(horizontal = 14.dp, vertical = 9.dp), content: @Composable RowScope.() -> Unit
 ) {
     val shape = RoundedCornerShape(14.dp)
-    val brush = Brush.verticalGradient(0f to lerp(kind.top, Color.White, 0.3f), 0.48f to kind.top, 0.52f to kind.bottom, 1f to kind.bottom)
-    val st = if (kind.text == Color.White) TextStyle(fontWeight = FontWeight.Bold, color = kind.text, shadow = Shadow(Color(0x88000000), Offset(1f, 2f), 3f))
-             else TextStyle(fontWeight = FontWeight.Bold, color = kind.text)
+    val soft = kind == GKind.Light; val p = pal; val top = if (soft) p.l1 else kind.top; val bottom = if (soft) p.l2 else kind.bottom; val ink = if (soft) p.text else kind.text; val edge = if (soft) p.line else kind.border
+    val brush = Brush.verticalGradient(0f to if (soft && p.dark) top else lerp(top, Color.White, 0.3f), 0.48f to top, 0.52f to bottom, 1f to bottom)
+    val st = if (ink == Color.White) TextStyle(fontWeight = FontWeight.Bold, color = ink, shadow = Shadow(Color(0x88000000), Offset(1f, 2f), 3f))
+             else TextStyle(fontWeight = FontWeight.Bold, color = ink)
     Row(
-        modifier.alpha(if (enabled) 1f else 0.45f).clip(shape).background(brush, shape).border(2.dp, kind.border, shape)
+        modifier.alpha(if (enabled) 1f else 0.45f).clip(shape).background(brush, shape).border(2.dp, edge, shape)
             .clickable(enabled = enabled, onClick = onClick).padding(contentPadding),
         horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically
     ) {
-        CompositionLocalProvider(LocalContentColor provides kind.text, LocalTextStyle provides LocalTextStyle.current.merge(st)) { content() }
+        CompositionLocalProvider(LocalContentColor provides ink, LocalTextStyle provides LocalTextStyle.current.merge(st)) { content() }
     }
 }
 
@@ -118,21 +132,22 @@ private const val LOGO_RATIO = 1.8141f
 
 /** Белая карточка с голубой рамкой для строк списков. */
 fun Modifier.card(): Modifier = this.padding(vertical = 3.dp).clip(RoundedCornerShape(14.dp))
-    .background(Color.White.copy(alpha = 0.9f), RoundedCornerShape(14.dp)).border(1.5.dp, Color(0xFF86BFEA), RoundedCornerShape(14.dp))
+    .background(pal.card, RoundedCornerShape(14.dp)).border(1.5.dp, pal.line, RoundedCornerShape(14.dp))
 /** То же для высоких карточек: без обрезки содержимого по углам — так легче слабым видеочипам. */
 fun Modifier.panel(): Modifier = this.padding(vertical = 3.dp)
-    .background(Color.White.copy(alpha = 0.9f), RoundedCornerShape(14.dp)).border(1.5.dp, Color(0xFF86BFEA), RoundedCornerShape(14.dp))
+    .background(pal.card, RoundedCornerShape(14.dp)).border(1.5.dp, pal.line, RoundedCornerShape(14.dp))
 
 /** Тема: голубой «морской» фон, чёрный читаемый текст, голубые акценты. */
 @Composable
 fun TalkTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = lightColorScheme(
-        primary = Color(0xFF1565C0), onPrimary = Color.White, primaryContainer = Color(0xFFCFE8FF), onPrimaryContainer = Color(0xFF0A1A2F),
-        secondaryContainer = Color(0xFFCFE8FF), surfaceVariant = Color.White, onSurfaceVariant = Color(0xFF111111),
-        onSurface = Color(0xFF111111), error = Color(0xFFD32F2F)
+    val p = pal; val base = if (p.dark) darkColorScheme() else lightColorScheme()
+    MaterialTheme(colorScheme = base.copy(
+        primary = if (p.dark) p.link else Color(0xFF1565C0), onPrimary = if (p.dark) Color(0xFF0A1A2F) else Color.White, primaryContainer = p.mine, onPrimaryContainer = p.text,
+        secondaryContainer = p.mine, onSecondaryContainer = p.text, surfaceVariant = p.inn, onSurfaceVariant = p.text, surface = p.win, background = p.bg[1], onBackground = p.text,
+        surfaceContainer = p.win, surfaceContainerHigh = p.win, surfaceContainerHighest = if (p.dark) p.l1 else base.surfaceContainerHighest, surfaceContainerLow = p.win, onSurface = p.text, outline = p.line, error = if (p.dark) Color(0xFFFF8A8A) else Color(0xFFD32F2F)
     )) {
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFFBDE5F8), Color(0xFFE9F7FF), Color(0xFFBFE8F7))))) {
-            CompositionLocalProvider(LocalContentColor provides Color(0xFF111111)) { content() }
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(p.bg))) {
+            CompositionLocalProvider(LocalContentColor provides p.text) { content() }
         }
     }
 }

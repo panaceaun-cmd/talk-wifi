@@ -8,7 +8,7 @@ class RTCStats { val type = ""; val members: Map<String, Any> = HashMap() }
 class RTCStatsReport { val statsMap: Map<String, RTCStats> = HashMap() }
 fun interface RTCStatsCollectorCallback { fun onStatsDelivered(r: RTCStatsReport) }
 class RtpParameters { enum class DegradationPreference { MAINTAIN_FRAMERATE, MAINTAIN_RESOLUTION }; @JvmField var degradationPreference: DegradationPreference? = null; class Encoding { @JvmField var scaleResolutionDownBy: Double? = null; @JvmField var maxBitrateBps: Int? = null; @JvmField var maxFramerate: Int? = null }; @JvmField val encodings: List<Encoding> = ArrayList() }
-class RtpSender { val parameters = RtpParameters(); fun setParameters(p: RtpParameters) = true; fun setTrack(t: MediaStreamTrack?, own: Boolean) = true }
+class RtpSender { fun track(): MediaStreamTrack? = null; val parameters = RtpParameters(); fun setParameters(p: RtpParameters) = true; fun setTrack(t: MediaStreamTrack?, own: Boolean) = true }
 class RtpTransceiver { enum class RtpTransceiverDirection { SEND_RECV, SEND_ONLY, RECV_ONLY, INACTIVE }; class RtpTransceiverInit(d: RtpTransceiverDirection); val receiver = RtpReceiver(); val sender = RtpSender(); val mediaType = MediaStreamTrack.MediaType.MEDIA_TYPE_AUDIO; val currentDirection: RtpTransceiverDirection? = null; fun setDirection(d: RtpTransceiverDirection) = true }
 class IceCandidate(@JvmField val sdpMid: String, @JvmField val sdpMLineIndex: Int, @JvmField val sdp: String)
 class SessionDescription(@JvmField val type: Type, @JvmField val description: String) { enum class Type { OFFER, ANSWER } }
@@ -29,7 +29,7 @@ class PeerConnection {
   class IceServer { class B { fun setUsername(u: String) = this; fun setPassword(u: String) = this; fun createIceServer() = IceServer() }; companion object { @JvmStatic fun builder(u: String) = B(); @JvmStatic fun builder(u: List<String>) = B() } }
   class RTCConfiguration(l: List<IceServer>) { @JvmField var sdpSemantics = SdpSemantics.UNIFIED_PLAN; @JvmField var continualGatheringPolicy = ContinualGatheringPolicy.GATHER_CONTINUALLY }
   interface Observer { fun onIceCandidate(c: IceCandidate); fun onIceConnectionChange(s: IceConnectionState); fun onTrack(t: RtpTransceiver) {}; fun onAddTrack(r: RtpReceiver, s: Array<out MediaStream>) {}; fun onSignalingChange(s: SignalingState); fun onIceConnectionReceivingChange(b: Boolean); fun onIceGatheringChange(s: IceGatheringState); fun onIceCandidatesRemoved(c: Array<out IceCandidate>); fun onAddStream(s: MediaStream); fun onRemoveStream(s: MediaStream); fun onDataChannel(d: DataChannel); fun onRenegotiationNeeded() }
-  val transceivers: List<RtpTransceiver> = ArrayList()
+  val transceivers: List<RtpTransceiver> = ArrayList(); val senders: List<RtpSender> = ArrayList()
   fun addTransceiver(t: MediaStreamTrack.MediaType, i: RtpTransceiver.RtpTransceiverInit) = RtpTransceiver()
   var obs: Observer? = null; private var srv: java.net.ServerSocket? = null; private var port = 0; private var ch: DataChannel? = null
   fun createDataChannel(n: String, i: DataChannel.Init): DataChannel { val d = DataChannel(); ch = d; val s = java.net.ServerSocket(0, 1, java.net.InetAddress.getByName("127.0.0.1")); srv = s; Thread { try { d.run(s.accept()) } catch (e: Exception) { } }.apply { isDaemon = true }.start(); return d }

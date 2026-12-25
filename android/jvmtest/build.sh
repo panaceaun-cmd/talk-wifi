@@ -38,6 +38,7 @@ import org.json.JSONArray
 object Notifs { val log = java.util.concurrent.CopyOnWriteArrayList<String>(); fun init(c: Any) {}; fun s(k: String) = k; fun shadeHidden(a: Any) = true; fun message(a: Any, i: Int, t: String, x: String) = "$t: $x"; fun simple(a: Any, t: String, x: String) = "$t: $x"; fun ring(a: Any, t: String, x: String) = "RING $t"; fun post(c: Any, i: Int, n: String) { log.add(n) }; fun cancel(c: Any, i: Int) {} }
 class TalkService { fun refresh() {}; fun locks() {}; companion object { var instance: TalkService? = null } }
 fun <T> onUi(f: () -> T): T { val r = java.util.concurrent.CompletableFuture<T>(); Core.ui { try { r.complete(f()) } catch (e: Throwable) { r.completeExceptionally(e) } }; return r.get() }
+@Volatile var trR = ""
 fun main() {
   Core.init(android.app.Application()); val c = Core; System.getProperty("tw.wan").let { if (it == null) c.setInet(false) else Wan.servers = it.split(",") }; Files.ASK = 1500
   while (true) { val l = readLine() ?: break; val j = JSONObject(l); val o = JSONObject()
@@ -82,6 +83,20 @@ fun main() {
       "rows" -> JSONArray(c.chatRows().map { JSONObject().put("k", it.key).put("t", it.title).put("on", it.online).put("un", c.unread[it.key] ?: 0).put("x", it.last?.text ?: "").put("uri", it.last?.uri ?: "").put("at", it.last?.t ?: 0) }).toString()
       "fill" -> { repeat(j.getInt("n")) { i -> c.addMsg(j.getString("k"), true, "строка $i") }; "ok" }
       "read" -> { c.read(j.getString("k")); "ok" }
+      "voice" -> { val f = c.newVoice(); java.io.File(j.getString("p")).copyTo(f, true); c.sendVoice(j.getString("k"), f, j.getInt("d"), "ru", c.chat(j.getString("k")).lastOrNull { !it.mine }?.let { c.quote(j.getString("k"), it) }).toString() }
+      "reply" -> { val m = c.chat(j.getString("k")).last(); c.sendText(j.getString("k"), j.getString("x"), c.quote(j.getString("k"), m)); "ok" }
+      "last" -> { val k = j.getString("k"); val m = c.chat(k).last(); JSONObject().put("x", m.text).put("m", m.mine).put("mark", c.mark(k, m)).put("re", m.re?.let { it.n + "|" + it.x } ?: "").put("fw", m.fw).put("vd", m.vd).put("uri", m.uri).put("tx", m.tx).put("tr", m.tr).put("id", m.id).toString() }
+      "fwd" -> { val k = j.getString("k"); c.forward(k, c.chat(k).last(), listOf(j.getString("to"))); "ok" }
+      "typing" -> { c.tellTyping(j.getString("k"), j.optBoolean("v")); "ok" }
+      "ty" -> c.typing[j.getString("k")]?.values?.joinToString(",") { it.name + ":" + it.voice } ?: ""
+      "search" -> c.search(j.getString("x")).joinToString("|") { it.second.text }
+      "goog" -> { c.google = object : Google { override fun run(uri: String, lang: String, text: String, to: String, done: (Pair<String, String>?, String) -> Unit) { if (j.optString("err").isNotEmpty()) done(null, j.getString("err")) else done((if (uri.isEmpty()) text else "слова") to "$to:" + (if (uri.isEmpty()) text else "слова"), "") } }; if (j.optBoolean("ok")) c.allowGoogle(true); "ok" }
+      "tr" -> { val k = j.getString("k"); val b = java.lang.StringBuilder(); c.translate(k, c.chat(k).last(), j.getString("to")) { b.append(it.ifEmpty { "ok" }); trR = b.toString() }; trR = ""; "ok" }
+      "trr" -> trR
+      "pin" -> c.setPin(j.optString("o"), j.optString("p")).toString() + c.pinOn
+      "lock" -> { c.locked = true; "ok" }
+      "unlock" -> c.unlock(j.getString("p")).toString() + ":" + c.pinWait()
+      "save" -> { c.store.loadChats().size.toString() }
       "count" -> c.chat(j.getString("k")).size.toString()
       "delc" -> { c.deleteContact(j.getString("a")); "ok" }
       "place" -> Place.parse(j.getString("x"))!!.let { "${it.lat} ${it.lon} ${it.acc} " + Place.short(j.getString("x")) }

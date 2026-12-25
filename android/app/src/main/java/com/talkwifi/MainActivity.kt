@@ -69,7 +69,8 @@ import org.webrtc.RendererCommon
 import org.webrtc.SurfaceViewRenderer
 import org.webrtc.VideoTrack
 
-internal val S = mapOf(
+internal val S: Map<String, Map<String, String>> by lazy { S1.mapValues { (l, m) -> m + S2[l]!! } }
+private val S1 = mapOf(
     "ru" to mapOf(
         "scrShow" to "Показать экран", "scrStop" to "Не показывать экран", "scrNow" to "Собеседник видит ваш экран. Откройте то, что хотите показать.", "scrBad" to "Не удалось показать экран. Попробуйте ещё раз.",
         "cSat" to "Насыщенность", "cBri" to "Яркость", "cCon" to "Контраст", "cReset" to "Сбросить цвет", "cMore" to "Яркость и контраст",
@@ -333,14 +334,14 @@ private fun LinkChip(x: String, col: Color) = Text(x, Modifier.widthIn(max = 104
 @Composable
 fun MeBar(t: Map<String, String>, open: (String) -> Unit, profile: () -> Unit) {
     val c = Core; var q by rememberSaveable { mutableStateOf("") }; var msg by remember { mutableStateOf("") }; val focus = androidx.compose.ui.platform.LocalFocusManager.current
-    fun go() { if (q.isBlank()) return; val r = c.find(q); focus.clearFocus(); if (r.startsWith("c:")) { q = ""; msg = ""; open(r) } else if (r == "wait") { msg = "🔎 ${t["dwait"]} ${c.look.lastOrNull()?.ph ?: ""}. ${t["findW"]}"; q = "" } else msg = t["d$r"] ?: "" }
+    fun go() { if (q.isBlank()) return; if (q.any { !it.isDigit() && it !in " +-()" }) { focus.clearFocus(); if (c.search(q).isEmpty() && c.contacts.values.none { it.name.contains(q.trim(), true) }) msg = t["fNone"]!!; return }; val r = c.find(q); focus.clearFocus(); if (r.startsWith("c:")) { q = ""; msg = ""; open(r) } else if (r == "wait") { msg = "🔎 ${t["dwait"]} ${c.look.lastOrNull()?.ph ?: ""}. ${t["findW"]}"; q = "" } else msg = t["d$r"] ?: "" }
     Column(Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, bottom = 8.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(Modifier.weight(1f).height(44.dp).clip(CircleShape).background(Color.White).border(1.dp, Color(0xFF5BA9FF), CircleShape), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f).padding(start = 14.dp), contentAlignment = Alignment.CenterStart) {
                     if (q.isEmpty()) Text(t["findH"]!!, color = Color(0xFF6B7780), fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    androidx.compose.foundation.text.BasicTextField(q, { q = it.take(24); msg = "" }, Modifier.fillMaxWidth(), singleLine = true, textStyle = androidx.compose.ui.text.TextStyle(color = Color.Black, fontSize = 15.sp),
-                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Phone, imeAction = androidx.compose.ui.text.input.ImeAction.Search),
+                    androidx.compose.foundation.text.BasicTextField(q, { q = it.take(60); msg = "" }, Modifier.fillMaxWidth(), singleLine = true, textStyle = androidx.compose.ui.text.TextStyle(color = Color.Black, fontSize = 15.sp),
+                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Text, imeAction = androidx.compose.ui.text.input.ImeAction.Search),
                         keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { go() }, onDone = { go() }))
                 }
                 Box(Modifier.size(44.dp).clip(CircleShape).background(Color(0xFF1654C0)).clickable { go() }, contentAlignment = Alignment.Center) { Text("🔍", fontSize = 18.sp) }
@@ -353,6 +354,11 @@ fun MeBar(t: Map<String, String>, open: (String) -> Unit, profile: () -> Unit) {
         val hits = if (s.isEmpty()) emptyList() else c.contacts.values.filter { !it.implicit && (it.name.lowercase().contains(s) || dg.length > 2 && it.phone.filter { x -> x.isDigit() }.contains(dg)) }.take(4)
         hits.forEach { ct -> Row(Modifier.fillMaxWidth().padding(top = 4.dp).card().clickable { q = ""; focus.clearFocus(); open("c:${ct.addr}") }.padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
             Face(ct.addr, ct.name, c.reach(ct.addr) >= 0, 36.dp, 0); Column(Modifier.padding(start = 8.dp)) { Text(ct.name, style = MaterialTheme.typography.titleSmall); if (ct.phone.isNotEmpty()) Text(ct.phone, style = MaterialTheme.typography.bodySmall) } } }
+        val found = remember(s, c.tick) { if (s.length < 2) emptyList() else c.search(s).take(30) }
+        if (found.isNotEmpty()) Column(Modifier.padding(top = 4.dp).heightIn(max = 260.dp).verticalScroll(rememberScrollState())) { Text("💬 ${t["fHits"]}: ${found.size}", color = Color.White, fontSize = 12.sp)
+            found.forEach { (k, m) -> Column(Modifier.fillMaxWidth().card().clickable { q = ""; focus.clearFocus(); c.jump = m.t; open(c.openId(k)) }.padding(horizontal = 10.dp, vertical = 6.dp)) {
+                Row { Text(c.titleOf(k), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, maxLines = 1); Text(if (dayName(m.t, t) == t["today"]) hhmm(m.t) else dayName(m.t, t), fontSize = 11.sp, color = pal.sub) }
+                Text((if (m.mine) t["you"] + ": " else "") + Place.short(m.text) + (if (m.tx.isNotEmpty()) " · " + m.tx else ""), style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis) } } }
         if (msg.isNotEmpty()) Text(msg, Modifier.padding(top = 6.dp).clickable { msg = "" }, color = Color.White, fontSize = 13.sp)
     }
 }
@@ -364,8 +370,8 @@ fun ProfileDialog(t: Map<String, String>, close: () -> Unit) {
     val done = androidx.compose.foundation.text.KeyboardActions(onDone = { save() })      // на маленьком экране клавиатура прикрывает кнопку
     AlertDialog(onDismissRequest = close, modifier = Modifier.imePadding(), title = { Text(t["prof"]!!) }, text = { Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState())) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Box(Modifier.clickable { pick.launch("image/*") }) { Avatar(c.me(), nick, 84.dp) }
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) { GButton({ pick.launch("image/*") }, contentPadding = PaddingValues(12.dp, 8.dp)) { Text(t["profPic"]!!) }; if (c.myAv.isNotEmpty()) GButton({ c.setMyAvatar(null) }, kind = GKind.Light, contentPadding = PaddingValues(12.dp, 8.dp)) { Text(t["rmphoto"]!!) } }
+            Box(Modifier.clickable { c.busyOut = System.currentTimeMillis(); pick.launch("image/*") }) { Avatar(c.me(), nick, 84.dp) }
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) { GButton({ c.busyOut = System.currentTimeMillis(); pick.launch("image/*") }, contentPadding = PaddingValues(12.dp, 8.dp)) { Text(t["profPic"]!!) }; if (c.myAv.isNotEmpty()) GButton({ c.setMyAvatar(null) }, kind = GKind.Light, contentPadding = PaddingValues(12.dp, 8.dp)) { Text(t["rmphoto"]!!) } }
         }
         OutlinedTextField(nick, { nick = it.filter { ch -> !ch.isISOControl() && ch != '|' }.take(20) }, label = { Text(t["nick"]!!) }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(top = 8.dp), keyboardActions = done, keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Done))
         OutlinedTextField(ph, { ph = it.take(24); err = "" }, label = { Text(t["myph"]!!) }, placeholder = { Text(t["dialH"]!!) }, singleLine = true, modifier = Modifier.fillMaxWidth(), keyboardActions = done, keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Phone, imeAction = androidx.compose.ui.text.input.ImeAction.Done))
@@ -405,15 +411,29 @@ class MainActivity : ComponentActivity() {
         if (!BuildConfig.SHOTS) window.setFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE, android.view.WindowManager.LayoutParams.FLAG_SECURE)   // запрет скриншотов
         if (!Core.started && Core.shouldAutostart()) Core.begin(Core.nick)             // ник уже введён раньше: сразу в сеть, без экрана входа
         if (BuildConfig.SHOTS) Core.hudMs = intent.getLongExtra("hud", 2000)                     // только в проверочной сборке: робот читает экран дольше 2 секунд
-        setContent { TalkTheme { App() } }
+        setContent { val p = pal; LaunchedEffect(p.dark) { androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).let { it.isAppearanceLightStatusBars = !p.dark; it.isAppearanceLightNavigationBars = !p.dark } }
+            TalkTheme { if (Core.pip) PipView() else if (Core.locked) LockGate(this@MainActivity) else App() } }
+    }
+    // ---- маленькое окно поверх других программ ----
+    private val canPip by lazy { Build.VERSION.SDK_INT >= 26 && packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE) }
+    private fun pipReady() = canPip && Core.state == "talk" && Core.remoteVideos.isNotEmpty() && !Core.busyUi
+    @androidx.annotation.RequiresApi(26)
+    private fun pipParams(auto: Boolean): android.app.PictureInPictureParams { val a = Core.people().firstOrNull { Core.remoteVideos.containsKey("m:$it") }; val tall = a == null || Core.remoteScr["m:$a"] != true && Core.vtall
+        return android.app.PictureInPictureParams.Builder().setAspectRatio(if (tall) android.util.Rational(9, 16) else android.util.Rational(16, 9)).apply { if (Build.VERSION.SDK_INT >= 31) { setAutoEnterEnabled(auto); setSeamlessResizeEnabled(false) } }.build() }
+    fun goPip(): Boolean = pipReady() && try { enterPictureInPictureMode(pipParams(true)) } catch (e: Exception) { false }
+    override fun onUserLeaveHint() { super.onUserLeaveHint(); if (Build.VERSION.SDK_INT < 31) goPip() }
+    override fun onPictureInPictureModeChanged(on: Boolean, cfg: android.content.res.Configuration) { super.onPictureInPictureModeChanged(on, cfg); Core.pip = on; if (on) Core.left() else if (Core.shown) Core.back() }
+    @Composable private fun PipView() {
+        if (Core.remoteVideos.isNotEmpty()) VideoGrid(false, 0.dp) {} else Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) { Text("🎥", fontSize = 32.sp) }
+        LaunchedEffect(Core.state) { if (Core.state == "idle") { delay(800); if (Core.pip) moveTaskToBack(false) } }                      // разговор закончился — окошко больше не нужно
     }
     override fun onNewIntent(i: Intent) { super.onNewIntent(i); if (BuildConfig.SHOTS && i.hasExtra("hud")) Core.hudMs = i.getLongExtra("hud", 2000) }
     /** Открыть файл из переписки программой, которая есть на телефоне. */
     private fun openFile(uri: String, t: Map<String, String>) = try { val u = Uri.parse(uri); startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(u, contentResolver.getType(u) ?: "*/*").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)) }
         catch (e: Exception) { android.widget.Toast.makeText(this, t["noopen"], android.widget.Toast.LENGTH_LONG).show() }
-    override fun onStart() { super.onStart(); Core.appVisible = true; Notifs.clearMessages(this) }
+    override fun onStart() { super.onStart(); Core.shown = true; Core.back(); Notifs.clearMessages(this) }
     override fun onResume() { super.onResume(); Core.resumeTick++; Core.resumeUpdate(); TalkService.instance?.refresh() }
-    override fun onStop() { Core.appVisible = false; super.onStop() }
+    override fun onStop() { Core.shown = false; if (!Core.pip) Core.left(); Player.stop(); Speaker.stop(); super.onStop() }
     // Приложение больше не останавливает связь при закрытии экрана: её держит TalkService.
 
     @Composable fun App() {
@@ -464,7 +484,7 @@ class MainActivity : ComponentActivity() {
         val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { val s = shot; shot = ""; if ('|' in s) c.sendShot(java.io.File(s.substringAfter('|')), s.substringBefore('|')) }
         fun shoot() {
             val k = c.open ?: return; val f = c.newShot(); shot = "$k|${f.path}"
-            try { camera.launch(androidx.core.content.FileProvider.getUriForFile(ctx, "$packageName.fileprovider", f)) } catch (e: Exception) { shot = ""; android.widget.Toast.makeText(ctx, t["camNo"], android.widget.Toast.LENGTH_LONG).show() }
+            c.busyOut = System.currentTimeMillis(); try { camera.launch(androidx.core.content.FileProvider.getUriForFile(ctx, "$packageName.fileprovider", f)) } catch (e: Exception) { shot = ""; android.widget.Toast.makeText(ctx, t["camNo"], android.widget.Toast.LENGTH_LONG).show() }
         }
         val askCamera = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { if (it) shoot() else android.widget.Toast.makeText(ctx, t["camNo"], android.widget.Toast.LENGTH_LONG).show() }
         var placeFor by remember { mutableStateOf<String?>(null) }     // кому отправляем место; null — окно закрыто
@@ -481,11 +501,12 @@ class MainActivity : ComponentActivity() {
         BackHandler(c.open != null) { c.open = null }
 
         val video = c.state == "talk" && (c.localVideo != null || c.remoteVideos.isNotEmpty())
+        if (canPip && Build.VERSION.SDK_INT >= 31) { val ready = video && c.remoteVideos.isNotEmpty() && !c.busyUi; val scr = c.remoteScr.values.any { it }; LaunchedEffect(ready, scr, c.vtall) { try { setPictureInPictureParams(pipParams(ready)) } catch (e: Exception) { } } }      // Android сам оставит окошко при жесте «домой»
         LaunchedEffect(video) { callMin = false }
         BackHandler(video && !callMin) { callMin = true }
         // согласие на показ экрана спрашивает сам Android; ответ ждём здесь, а не в панели: она может спрятаться
         val askScr = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r -> c.busyUi = false; r.data?.let { if (r.resultCode == RESULT_OK) c.startScreen(it) } }
-        val share: () -> Unit = { if (c.scrOn) c.stopScreen() else try { c.busyUi = true; val mp = getSystemService(android.media.projection.MediaProjectionManager::class.java)
+        val share: () -> Unit = { if (c.scrOn) c.stopScreen() else try { c.busyUi = true; c.busyOut = System.currentTimeMillis(); val mp = getSystemService(android.media.projection.MediaProjectionManager::class.java)
             askScr.launch(if (Build.VERSION.SDK_INT >= 34) mp.createScreenCaptureIntent(android.media.projection.MediaProjectionConfig.createConfigForDefaultDisplay()) else mp.createScreenCaptureIntent()) } catch (e: Exception) { c.busyUi = false; c.scrErr = true } }
         LaunchedEffect(c.scrOn) { if (!BuildConfig.SHOTS) { val sec = android.view.WindowManager.LayoutParams.FLAG_SECURE; if (c.scrOn) window.clearFlags(sec) else window.setFlags(sec, sec) } }      // показываем экран — собеседник видит и эту программу
         // ---- видеоразговор: видео на весь экран, панели поверх него прячутся через 2 секунды; касание возвращает их ----
@@ -599,10 +620,11 @@ val page = c.started && c.open == null                    // вкладки: в�
                                         Face(w.addr, if (g != null) "👥" else w.title, w.online, 44.dp, 0)
                                         Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
                                             Text(w.title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
-                                            Text(if (m != null) (if (m.mine) (if (m.mid.isNotEmpty()) c.status(m.mid) + " " else "") + t["you"] + ": " else "") + Place.short(m.text) else g?.members?.joinToString(", ") { it.name } ?: "", maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
+                                            val ty = typingText(w.key, t); if (ty.isNotEmpty()) Text(ty, color = Color(0xFF16A34A), fontStyle = FontStyle.Italic, fontWeight = FontWeight.Bold, maxLines = 1, style = MaterialTheme.typography.bodySmall) else
+                                            Text(if (m != null) (if (m.mine) c.mark(w.key, m).let { if (it.isEmpty()) "" else "$it " } + t["you"] + ": " else "") + Place.short(m.text) else g?.members?.joinToString(", ") { it.name } ?: "", maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
                                         }
                                         Column(Modifier.padding(end = 6.dp), horizontalAlignment = Alignment.End) {
-                                            if (m != null && m.t > 0) Text(if (dayName(m.t, t) == t["today"]) hhmm(m.t) else dayName(m.t, t), fontSize = 11.sp, color = Color(0xFF555555))
+                                            if (m != null && m.t > 0) Text(if (dayName(m.t, t) == t["today"]) hhmm(m.t) else dayName(m.t, t), fontSize = 11.sp, color = pal.sub)
                                             Unread(c.unread[w.key] ?: 0)
                                         }
                                         CallPic("a", t, { if (g != null) c.ringGroup(g, "a") else if (w.addr != null) c.targetFor(w.addr)?.let { c.ring(it, "a") } else c.ring(w.id, "a") }, 40.dp, w.online && c.state == "idle")
@@ -699,6 +721,9 @@ val page = c.started && c.open == null                    // вкладки: в�
                                     }
                                     Text(t["awakeinfo"]!!, style = MaterialTheme.typography.bodySmall)
                                 } }
+                                item { LookCard(t) }
+                                item { LockCard(t) }
+                                item { ChatCard(t) }
                                 item { Column(Modifier.fillMaxWidth().panel().padding(12.dp)) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Text(t["inet"]!!, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
@@ -742,11 +767,16 @@ val page = c.started && c.open == null                    // вкладки: в�
                     val msgs = c.chat(c.chatKey(id))
                     val ls = rememberLazyListState()
                     var first by remember(id) { mutableStateOf(true) }
-                    LaunchedEffect(id, msgs.size, c.resumeTick) { c.read(c.chatKey(id)); if (msgs.isNotEmpty()) { if (first) ls.scrollToItem(msgs.size - 1) else ls.animateScrollToItem(msgs.size - 1) }; first = false }
+                    val ck = c.chatKey(id); var re by remember(id) { mutableStateOf<Msg?>(null) }; var fwd by remember(id) { mutableStateOf<Msg?>(null) }; var tr by remember(id) { mutableStateOf<Msg?>(null) }; var hit by remember(id) { mutableLongStateOf(0L) }
+                    var sOn by remember(id) { mutableStateOf(false) }; var sq by remember(id) { mutableStateOf("") }; var si by remember(id) { mutableIntStateOf(0) }
+                    val hits = remember(id, sq, msgs.size, sOn) { if (sOn) c.search(sq, ck).map { it.second.t } else emptyList() }
+                    LaunchedEffect(id, c.jump, msgs.size) { val j = c.jump; if (j > 0) { val i = msgs.indexOfFirst { it.t == j }; if (i >= 0) { first = false; hit = j; ls.scrollToItem(i, -200) }; c.jump = 0 } }
+                    LaunchedEffect(id, msgs.size, c.resumeTick, c.appVisible) { if (c.appVisible) c.read(ck); if (hit > 0 && msgs.lastOrNull()?.mine != true) { first = false; return@LaunchedEffect }; if (msgs.isNotEmpty() && c.jump == 0L) { if (first) ls.scrollToItem(msgs.size - 1) else ls.animateScrollToItem(msgs.size - 1) }; first = false }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         GButton({ c.open = null }, kind = GKind.Light, contentPadding = PaddingValues(12.dp, 6.dp)) { Text("←", fontSize = 18.sp) }
                         if (isC) { Avatar(addr, title, 36.dp); Spacer(Modifier.width(6.dp)) }
-                        Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, maxLines = 1)
+                        Column(Modifier.weight(1f)) { Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis); val ty = typingText(ck, t); if (ty.isNotEmpty()) Text(ty, color = Color(0xFF16A34A), fontSize = 12.sp, fontStyle = FontStyle.Italic, fontWeight = FontWeight.Bold, maxLines = 1) }
+                        GButton({ sOn = !sOn; sq = ""; si = 0; hit = 0 }, Modifier.padding(end = 6.dp).semantics { contentDescription = t["findIn"]!! }, kind = GKind.Light, contentPadding = PaddingValues(10.dp, 6.dp)) { Text("🔍", fontSize = 16.sp) }
                         Box {
                             GButton({ menu = true }, kind = GKind.Light, contentPadding = PaddingValues(12.dp, 6.dp)) { Text("⋮", fontSize = 18.sp) }
                             DropdownMenu(menu, { menu = false }) {
@@ -755,6 +785,12 @@ val page = c.started && c.open == null                    // вкладки: в�
                                 if (!isG) DropdownMenuItem({ Text(t["delboth"]!!) }, { menu = false; wipeAsk = id to true })
                             }
                         }
+                    }
+                    if (sOn) Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        OutlinedTextField(sq, { sq = it.take(80); si = 0; val h = c.search(it, ck); if (h.isNotEmpty()) c.jump = h[0].second.t else hit = 0 }, Modifier.weight(1f), placeholder = { Text(t["findIn"]!!, maxLines = 1) }, singleLine = true)
+                        Text(if (sq.trim().length < 2) "" else if (hits.isEmpty()) "0" else "${si + 1}/${hits.size}", fontSize = 12.sp)
+                        fun step(d: Int) { if (hits.isNotEmpty()) { si = (si + d + hits.size) % hits.size; c.jump = hits[si] } }
+                        GButton({ step(1) }, kind = GKind.Light, contentPadding = PaddingValues(9.dp, 6.dp)) { Text("▲") }; GButton({ step(-1) }, kind = GKind.Light, contentPadding = PaddingValues(9.dp, 6.dp)) { Text("▼") }
                     }
                     Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
@@ -768,24 +804,15 @@ val page = c.started && c.open == null                    // вкладки: в�
                     LazyColumn(Modifier.weight(1f), state = ls) {
                         val all = msgs.toList()
                         items(all.size) { i -> val msg = all[i]
-                            if (msg.t > 0 && (i == 0 || dayName(all[i - 1].t, t) != dayName(msg.t, t))) Box(Modifier.fillMaxWidth().padding(vertical = 4.dp), contentAlignment = Alignment.Center) { Text(dayName(msg.t, t), Modifier.clip(CircleShape).background(Color(0xFFDCEBF5)).padding(horizontal = 10.dp, vertical = 2.dp), fontSize = 11.sp) }
-                            val mine = msg.mine
-                            Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start) {
-                                Surface(Modifier.widthIn(max = 300.dp), shape = MaterialTheme.shapes.medium, color = if (mine) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant) {
-                                    Column(if (msg.uri.isEmpty()) Modifier else Modifier.clickable { openFile(msg.uri, t) }, horizontalAlignment = Alignment.End) {
-                                        if (msg.uri.isNotEmpty() && PIC.containsMatchIn(msg.text)) Pic(msg.uri)
-                                        val pl = remember(msg.text) { Place.parse(msg.text) }
-                                        Text(if (pl != null) Place.short(msg.text) else msg.text, Modifier.padding(start = 12.dp, end = 12.dp, top = 6.dp))
-                                        if (pl != null) PlaceCard(pl.lat, pl.lon, pl.acc, t)
-                                        Text((if (msg.t > 0) hhmm(msg.t) else "") + (if (mine && msg.mid.isNotEmpty()) " " + c.status(msg.mid) else ""), Modifier.padding(start = 12.dp, end = 10.dp, bottom = 4.dp), fontSize = 10.sp, color = Color(0xFF555555))
-                                    }
-                                }
-                            }
+                            if (msg.t > 0 && (i == 0 || dayName(all[i - 1].t, t) != dayName(msg.t, t))) Box(Modifier.fillMaxWidth().padding(vertical = 4.dp), contentAlignment = Alignment.Center) { Text(dayName(msg.t, t), Modifier.clip(CircleShape).background(pal.day).padding(horizontal = 10.dp, vertical = 2.dp), fontSize = 11.sp) }
+                            MsgView(ck, msg, t, hit == msg.t, MsgActs({ openFile(it, t) }, { re = it }, { fwd = it }, { tr = it }, { q -> msgs.firstOrNull { it.id == q }?.let { c.jump = it.t } }, { x, m -> c.sendText(id, x, c.quote(ck, m)) }))
                         }
                     }
+                    fwd?.let { m -> ForwardDialog(ck, m, t, { fwd = null }) { l -> fwd = null; if (l.size == 1) c.open = l[0] } }
+                    tr?.let { m -> TranslateDialog(ck, m, t) { tr = null } }
                     @Suppress("UNUSED_VARIABLE") val xt = c.xferTick
                     val who = if (g != null) c.memberAddrs(g) else listOfNotNull(addr)
-                    c.xfers.filter { it.addr in who }.forEach { x -> val fs = c.files
+                    c.xfers.filter { it.addr in who && it.vm == null }.forEach { x -> val fs = c.files
                         if (fs != null) Column(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text((if (x.mine) "📤 " else "📥 ") + x.name + " · ${fs.pct(x)}%" + (if (fs.st(x) == "go") "" else " · " + t["f_" + fs.st(x)]), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
@@ -794,21 +821,24 @@ val page = c.started && c.open == null                    // вкладки: в�
                             LinearProgressIndicator(progress = { fs.pct(x) / 100f }, modifier = Modifier.fillMaxWidth())
                         }
                     }
+                    re?.let { m -> Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) { QuoteBox(c.quote(ck, m), Modifier.weight(1f)); GButton({ re = null }, Modifier.padding(start = 6.dp), kind = GKind.Light, contentPadding = PaddingValues(10.dp, 6.dp)) { Text("✖") } } }
                     Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (Rec.on) RecBar(t, Modifier.weight(1f)) else {
                         Box {
                             GButton({ att = true }, enabled = ok, kind = GKind.Light, contentPadding = PaddingValues(10.dp, 8.dp)) { Text("📎") }
                             DropdownMenu(att, { att = false }) {
                                 DropdownMenuItem({ Text(t["attShot"]!!) }, { att = false; if (androidx.core.content.ContextCompat.checkSelfPermission(ctx, Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED) shoot() else askCamera.launch(Manifest.permission.CAMERA) })
-                                DropdownMenuItem({ Text(t["attMedia"]!!) }, { att = false; picker.launch(arrayOf("image/*", "video/*")) })
+                                DropdownMenuItem({ Text(t["attMedia"]!!) }, { att = false; c.busyOut = System.currentTimeMillis(); picker.launch(arrayOf("image/*", "video/*")) })
                                 DropdownMenuItem({ Text(t["attPlace"]!!) }, { att = false
                                     if (ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) placeFor = id
                                     else askPlace.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) })
-                                DropdownMenuItem({ Text(t["attFile"]!!) }, { att = false; picker.launch(arrayOf("*/*")) })
+                                DropdownMenuItem({ Text(t["attFile"]!!) }, { att = false; c.busyOut = System.currentTimeMillis(); picker.launch(arrayOf("*/*")) })
                             }
                         }
-                        OutlinedTextField(draft, { draft = it }, Modifier.weight(1f), placeholder = { Text(t["msg"]!!) }, maxLines = 3)
-                        Spacer(Modifier.width(6.dp))
-                        GButton({ val x = draft.trim(); if (x.isNotEmpty() && ok) { c.sendText(id, x); draft = "" } }, enabled = ok) { Text(t["send"]!!) }
+                        OutlinedTextField(draft, { draft = it; if (it.isNotBlank()) c.tellTyping(id) }, Modifier.weight(1f), placeholder = { Text(t["msg"]!!, maxLines = 1) }, maxLines = 3)
+                        Spacer(Modifier.width(6.dp)) }
+                        if (draft.isNotBlank() && !Rec.on) GButton({ val x = draft.trim(); if (x.isNotEmpty() && ok) { c.sendText(id, x, re?.let { c.quote(ck, it) }); draft = ""; re = null; hit = 0 } }, enabled = ok) { Text(t["send"]!!) }
+                        else key("mic") { MicButton(t, ok, { c.tellTyping(id, true) }) { f, sec -> if (c.sendVoice(id, f, sec, c.speech(), re?.let { c.quote(ck, it) })) { re = null; hit = 0 } } }
                     }
                 }
                 // ---- панель звонка ----
@@ -822,6 +852,7 @@ val page = c.started && c.open == null                    // вкладки: в�
         c.callFail?.let { (nm, why) -> AlertDialog(onDismissRequest = { c.callFail = null }, title = { Text("📞 $nm") }, text = { Text(t[why]!!) }, confirmButton = { GButton({ c.callFail = null }) { Text("OK") } }) }
         c.added?.let { (nm, at) -> LaunchedEffect(at) { addDlg = false; android.widget.Toast.makeText(ctx, "✅ $nm — ${t["addedBoth"]}", android.widget.Toast.LENGTH_LONG).show(); c.added = null } }
         if (prof) ProfileDialog(t) { prof = false }
+        GoogleDialog(t)
         c.verifyQ.firstOrNull()?.let { (vid, name, digits) ->
             AlertDialog(onDismissRequest = {}, title = { Text(t["vt"]!!) },
                 text = { Column { Text(name); if (vid in c.dups) Text(t["vdup"]!!, style = MaterialTheme.typography.bodySmall); Text(t["vq"]!!); Text(digits, style = MaterialTheme.typography.headlineLarge)
@@ -903,7 +934,7 @@ val page = c.started && c.open == null                    // вкладки: в�
             if (ct == null) editAddr = null else AlertDialog(onDismissRequest = { editAddr = null }, title = { Text(t["edit"]!!) },
                 text = { Column {
                     Row(verticalAlignment = Alignment.CenterVertically) { Avatar(a, ct.name, 56.dp); Spacer(Modifier.width(12.dp))
-                        Column { GButton({ photoPicker.launch("image/*") }, kind = GKind.Light) { Text(t["chphoto"]!!) }
+                        Column { GButton({ c.busyOut = System.currentTimeMillis(); photoPicker.launch("image/*") }, kind = GKind.Light) { Text(t["chphoto"]!!) }
                             if (ct.photo) GButton({ c.clearPhoto(a) }, kind = GKind.Light) { Text(t["rmphoto"]!!) } } }
                     OutlinedTextField(editName, { editName = it.take(30) }, label = { Text(t["name"]!!) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(editPh, { editPh = it.take(24); phErr = false }, label = { Text(t["phone"]!!) }, placeholder = { Text(t["dialH"]!!) }, singleLine = true, isError = phErr, modifier = Modifier.fillMaxWidth(),
@@ -934,7 +965,7 @@ val page = c.started && c.open == null                    // вкладки: в�
 
 /** Панель разговора: кто на связи, рация, кнопки, «Завершить». */
 @Composable
-fun CallPanel(t: Map<String, String>, video: Boolean, full: Boolean, share: () -> Unit, onSize: () -> Unit) {
+fun CallPanel(t: Map<String, String>, video: Boolean, full: Boolean, share: (() -> Unit)?, onSize: () -> Unit) {
     val c = Core
     val gn = c.gcall?.let { c.groups[it] }?.let { c.gtitle(it) }
     val who = if (gn != null) "👥 $gn · " else c.peer?.let { c.titleFor(it) + " · " } ?: ""
@@ -992,7 +1023,9 @@ fun CallButtons(t: Map<String, String>, share: (() -> Unit)? = null) {
         else if (c.callNote.isNotEmpty()) Text(c.callNote, style = MaterialTheme.typography.bodySmall)
         if (c.scrOn) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0xFFB3261E)).padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("🖥 " + t["scrNow"]!!, Modifier.weight(1f), color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            if (c.sndHas) GButton({ c.toggleSnd() }, kind = if (c.sndOn) GKind.Orange else GKind.Light, contentPadding = PaddingValues(8.dp, 5.dp)) { Text((if (c.sndOn) "🔊 " else "🔇 ") + t["scrSnd"], fontSize = 12.sp, maxLines = 1) }
         }
+        if (c.scrOn) Text(t[if (c.sndHas) "scrSndTip" else "scrSndNo"]!!, fontSize = 11.sp, lineHeight = 14.sp)
         if (c.scrErr) Text(t["scrBad"]!!, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
         if (c.camErr) Text(t["camerr"]!!, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -1006,7 +1039,8 @@ fun CallButtons(t: Map<String, String>, share: (() -> Unit)? = null) {
             // на заблокированном экране список контактов не показываем
             if (!ctx.getSystemService(android.app.KeyguardManager::class.java).isKeyguardLocked) Tool(false, "👤＋ " + t["addp"]!!, Modifier.weight(1f)) { add = true }
         }
-        if (share != null && c.canCam()) Tool(c.scrOn, "🖥 " + t[if (c.scrOn) "scrStop" else "scrShow"]!!, Modifier.fillMaxWidth()) { share() }
+        val act = ctx as? MainActivity; val pipOk = act != null && share != null && c.remoteVideos.isNotEmpty() && Build.VERSION.SDK_INT >= 26 && ctx.packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)
+        if (share != null && c.canCam()) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { Tool(c.scrOn, "🖥 " + t[if (c.scrOn) "scrStop" else "scrShow"]!!, Modifier.weight(1.1f)) { share() }; if (pipOk) Tool(false, "🗔 " + t["pip"]!!, Modifier.weight(1f)) { act!!.goPip() } }
     }
     if (add) {
         @Suppress("UNUSED_VARIABLE") val tk = c.tick

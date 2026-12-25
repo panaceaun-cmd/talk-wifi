@@ -73,6 +73,8 @@ class Call(
         else if (caller) pc.addTrack(track, listOf("s"))
         if (caller && !had) offer()
     }
+    /** Скорость звука: вместе с экраном идёт музыка и речь из видео, ей нужно больше. null — как обычно. */
+    fun voiceRate(bps: Int?) { try { val s = pc.senders.firstOrNull { it.track() is AudioTrack } ?: return; val p = s.parameters; if (p.encodings.isNotEmpty()) { p.encodings[0].maxBitrateBps = bps; s.setParameters(p) } } catch (e: Exception) { } }
     /** Собеседник включил камеру: если канала для видео ещё нет, «звонящий» предлагает его. */
     fun peerCam() {
         if (!caller) return

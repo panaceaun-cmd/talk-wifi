@@ -72,7 +72,7 @@ fun RemoteVideo(track: VideoTrack, scr: Boolean, many: Boolean, hud: Boolean, to
         SurfaceViewRenderer(ctx).apply {
             init(Rtc.egl.eglBaseContext, object : RendererCommon.RendererEvents {
                 override fun onFirstFrameRendered() {}
-                override fun onFrameResolutionChanged(w: Int, h: Int, r: Int) { post { old[0]?.let { if (r % 180 == 0) { it.fw = w; it.fh = h } else { it.fw = h; it.fh = w } } } }
+                override fun onFrameResolutionChanged(w: Int, h: Int, r: Int) { post { old[0]?.let { if (r % 180 == 0) { it.fw = w; it.fh = h } else { it.fw = h; it.fh = w }; if (it.fw != it.fh) Core.vtall = it.fh > it.fw } } }
             }, EglBase.CONFIG_PLAIN, drawer); setMirror(false); setEnableHardwareScaler(false); setScalingType(RendererCommon.ScalingType.SCALE_ASPECT_FILL)
         }
     }

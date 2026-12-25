@@ -2,5 +2,6 @@
 <paths>
     <files-path name="updates" path="updates/"/>
     <files-path name="shots" path="shots/"/>
+    <files-path name="voice" path="voice/"/>
     <external-files-path name="recv" path="Download/TalkWifi/"/>
 </paths>

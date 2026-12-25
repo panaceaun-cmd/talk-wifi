@@ -23,7 +23,12 @@ import java.security.SecureRandom
 import java.util.UUID
 import java.util.concurrent.Executors
 
-data class Msg(val mine: Boolean, val text: String, val mid: String = "", val t: Long = 0, val uri: String = "")          // uri — файл, который можно открыть
+data class Msg(val mine: Boolean, val text: String, val mid: String = "", val t: Long = 0, val uri: String = "",          // uri — файл, который можно открыть
+    val id: String = "", val by: String = "", val re: Quote? = null, val fw: Boolean = false, val vd: Int = 0, val vl: String = "", val vs: String = "",      // номер, автор, цитата, переслано; голосовое: секунды, язык, доставка
+    val rd: Set<String> = emptySet(), val told: Boolean = false, val tx: String = "", val tr: String = "", val trl: String = "")      // кто прочитал; я сообщил, что прочитал; распознанный текст, перевод и его язык
+data class Quote(val i: String, val n: String, val x: String)
+/** Google на телефоне: распознать речь в записи и перевести. Готово — ok(распознанное, перевод), иначе — код причины. */
+interface Google { fun run(uri: String, lang: String, text: String, to: String, done: (ok: Pair<String, String>?, err: String) -> Unit) }
 data class GMember(val addr: String, val pub: String, val ek: String, val name: String, val ph: String = "", val how: String = "", val call: String = "")     // ph, how (found | by), call — только для запросов в контакты
 data class Group(val id: String, val name: String, val members: List<GMember>, val tmp: Boolean = false)       // tmp — «комната» разговора, к которому добавили людей; в списке групп не видна
 data class FileOffer(val addr: String, val fid: String, val name: String, val size: Long)
@@ -50,7 +55,8 @@ object Core {
     var tick by mutableIntStateOf(0)
     var tab by mutableIntStateOf(0)                           // 0 чаты | 1 контакты | 2 звонки | 3 ещё
     var open by mutableStateOf<String?>(null)                 // id устройства, "c:<адрес>", "g:<id>" или "n:<ник>" (переписка с тем, кого уже нет рядом)
-    var appVisible = false
+    var shown = false; var pip by mutableStateOf(false)       // экран открыт; от него осталось маленькое окошко с видео
+    val appVisible get() = shown && !pip && !locked
     var ringFrom by mutableStateOf<String?>(null)
     var ringMode by mutableStateOf("a")
     var ringGid by mutableStateOf<String?>(null)
@@ -166,6 +172,7 @@ object Core {
         colSat = sat; colBri = bri; colCon = con; org.webrtc.ColorDrawer.sat = sat / 100f; org.webrtc.ColorDrawer.bri = bri / 100f; org.webrtc.ColorDrawer.con = con / 100f
         prefs.edit().putInt("cSat", sat).putInt("cBri", bri).putInt("cCon", con).apply()
     }
+    var vtall by mutableStateOf(true)                          // картинка собеседника стоячая: форма маленького окна
     fun shouldAutostart() = prefs.getBoolean("auto", false) && nick.isNotBlank()
 
     fun chat(k: String) = chats.getOrPut(k) { mutableStateListOf() }
@@ -221,8 +228,9 @@ object Core {
         setColor(prefs.getInt("cSat", 125), prefs.getInt("cBri", 100), prefs.getInt("cCon", 105))
         Notifs.init(a)
         if (prefs.getString("ver", "") != BuildConfig.VERSION_NAME) { prefs.edit().putString("ver", BuildConfig.VERSION_NAME).remove("updgo").apply(); Updater.clean(a) }
+        openGoogle?.let { google = it(a) }
         nick = prefs.getString("n", "") ?: ""; myAv = prefs.getString("av", "") ?: ""
-        relayOn = prefs.getBoolean("relay", true)
+        relayOn = prefs.getBoolean("relay", true); receipts = prefs.getBoolean("rcp", true); theme = prefs.getString("theme", null) ?: "sky"; gOk = prefs.getBoolean("gok", false); trTo = prefs.getString("trto", null) ?: ""; myLang = prefs.getString("mylang", null) ?: ""; loadPin()
         awakeOn = prefs.getBoolean("awake", true)
         inetOn = prefs.getBoolean("inet", true)
         myPhone = prefs.getString("phone", "") ?: ""
@@ -293,7 +301,12 @@ object Core {
     }
     private fun membersJson(l: List<GMember>) = JSONArray(l.map { JSONObject().put("a", it.addr).put("p", it.pub).put("e", it.ek).put("n", it.name) })
 
-    private fun parseChat(a: JSONArray) = (0 until a.length()).map { val p = a.getJSONArray(it); Msg(p.getBoolean(0), p.getString(1), p.optString(2, ""), p.optLong(3), p.optString(4, "")) }
+    private fun parseChat(a: JSONArray) = (0 until a.length()).map { val p = a.getJSONArray(it); val m = Msg(p.getBoolean(0), p.getString(1), p.optString(2, ""), p.optLong(3), p.optString(4, "")); val o = p.optJSONObject(5); if (o == null) m else
+        m.copy(id = o.optString("i"), by = o.optString("b"), re = o.optJSONObject("re")?.let { q -> Quote(q.optString("i"), q.optString("n"), q.optString("x")) }, fw = o.has("fw"), vd = o.optInt("vd"), vl = o.optString("vl"), vs = o.optString("vs"),
+            rd = o.optString("rd").split(',').filter { it.isNotEmpty() }.toSet(), told = o.has("r"), tx = o.optString("tx"), tr = o.optString("tr"), trl = o.optString("tl")) }
+    private fun extras(m: Msg): JSONObject? { val o = JSONObject(); fun p(k: String, v: String) { if (v.isNotEmpty()) o.put(k, v) }
+        p("i", m.id); p("b", m.by); p("vl", m.vl); p("vs", m.vs); p("rd", m.rd.joinToString(",")); p("tx", m.tx); p("tr", m.tr); p("tl", m.trl); m.re?.let { o.put("re", qj(it)) }; if (m.fw) o.put("fw", 1); if (m.vd > 0) o.put("vd", m.vd); if (m.told) o.put("r", 1); return if (o.length() == 0) null else o }
+    private fun qj(q: Quote) = JSONObject().put("i", q.i).put("n", q.n).put("x", q.x)
     private fun sig(v: List<Msg>) = "${v.size}:${v.firstOrNull()?.hashCode()}:${v.lastOrNull()?.hashCode()}"
     private fun persist() {
         chats.forEach { (k, v) -> val s = sig(v); if (savedChats[k] != s && !(v.isEmpty() && k !in savedChats)) { savedChats[k] = s; dirtyChats[k] = v.toList() } }
@@ -312,21 +325,154 @@ object Core {
         dirtyState.set(o)
         io.execute {                                              // если записей накопилось много, пишем только самую свежую
             val st = dirtyState.getAndSet(null) ?: return@execute; val bad = ArrayList<String>()
-            dirtyChats.keys.toList().forEach { k -> val v = dirtyChats.remove(k); if (v != null && !store.saveChat(k, JSONArray(v.map { JSONArray().put(it.mine).put(it.text).put(it.mid).put(it.t).put(it.uri) }))) bad.add(k) }
+            dirtyChats.keys.toList().forEach { k -> val v = dirtyChats.remove(k); if (v != null && !store.saveChat(k, JSONArray(v.map { JSONArray().put(it.mine).put(it.text).put(it.mid).put(it.t).put(it.uri).apply { extras(it)?.let { e -> put(e) } } }))) bad.add(k) }
             if (bad.isEmpty()) store.save(st) else ui { bad.forEach { savedChats.remove(it) } }       // место кончилось: старая запись цела, повторим при следующем сохранении
         }
     }
-    fun addMsg(k: String, mine: Boolean, text: String, mid: String = "", uri: String = "") {
-        val l = chat(k); l.add(Msg(mine, text, mid, now(), uri)); while (l.size > HISTORY) l.removeAt(0)
+    fun addMsg(k: String, mine: Boolean, text: String, mid: String = "", uri: String = "", ex: (Msg) -> Msg = { it }) {
+        val l = chat(k); l.add(ex(Msg(mine, text, mid, maxOf(now(), (l.lastOrNull()?.t ?: 0L) + 1), uri)));      // время — ещё и номер сообщения в переписке
+        while (l.size > HISTORY) l.removeAt(0)
         if (!mine && !(appVisible && open?.let { chatKey(it) } == k)) unread[k] = (unread[k] ?: 0) + 1
         persist()
         if (!mine && !appVisible) {
             val title = when { k.startsWith("g:") -> "👥 " + (groups[k.removePrefix("g:")]?.name ?: ""); k.startsWith("c:") -> contacts[k.removePrefix("c:")]?.name ?: "?"; else -> k }
-            Notifs.post(app, 1000 + (k.hashCode() and 0xfff), Notifs.message(app, 1000 + (k.hashCode() and 0xfff), title, Place.short(text)))
+            Notifs.post(app, 1000 + (k.hashCode() and 0xfff), if (pinOn) Notifs.message(app, 1000 + (k.hashCode() and 0xfff), "Talk Wi-Fi", Notifs.s("hide")) else Notifs.message(app, 1000 + (k.hashCode() and 0xfff), title, Place.short(text)))
         }
     }
 
-    fun read(k: String) { if (unread.remove(k) != null) persist() }
+    fun read(k: String) { val was = unread.remove(k) != null; if (tellRead(k) || was) persist() }
+    // ---- сообщения: ответ, пересылка, поиск, голосовые, «прочитано», «печатает…» (то же в controller.js) ----
+    private val ID = Regex("[0-9a-f]{16}"); private val LANG = Regex("[a-z]{2,3}(-[A-Za-z]{2,4})?"); private const val VOICE_MAX = 8L shl 20
+    private fun newId() = ByteArray(8).also { SecureRandom().nextBytes(it) }.joinToString("") { "%02x".format(it) }
+    private fun clean(x: String, n: Int) = x.filter { !it.isISOControl() }.trim().take(n)
+    /** Дополнения к сообщению из сети: номер, цитата, «переслано». Всё чужое, поэтому проверяем. */
+    private fun extra(o: JSONObject, by: String): (Msg) -> Msg {
+        val i = o.optString("i").takeIf { ID.matches(it) } ?: ""; val q = o.optJSONObject("re")?.let { Quote(it.optString("i").takeIf { x -> ID.matches(x) } ?: "", clean(it.optString("n"), 30), it.optString("x").take(160)) }
+        return { it.copy(id = i, by = by, re = q, fw = o.optInt("fw") == 1) }
+    }
+    private fun edit(k: String, i: Int, f: (Msg) -> Msg) { val l = chat(k); l[i] = f(l[i]); savedChats[k] = "" }
+    /** Кому уходит сообщение из этой переписки. */
+    private fun mates(k: String): List<String> = if (k.startsWith("g:")) groups[k.removePrefix("g:")]?.let { memberAddrs(it) } ?: emptyList() else if (k.startsWith("c:")) listOf(k.removePrefix("c:")) else listOfNotNull(net?.names?.entries?.firstOrNull { it.value == k && it.key in net!!.connected }?.key?.let { addrOf(it) })
+    /** Текст без «Имя: », которое в группе стоит перед чужими сообщениями. */
+    fun bare(k: String, m: Msg): String = if (m.mine || !k.startsWith("g:") || m.by.isEmpty()) m.text else m.text.replace(Regex("^[^:]{1,30}: "), "")
+    fun author(k: String, m: Msg): String = if (m.mine) nick else if (k.startsWith("g:")) nameOf(m.by, groups[k.removePrefix("g:")]) else titleOf(k)
+    fun quote(k: String, m: Msg) = Quote(m.id, author(k, m), Place.short(bare(k, m)).take(120))
+    /** Моё сообщение прочитали все, кому оно ушло. */
+    fun isRead(k: String, m: Msg) = m.rd.isNotEmpty() && (!k.startsWith("g:") || groups[k.removePrefix("g:")]?.let { g -> memberAddrs(g).all { it in m.rd } } == true)
+    fun mark(k: String, m: Msg): String = if (!m.mine) "" else if (isRead(k, m)) "✓✓" else if (m.vd > 0) (when (m.vs) { "ok" -> "✓"; "fail" -> "✗"; else -> "⏳" }) else if (m.mid.isNotEmpty()) status(m.mid) else ""
+    var receipts by mutableStateOf(true)
+    fun setReceiptsOn(on: Boolean) { receipts = on; prefs.edit().putBoolean("rcp", on).apply() }
+    private fun tellRead(k: String): Boolean {
+        val l = chat(k); val by = LinkedHashMap<String, MutableList<String>>(); var i = l.size - 1; var n = 0
+        while (i >= 0 && n++ < 1000) { val m = l[i]; if (!m.mine && m.id.isNotEmpty()) { if (m.told) break; edit(k, i) { it.copy(told = true) }; val a = m.by.ifEmpty { mates(k).firstOrNull() ?: "" }; if (a.isNotEmpty()) by.getOrPut(a) { ArrayList() }.add(m.id) }; i-- }
+        if (by.isEmpty()) return false; if (receipts) by.forEach { (a, ids) -> ids.chunked(60).forEach { deliver(a, JSONObject().put("t", "rd").put("i", JSONArray(it)).apply { if (k.startsWith("g:")) put("gid", k.removePrefix("g:")) }) } }; return true
+    }
+    private fun onRead(a: String, m: JSONObject) {
+        val gid = m.optString("gid"); val g = groups[gid]; if (gid.isNotEmpty() && (g == null || g.members.none { it.addr == a })) return
+        val k = if (g != null) "g:$gid" else keyFor("m:$a") ?: return; val arr = m.optJSONArray("i") ?: return; val ids = (0 until minOf(arr.length(), 100)).map { arr.optString(it) }.toMutableSet(); val l = chat(k); var i = l.size - 1
+        while (i >= 0 && ids.isNotEmpty()) { val x = l[i]; if (x.mine && ids.remove(x.id)) edit(k, i) { it.copy(rd = it.rd + a) }; i-- }; persist()
+    }
+    class Ty(val name: String, val voice: Boolean, val until: Long)
+    val typing = mutableStateMapOf<String, Map<String, Ty>>(); private val tyAt = HashMap<String, Long>()
+    /** «Печатает…»: не чаще раза в 4 секунды и только тем, кто на связи. */
+    fun tellTyping(o: String, voice: Boolean = false) {
+        val k = chatKey(o); val t = now(); if (!receipts || net == null || t - (tyAt[k] ?: 0L) < 4000) return; tyAt[k] = t
+        mates(k).forEach { a -> if (reach(a) >= 0) sendToAddr(a, JSONObject().put("t", "ty").apply { if (voice) put("v", 1); if (k.startsWith("g:")) put("gid", k.removePrefix("g:")) }) }
+    }
+    private fun onTyping(a: String, m: JSONObject) {
+        val gid = m.optString("gid"); val g = groups[gid]; if (gid.isNotEmpty() && (g == null || g.members.none { it.addr == a })) return
+        val k = if (g != null) "g:$gid" else keyFor("m:$a") ?: return; typing[k] = (typing[k] ?: emptyMap()) + (a to Ty(nameOf(a, g), m.optInt("v") == 1, now() + 6000)); main.postDelayed({ val l = (typing[k] ?: emptyMap()).filter { it.value.until > now() }; if (l.isEmpty()) typing.remove(k) else typing[k] = l }, 6100)
+    }
+    private fun quietTy(k: String, a: String) { typing[k]?.let { val l = it - a; if (l.isEmpty()) typing.remove(k) else typing[k] = l } }
+    /** Поиск по всей переписке (или по одной): свежее — первым. */
+    fun search(q0: String, only: String? = null): List<Pair<String, Msg>> {
+        val q = q0.trim(); if (q.length < 2) return emptyList()
+        return chats.filter { only == null || it.key == only }.flatMap { (k, l) -> l.toList().filter { it.text.contains(q, true) || it.tx.contains(q, true) || it.tr.contains(q, true) }.map { k to it } }.sortedByDescending { it.second.t }.take(200)
+    }
+    /** Чем открывать переписку из поиска. */
+    fun openId(k: String) = if (k.startsWith("c:") || k.startsWith("g:")) k else net?.names?.entries?.firstOrNull { it.value == k && it.key in net!!.connected }?.key ?: "n:$k"
+    var jump by mutableStateOf(0L)                             // к какому сообщению перейти, когда откроется переписка
+    private fun voices() = java.io.File(app.filesDir, "voice").apply { mkdirs() }
+    fun newVoice() = java.io.File(voices(), "v" + System.nanoTime() + ".m4a")
+    private fun dur(d: Int) = "%d:%02d".format(d / 60, d % 60)
+    fun sendVoice(o: String, f: java.io.File, sec: Int, l: String, re: Quote? = null, fw: Boolean = false): Boolean {
+        val k = chatKey(o); val to = fileTo(o); val fs = files; if (fs == null || to.isEmpty() || f.length() !in 1..VOICE_MAX) { return false }
+        val id = newId(); val d = sec.coerceIn(1, 600); val lg = l.takeIf { LANG.matches(it) } ?: ""; val u = androidx.core.content.FileProvider.getUriForFile(app, app.packageName + ".fileprovider", f)
+        val vm = JSONObject().put("d", d).put("l", lg).put("i", id).apply { if (k.startsWith("g:")) put("g", k.removePrefix("g:")); re?.let { put("re", qj(it)) }; if (fw) put("fw", 1) }
+        addMsg(k, true, "🎤 " + Notifs.s("voice") + " " + dur(d), "", u.toString()) { it.copy(id = id, re = re, fw = fw, vd = d, vl = lg, vs = "wait") }; fs.offer(u, to, vm); return true
+    }
+    private fun onVoice(ev: String, x: Xfer, uri: String) {
+        val v = x.vm ?: return; val g = groups[v.optString("g")]; val a = x.addr; val k = if (v.has("g")) { if (g == null || g.members.none { it.addr == a }) return; "g:" + g.id } else keyFor("m:$a") ?: "c:$a"
+        if (ev == "in") { val d = v.optInt("d", 1).coerceIn(1, 600); addMsg(k, false, (if (g != null) nameOf(a, g) + ": " else "") + "🎤 " + Notifs.s("voice") + " " + dur(d), "", uri) { m -> extra(v, a)(m).copy(vd = d, vl = v.optString("l").takeIf { LANG.matches(it) } ?: "") } }
+        else { val id = v.optString("i"); val i = chat(k).indexOfLast { it.mine && it.id == id }; if (i >= 0 && chat(k)[i].vs != "ok") { edit(k, i) { it.copy(vs = ev) }; persist() } }
+    }
+    /** Переслать в другие переписки. Кто написал, не сообщаем. */
+    fun forward(k: String, m: Msg, to: List<String>) {
+        to.distinct().take(20).forEach { d ->
+            if (m.vd > 0) { val src = java.io.File(voices(), Uri.decode(m.uri).substringAfterLast('/')); if (src.exists()) { val f = java.io.File(voices(), "v" + System.nanoTime() + "." + src.extension); src.copyTo(f); sendVoice(d, f, m.vd, m.vl, null, true) } }
+            else if (m.uri.isNotEmpty()) files?.offer(Uri.parse(m.uri), fileTo(d)) else sendText(d, bare(k, m), null, true)
+        }
+    }
+    // ---- перевод: распознаёт и переводит Google на этом телефоне; не умеет этот — просим телефон собеседника ----
+    var google: Google? = null; var openGoogle: ((Application) -> Google)? = null
+    var gOk by mutableStateOf(false)                           // хозяин телефона разрешил отправлять речь в Google
+    var gAsk by mutableStateOf<String?>(null)                  // кто просит об этом: "" — мы сами
+    var trTo by mutableStateOf("")
+    var myLang by mutableStateOf("")                           // на каком языке я говорю в голосовых
+    fun speech() = myLang.ifEmpty { if (lang == "ru") "ru" else java.util.Locale.getDefault().language }
+    fun setMyLang(l: String) { myLang = l; prefs.edit().putString("mylang", l).apply() }
+    private var trBusy = false; private class Tq(val a: String, val done: (Pair<String, String>?, String) -> Unit) { var till = System.currentTimeMillis() + 12000 }
+    private val tqs = HashMap<String, Tq>()
+    fun allowGoogle(on: Boolean) { gOk = on; gAsk = null; prefs.edit().putBoolean("gok", on).apply(); Notifs.cancel(app, 9) }
+    fun translate(k: String, m: Msg, to: String, from: String = "", done: (String) -> Unit) {
+        trTo = to; prefs.edit().putString("trto", to).apply(); if (trBusy) return done("busy"); trBusy = true
+        val vl = from.ifEmpty { m.vl }; val src = m.tx.takeIf { vl == m.vl && it.isNotEmpty() } ?: if (m.vd > 0) "" else bare(k, m)
+        fun fin(r: Pair<String, String>?, err: String) { trBusy = false; if (r != null) { val i = chat(k).indexOfFirst { it.t == m.t }; if (i >= 0) { edit(k, i) { it.copy(tx = if (m.vd > 0) r.first else "", vl = if (m.vd > 0) vl else "", tr = r.second, trl = to) }; persist() } }; done(if (r != null) "" else err) }
+        val g = google; if (g == null) return fin(null, "no")
+        g.run(if (src.isEmpty()) m.uri else "", vl, src, to) { r, e -> if (r != null || e != "old" || m.id.isEmpty()) fin(r, e) else {
+            val gid = k.removePrefix("g:").takeIf { k.startsWith("g:") }; val a = (listOf(m.by) + mates(k)).firstOrNull { it.isNotEmpty() && it != myAddr && reach(it) >= 0 }
+            if (a == null) fin(null, "old") else ask(a, JSONObject().put("to", to).put("i", m.id).put("l", vl).apply { gid?.let { put("gid", it) } }) { r2, e2 -> fin(r2, if (e2 == "ask") "ask" else "old") } } }
+    }
+    private fun ask(a: String, j: JSONObject, done: (Pair<String, String>?, String) -> Unit) {
+        val q = newId(); val t = Tq(a, done); tqs[q] = t; sendToAddr(a, j.put("t", "tq").put("q", q))
+        main.postDelayed(object : Runnable { override fun run() { if (tqs[q] !== t) return; if (now() > t.till) { tqs.remove(q); done(null, "time") } else main.postDelayed(this, 1000) } }, 1000)
+    }
+    private fun onTr(a: String, m: JSONObject) {
+        val q = m.optString("q").take(16)
+        if (m.optString("t") == "tr") { val w = tqs[q]?.takeIf { it.a == a } ?: return; if (m.has("w")) { w.till = now() + 180000; return }; tqs.remove(q); val x = m.optString("x").take(8000); w.done(if (x.isEmpty()) null else m.optString("s").take(8000) to x, m.optString("err").take(8)); return }
+        fun say(f: JSONObject.() -> Unit) { sendToAddr(a, JSONObject().put("t", "tr").put("q", q).apply(f)) }
+        val gid = m.optString("gid"); val g = groups[gid]; if (contacts[a]?.implicit != false && (g == null || g.members.none { it.addr == a })) return; val to = m.optString("to").takeIf { LANG.matches(it) } ?: return
+        if (!gOk) { gAsk = nameOf(a, g); if (!appVisible) Notifs.post(app, 9, Notifs.simple(app, "🌐 " + nameOf(a, g), Notifs.s("gask"))); say { put("err", "ask") }; return }
+        val gg = google ?: return say { put("err", "no") }; if (trBusy) return say { put("err", "busy") }
+        val id = m.optString("i"); val x = m.optString("x").take(2000); val v = if (id.isEmpty()) null else chat(if (g != null) "g:$gid" else keyFor("m:$a") ?: return).lastOrNull { it.id == id && it.vd > 0 }; if (v == null && x.isBlank()) return say { put("err", "no") }
+        trBusy = true; say { put("w", 1) }; gg.run(v?.uri ?: "", m.optString("l").takeIf { LANG.matches(it) } ?: v?.vl ?: "", if (v == null) x else "", to) { r, e -> trBusy = false; say { if (r != null) { put("x", r.second.take(8000)); if (v != null) put("s", r.first.take(8000)) } else put("err", e) } }
+    }
+    // ---- блокировка PIN-кодом и отпечатком ----
+    var locked by mutableStateOf(false); var pinOn by mutableStateOf(false); var bioOn by mutableStateOf(false); var lockMin by mutableIntStateOf(0)
+    private var pin: JSONObject? = null; private var leftAt = 0L; var busyOut = 0L             // открыли камеру или выбор файла: вернёмся — замок не нужен
+    private fun pinHash(p: String, salt: ByteArray) = javax.crypto.SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(javax.crypto.spec.PBEKeySpec(p.toCharArray(), salt, 60000, 256)).encoded
+    private fun loadPin() { pin = store.readBlob("pin.bin")?.let { try { JSONObject(String(it)) } catch (e: Exception) { null } }; pinOn = pin != null; locked = pinOn; bioOn = prefs.getBoolean("bio", false); lockMin = prefs.getInt("lockmin", 0) }
+    private fun savePin() { pin?.let { store.writeBlob("pin.bin", it.toString().toByteArray()) } ?: store.deleteBlob("pin.bin"); pinOn = pin != null }
+    /** Сколько секунд ждать после пяти ошибок подряд. */
+    fun pinWait(): Int { val p = pin ?: return 0; val n = p.optInt("n"); return if (n < 5) 0 else (((p.optLong("t") + minOf(3600L, 30L shl minOf(n - 5, 10)) * 1000 - now()) + 999) / 1000).coerceIn(0, 3600).toInt() }
+    fun pinOk(x: String): Boolean {
+        val p = pin ?: return true; if (pinWait() > 0) return false; val ok = java.security.MessageDigest.isEqual(pinHash(x, Base64.decode(p.getString("s"), Base64.NO_WRAP)), Base64.decode(p.getString("h"), Base64.NO_WRAP))
+        if (ok) p.put("n", 0) else p.put("n", p.optInt("n") + 1).put("t", now()); savePin(); return ok
+    }
+    fun unlock(x: String): Boolean { if (!pinOk(x)) return false; locked = false; return true }
+    fun setPin(old: String, x: String): Boolean {
+        if (!pinOk(old)) return false; if (x.isEmpty()) { pin = null; setBio(false) } else { if (!Regex("\\d{4,8}").matches(x)) return false; val s = ByteArray(16).also { SecureRandom().nextBytes(it) }; pin = JSONObject().put("s", b64(s)).put("h", b64(pinHash(x, s))) }
+        savePin(); locked = false; return true
+    }
+    fun setBio(on: Boolean) { bioOn = on; prefs.edit().putBoolean("bio", on).apply() }
+    fun setLockAfter(m: Int) { lockMin = m; prefs.edit().putInt("lockmin", m).apply() }
+    fun left() { leftAt = now() }
+    fun back() { if (pinOn && !locked && leftAt > 0 && now() - leftAt >= maxOf(1500L, lockMin * 60000L) && !(busyOut > 0 && now() - busyOut < 600000)) { locked = true; open = null }; busyOut = 0; leftAt = 0 }
+    /** «Забыли PIN»: стереть с телефона переписку, контакты и группы и снять блокировку. */
+    fun resetAll() { contacts.keys.toList().forEach { deleteContact(it) }; clearAll(); reqs.clear(); look.clear(); offers.clear(); noReq.clear(); chats.clear(); store.loadChats().forEach { store.saveChat(it.getString("k"), JSONArray()) }; pin = null; savePin(); setBio(false); locked = false; persist() }
+    // ---- оформление ----
+    var theme by mutableStateOf("sky")
+    fun setLook(x: String) { theme = x; prefs.edit().putString("theme", x).apply() }
     /** Строка списка чатов. id — чем открывать, addr — чья это переписка (null — группа или незнакомый). */
     data class ChatRow(val key: String, val id: String, val title: String, val addr: String?, val last: Msg?, val online: Boolean)
     /** Название переписки, даже если контакт удалён. */
@@ -347,7 +493,7 @@ object Core {
     /** Снимки, на которые больше не ссылается ни переписка, ни передача, удаляем. */
     private fun shotsGc() {
         val used = (chats.values.flatMap { l -> l.map { it.uri } } + (files?.outs?.values?.map { it.uri } ?: return)).filter { it.isNotEmpty() }.map { Uri.decode(it).substringAfterLast('/') }.toSet()
-        shots().listFiles()?.forEach { if (it.name !in used && now() - it.lastModified() > 600000) it.delete() }
+        (shots().listFiles() ?: emptyArray()).plus(voices().listFiles() ?: emptyArray()).forEach { if (it.name !in used && now() - it.lastModified() > 600000) it.delete() }
     }
 
     // ---- доставка позже: исходящие, которые ждут получателя ----
@@ -719,8 +865,9 @@ object Core {
     private val fhost = object : Files.Host {
         override fun send(a: String, j: JSONObject): Boolean { val p = pipes[a]?.pipe; if (p?.open == true && reach(a) != 0) { p.send(j.toString()); return true }; return sendToAddr(a, j) }
         override fun sure(a: String, j: JSONObject) { deliver(a, j) }
-        override fun way(a: String): String? {
+        override fun way(a: String, voice: Boolean): String? {
             val r = reach(a); if (r == 0) return "lan"; val p = pipes[a]; if (p?.pipe?.open == true) { p.used = now(); return "pipe" }      // прямой канал уже есть — сервер не нужен
+            if (voice && r in 1 until WAN - 1) return "hop"                    // голосовое маленькое: дойдёт и по цепочке устройств
             if (r != WAN) return null                                         // по цепочке и через интернет соседа — только сообщения, голос и место
             // Через интернет — только прямой канал. Не вышло — пробуем снова через 2, 4, 8… и до 60 с; файл ждёт. Просьба открыть канал (pq) могла потеряться — повторяем через 5 с.
             val t = now()
@@ -733,10 +880,12 @@ object Core {
             when (way) {
                 "pipe" -> pipes[a]?.pipe?.takeIf { it.open }?.send(j.toString()) ?: return false
                 "lan" -> { val n = net ?: return false; n.send(directId(a) ?: return false, j) }
+                "hop" -> ui { sendToAddr(a, j) }
                 else -> return false
             }
             return true
         }
+        override fun voice(ev: String, x: Xfer, uri: String) = onVoice(ev, x, uri)
         override fun note(a: String, text: String, mine: Boolean, uri: String) { addMsg(keyFor("m:$a") ?: "c:$a", mine, text, "", uri) }
         override fun changed(save: Boolean) { refreshXfers(); if (save) persist() }
     }
@@ -780,22 +929,24 @@ object Core {
     }
 
     // ---- чат и группы ----
-    fun sendText(o: String, x: String) {
-        val n = net ?: return
+    fun sendText(o: String, x: String, re: Quote? = null, fw: Boolean = false) {
+        val n = net ?: return; val id = newId(); tyAt.remove(chatKey(o))
+        fun JSONObject.ex(): JSONObject { put("i", id); if (re != null) put("re", qj(re)); if (fw) put("fw", 1); return this }
+        val ex: (Msg) -> Msg = { it.copy(id = id, re = re, fw = fw) }
         when {
             o.startsWith("g:") -> {
                 val g = groups[o.removePrefix("g:")] ?: return
                 memberAddrs(g).forEach { a ->
-                    val j = JSONObject().put("t", "gm").put("gid", g.id).put("x", x)
+                    val j = JSONObject().put("t", "gm").put("gid", g.id).put("x", x).ex()
                     deliver(a, j)                                    // не в сети — доставится позже
                 }
-                addMsg(o, true, x)
+                addMsg(o, true, x, ex = ex)
             }
             o.startsWith("c:") -> {
-                val a = o.removePrefix("c:"); val j = JSONObject().put("t", "chat").put("x", x)
-                deliver(a, j)?.let { mid -> addMsg(o, true, x, mid) }
+                val a = o.removePrefix("c:"); val j = JSONObject().put("t", "chat").put("x", x).ex()
+                deliver(a, j)?.let { mid -> addMsg(o, true, x, mid, ex = ex) }
             }
-            else -> { n.send(o, JSONObject().put("t", "chat").put("x", x)); addMsg(keyFor(o) ?: return, true, x) }
+            else -> { n.send(o, JSONObject().put("t", "chat").put("x", x).ex()); addMsg(keyFor(o) ?: return, true, x, ex = ex) }
         }
     }
     /** Кого можно позвать в группу: контакты и подключённые рядом устройства. */
@@ -902,7 +1053,7 @@ object Core {
         calls.values.forEach { it.close() }; calls.clear()
         val inTalk = state == "talk"
         voice?.stop(); voice = null; vparts.clear(); gRelay = false
-        scr?.stop(); scr = null; scrOn = false; media?.close(); media = null; lost.clear()
+        scr?.stop(); scr = null; scrOn = false; sndHas = false; ScreenSound.micOff = false; media?.close(); media = null; lost.clear()
         if (inTalk) AudioRoute.leave(app)
         gcall?.let { gj.remove(it); if (groups[it]?.tmp == true) groups.remove(it) }
         ringGid?.let { if (groups[it]?.tmp == true) groups.remove(it) }
@@ -1063,14 +1214,19 @@ object Core {
     fun startScreen(data: android.content.Intent) {
         if (!canCam() || scr != null) return; scrErr = false; scrOn = true; TalkService.instance?.refresh()            // Android разрешает захват только службе с этим назначением
         try { scr = ScreenShare(app, data) { stopScreen() } } catch (e: Throwable) { scrOn = false; scrErr = true; TalkService.instance?.refresh(); return }
+        sndHas = scr?.sound == true; sndOn = true; ScreenSound.on = true; micSet(); if (sndHas) calls.values.forEach { it.voiceRate(128000) }
         calls.values.forEach { it.setCam(outTrack()) }; tellCam()
         if (!speaker && !AudioRoute.headset(app)) toggleSpeaker()
     }
     fun stopScreen() {
-        val s = scr ?: return; scr = null; scrOn = false; calls.values.forEach { it.setCam(outTrack()) }; tellCam(); s.stop(); TalkService.instance?.refresh()
+        val s = scr ?: return; scr = null; scrOn = false; calls.values.forEach { it.setCam(outTrack()) }; tellCam(); s.stop(); if (sndHas) calls.values.forEach { it.voiceRate(null) }; sndHas = false; micSet(); TalkService.instance?.refresh()
     }
-    fun ptt(on: Boolean) { talking = on; media?.mute(!on); voice?.muted = !on }
-    fun toggleMute() { muted = !muted; media?.mute(muted); voice?.muted = muted }
+    fun ptt(on: Boolean) { talking = on; micSet(); voice?.muted = !on }
+    fun toggleMute() { muted = !muted; micSet(); voice?.muted = muted }
+    /** Пока вместе с экраном идёт его звук, дорожку не выключаем: в ней только обнуляется микрофон. */
+    private fun micSet() { val off = if (mode == "w") !talking else muted; if (scr?.sound == true) { ScreenSound.micOff = off; media?.mute(false) } else { ScreenSound.micOff = false; media?.mute(off) } }
+    var sndOn by mutableStateOf(true); var sndHas by mutableStateOf(false)            // звук экрана: включён; удалось ли его взять
+    fun toggleSnd() { sndOn = !sndOn; ScreenSound.on = sndOn }
     fun toggleSpeaker() { speaker = !speaker; AudioRoute.speaker(app, speaker) }
     private const val PATIENCE = 60000L
     private val callLoop = object : Runnable { override fun run() { if (state == "idle") return; try { watchCall() } catch (e: Exception) { }; main.postDelayed(this, 1000) } }
@@ -1081,7 +1237,7 @@ object Core {
         if (state == "ringing") { val p = peer ?: return; if (reach(p.removePrefix("m:")) >= 0) lost.remove(p) else if (now() - lost.getOrPut(p) { now() } > 10000) endCall(false); return }
         if (state != "talk") return
         if (wants.isNotEmpty()) checkWants()
-        scr?.turn(); if (scrOn) calls.forEach { (id, x) -> if (x.ok && !x.scrTold) { x.scrTold = true; csend(id, camMsg()) } }      // вошёл позже — пусть знает, что это экран
+        scr?.turn(); if (scrOn) calls.forEach { (id, x) -> if (x.ok && !x.scrTold) { x.scrTold = true; if (sndHas) x.voiceRate(128000); csend(id, camMsg()) } }      // вошёл позже — пусть знает, что это экран
         var weak = false; val t = now()
         if (beat % 2 == 0) calls.toMap().forEach { (id, c) -> c.quality(calls.size, reach(id.removePrefix("m:")) == 0 || directId(id) != null, remoteVideos.containsKey(id), scrOn, { ui(it) }) { x, src -> val a = id.removePrefix("m:"); if (x.isEmpty()) vinfo.remove(a) else vinfo[a] = x; if (src > 0 && !scrOn && id == calls.keys.firstOrNull()) media?.camFps(src) } }
         calls.toMap().forEach { (id, c) ->
@@ -1124,7 +1280,7 @@ object Core {
         if (implicit && id.startsWith("m:") && (t in listOf("chat", "g", "wipe", "wok") || (t == "ring" && !m.has("g")))) return   // рядом с ним — обычное подключение с кодом
         val cid = cid(id)                                            // для звонков: человек, а не соединение
         val mid = m.optString("mid")
-        val tracked = mid.isNotEmpty() && t in listOf("chat", "gm", "g", "fo", "fn", "fx", "cd")
+        val tracked = mid.isNotEmpty() && t in listOf("chat", "gm", "g", "fo", "fn", "fx", "cd", "rd")
         if (tracked) {                                              // повторы одного сообщения отбрасываем, но подтверждаем снова
             val dup = !seenMids.add(mid); if (seenMids.size > 1000) seenMids.remove(seenMids.first())
             if (dup) { if (a != null) ackTo(a, mid); return }
@@ -1194,7 +1350,10 @@ object Core {
             "gl" -> { val gid = m.getString("gid"); gj[gid]?.remove(cid)
                 if (ringGid == gid && ringFrom == cid && groups[gid]?.tmp == true) missRing()
                 else if (gcall == gid) { if (a != null) { vparts.remove(a); voice?.drop(a) }; dropCall(cid); alone() } }
-            "chat" -> keyFor(id)?.let { addMsg(it, false, m.getString("x").take(2000)) }
+            "chat" -> keyFor(id)?.let { if (a != null) quietTy(it, a); addMsg(it, false, m.getString("x").take(2000), ex = extra(m, a ?: "")) }
+            "rd" -> if (a != null) onRead(a, m)
+            "ty" -> if (a != null) onTyping(a, m)
+            "tq", "tr" -> if (a != null) onTr(a, m)
             "ack" -> { val k = m.optString("mid"); if (k.isNotEmpty()) { outbox.removeAll { it.mid == k }; if (k !in acked) acked.add(k); persist() } }
             "wipe" -> { val k = keyFor(id); val who = n.names[id]
                 if (k != null && (k.startsWith("c:") || (who != null && Trust.get(who) != null))) {
@@ -1212,11 +1371,12 @@ object Core {
                 }
             }
             "gm" -> { val g = groups[m.getString("gid")]
-                if (g != null && a != null && g.members.any { it.addr == a }) addMsg("g:" + g.id, false, "${nameOf(a, g)}: ${m.getString("x").take(2000)}") }
+                if (g != null && a != null && g.members.any { it.addr == a }) { quietTy("g:" + g.id, a); addMsg("g:" + g.id, false, "${nameOf(a, g)}: ${m.getString("x").take(2000)}", ex = extra(m, a)) } }
             "fo" -> if (a != null) { val s = m.getLong("s"); val f = m.getString("f").take(16); val nm = m.getString("n").take(80)
                 if (offers.any { it.addr == a && it.fid == f } || files?.known(a, f) != false) { /* повтор */ }
                 else if (m.optInt("v") != 2) { sendToAddr(a, JSONObject().put("t", "fn").put("f", f)); addMsg(keyFor(cid) ?: "c:$a", false, "⚠ 📎 $nm: " + Notifs.s("oldver")) }
                 else if (s !in 1..Files.MAX || offers.size >= 20) files?.reject(a, f)
+                else if (m.optJSONObject("vm")?.let { v -> s <= VOICE_MAX && (contacts[a]?.implicit == false || !id.startsWith("m:") || groups[v.optString("g")]?.members?.any { it.addr == a } == true) } == true) { val v = m.getJSONObject("vm"); quietTy(if (v.has("g")) "g:" + v.optString("g") else keyFor("m:$a") ?: "", a); files?.accept(a, f, nm, s, v) }      // голосовое принимаем без вопроса
                 else { offers.add(FileOffer(a, f, nm, s)); persist(); if (!appVisible) Notifs.post(app, 4, Notifs.simple(app, titleFor(cid), "📎 " + Notifs.s("file"))) } }
             "fy", "fn", "fa", "fc", "fe", "fd", "fx" -> if (a != null) { if (t == "fx") offers.removeAll { it.addr == a && it.fid == m.optString("f") }; files?.handle(a, m) }
             "pq" -> if (a != null && myAddr < a) { val p = pipes[a]; if (p == null || (p.pipe?.open != true && now() - p.at > 8000)) pipeOpen(a, true) }
