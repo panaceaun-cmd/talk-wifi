@@ -226,7 +226,7 @@ fun VideoGrid(hud: Boolean, top: androidx.compose.ui.unit.Dp, busy: () -> Unit) 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val n = l.size; val cols = if (n > 3) 2 else 1; val rows = (n + cols - 1) / cols
         l.forEachIndexed { i, a -> key(a) {
-            val h = maxHeight / rows; val w = if (cols == 2 && n % 2 == 1 && i == n - 1) maxWidth else maxWidth / cols; val nm = c.nameOf(a, g); val tr = c.remoteVideos["m:$a"]
+            val h = maxHeight / rows; val w = if (cols == 2 && n % 2 == 1 && i == n - 1) maxWidth else maxWidth / cols; val nm = c.nameOf(a, g).let { if (it == "?") c.nameFor(a) else it }; val tr = c.remoteVideos["m:$a"]
             Box(Modifier.offset(if (i % cols == 1) w else 0.dp, h * (i / cols)).size(w, h).padding(1.dp)) {
                 val scr = c.remoteScr["m:$a"] == true
                 if (tr != null) key(tr) { RemoteVideo(tr, scr, n > 1, hud, if (i < cols) top else 0.dp, busy) }
