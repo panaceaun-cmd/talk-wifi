@@ -537,7 +537,7 @@ class MainActivity : ComponentActivity() {
         }
         else Column(Modifier.safeDrawingPadding().fillMaxSize()) {
 val page = c.started && c.open == null                    // вкладки: вся страница прокручивается целиком, вместе с шапкой
-            val head: @Composable () -> Unit = { Banner(c.lang, t["tagline"]!!, { if (c.started) { MeBar(t, { c.open = it }) { prof = true }; LinkBar(t) } }, c.state != "idle") { c.changeLang(if (c.lang == "ru") "en" else "ru") } }
+            val head: @Composable () -> Unit = { Banner(c.lang, t["tagline"]!!, { if (c.started) { MeBar(t, { c.open = it }) { prof = true }; LinkBar(t) } }, c.state != "idle" || c.open != null) { c.changeLang(if (c.lang == "ru") "en" else "ru") } }
             if (!page) head()
             Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = if (page) 0.dp else 12.dp, vertical = if (page) 0.dp else 8.dp)) {
             if (!c.started) {
