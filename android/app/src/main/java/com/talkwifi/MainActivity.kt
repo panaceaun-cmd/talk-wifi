@@ -953,7 +953,7 @@ fun CallPanel(t: Map<String, String>, video: Boolean, full: Boolean, share: () -
     if (c.tick >= 0 && c.viaTun()) Text(t["viaTun"]!!, style = MaterialTheme.typography.bodySmall)
     if (c.state == "talk") CallButtons(t, share)
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        GButton({ c.endCall(true) }, Modifier.weight(1f), kind = GKind.Red) { Text(t["hang"]!!, maxLines = 1) }
+        GButton({ c.endCall(true) }, Modifier.weight(1.1f), kind = GKind.Red, contentPadding = PaddingValues(6.dp, 9.dp)) { Text(t["hang"]!!, maxLines = 1, softWrap = false) }
         if (c.camOn && c.state == "talk") GButton({ c.switchCamera() }, kind = GKind.Light) { Text("🔄") }
         if (video) GButton(onSize, Modifier.weight(1.05f), kind = GKind.Light, contentPadding = PaddingValues(6.dp, 9.dp)) { Text(if (full) "💬 " + t["vmin"]!! else "🎥 " + t["vfull"]!!, maxLines = 1, fontSize = 13.sp) }
     }
