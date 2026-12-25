@@ -209,7 +209,7 @@ fun LockCard(t: Map<String, String>) { val c = Core; val ctx = LocalContext.curr
 fun ChatCard(t: Map<String, String>) { val c = Core; Column(Modifier.fillMaxWidth().panel().padding(12.dp)) {
     Row(verticalAlignment = Alignment.CenterVertically) { Text(t["rcp"]!!, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall); Switch(c.receipts, { c.setReceiptsOn(it) }) }; Text(t["rcpInfo"]!!, style = MaterialTheme.typography.bodySmall)
     Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) { Text(t["gSet"]!!, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall); Switch(c.gOk, { c.allowGoogle(it) }) }; Text(t["gInfo"]!!, style = MaterialTheme.typography.bodySmall)
-    Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) { Text(t["mylang"]!!, Modifier.weight(1f)); LangPick(c.speech()) { c.setMyLang(it) } }
+    Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) { Text(t["mylang"]!!, Modifier.weight(1f)); LangPick(c.speech()) { c.chooseLang(it) } }
 } }
 @Composable
 private fun PinField(v: String, label: String, done: () -> Unit = {}, set: (String) -> Unit) = OutlinedTextField(v, { set(it.filter { x -> x.isDigit() }.take(8)) }, label = { Text(label) }, singleLine = true, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth(),

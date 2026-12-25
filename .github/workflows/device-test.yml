@@ -6,9 +6,37 @@ on:
   workflow_dispatch:
 permissions: { contents: write }
 jobs:
+  msgs:                                                       # переписка, перевод, темы, PIN, маленькое окно, звук экрана
+    runs-on: ubuntu-latest
+    if: "!contains(github.event.head_commit.message, '[inet]') && !contains(github.event.head_commit.message, '[call]') && !contains(github.event.head_commit.message, '[win]')"
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.11.1' }
+      - run: mkdir -p out && cd android && gradle assembleRelease -PallowShots=1 -PappVersionName=0.15.0 -PappVersionCode=1 && cp app/build/outputs/apk/release/app-release.apk ../out/call.apk
+      - run: cd windows && npm install && pip install --break-system-packages zxing-cpp pillow
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm; sudo apt-get update -qq; sudo apt-get install -y -qq xvfb espeak-ng ffmpeg > /dev/null; espeak-ng -v ru -s 140 -w s.wav 'Добрый день. Встречаемся завтра в шесть часов вечера.' && ffmpeg -loglevel error -i s.wav -ac 1 -ar 48000 -c:a libopus -b:a 32k out/speech.webm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          force-avd-creation: true
+          emulator-options: -no-window -gpu swangle_indirect -noaudio -no-boot-anim -camera-back emulated -camera-front emulated
+          script: xvfb-run -a node .github/device/msgs.js > out/msgs.txt 2>&1 || (tail -30 out/msgs.txt; exit 1)
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: res-msgs, path: "out/*[tg]" }
   call:                                                       # разговор Android ↔ компьютер: камера, громкая связь, добавление людей
     runs-on: ubuntu-latest
-    if: "!contains(github.event.head_commit.message, '[inet]') && !contains(github.event.head_commit.message, '[win]')"
+    if: "!contains(github.event.head_commit.message, '[inet]') && !contains(github.event.head_commit.message, '[win]') && !contains(github.event.head_commit.message, '[msgs]')"
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
@@ -35,7 +63,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with: { name: res-call, path: "out/*[tg]" }
   inet:                                                       # всё то же через настоящий интернет: узлы HiveMQ и EMQX, прямые соединения, обрывы сети
-    if: "!contains(github.event.head_commit.message, '[call]')"
+    if: "!contains(github.event.head_commit.message, '[call]') && !contains(github.event.head_commit.message, '[msgs]')"
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -73,7 +101,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with: { name: res-inet, path: "out/*[tg]" }
   windows:
-    if: "!contains(github.event.head_commit.message, '[call]') && !contains(github.event.head_commit.message, '[inet]')"
+    if: "!contains(github.event.head_commit.message, '[msgs]') && !contains(github.event.head_commit.message, '[call]') && !contains(github.event.head_commit.message, '[inet]')"
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
@@ -95,7 +123,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with: { name: res-windows, path: out }
   android:
-    if: "!contains(github.event.head_commit.message, '[call]') && !contains(github.event.head_commit.message, '[inet]') && !contains(github.event.head_commit.message, '[win]')"
+    if: "!contains(github.event.head_commit.message, '[msgs]') && !contains(github.event.head_commit.message, '[call]') && !contains(github.event.head_commit.message, '[inet]') && !contains(github.event.head_commit.message, '[win]')"
     runs-on: ubuntu-latest
     strategy: { fail-fast: false, matrix: { from: [release, source] } }     # из прошлого релиза и из текущего кода
     timeout-minutes: 45
@@ -125,7 +153,7 @@ jobs:
         with: { name: "res-android-${{ matrix.from }}", path: "out/*.txt" }
   report:
     if: always()
-    needs: [call, inet, windows, android]
+    needs: [msgs, call, inet, windows, android]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

@@ -420,7 +420,7 @@ object Core {
     var trTo by mutableStateOf("")
     var myLang by mutableStateOf("")                           // на каком языке я говорю в голосовых
     fun speech() = myLang.ifEmpty { if (lang == "ru") "ru" else java.util.Locale.getDefault().language }
-    fun setMyLang(l: String) { myLang = l; prefs.edit().putString("mylang", l).apply() }
+    fun chooseLang(l: String) { myLang = l; prefs.edit().putString("mylang", l).apply() }
     private var trBusy = false; private class Tq(val a: String, val done: (Pair<String, String>?, String) -> Unit) { var till = System.currentTimeMillis() + 12000 }
     private val tqs = HashMap<String, Tq>()
     fun allowGoogle(on: Boolean) { gOk = on; gAsk = null; prefs.edit().putBoolean("gok", on).apply(); Notifs.cancel(app, 9) }
