@@ -4,7 +4,7 @@ def sh(c, t=90): return subprocess.run(['adb', 'shell', c], capture_output=True,
 def adb(*a, t=300): r = subprocess.run(['adb', *a], capture_output=True, text=True, timeout=t); return r.stdout + r.stderr
 def nodes():
     for _ in range(5):
-        sh('uiautomator dump /sdcard/u.xml'); x = sh('cat /sdcard/u.xml')
+        sh('rm -f /sdcard/u.xml'); sh('uiautomator dump /sdcard/u.xml'); x = sh('cat /sdcard/u.xml')
         try: return [(n.get('text') or n.get('content-desc') or '', [int(v) for v in re.findall(r'\d+', n.get('bounds'))], n.get('class')) for n in ET.fromstring(x[x.index('<?xml'):]).iter('node')]
         except Exception: time.sleep(2)
     return []
