@@ -30,7 +30,7 @@ const T_MSG = {
 const TR_LANGS = 'af sq ar be bn bg ca zh hr cs da nl en eo et fi fr gl ka de el gu ht he hi hu is id ga it ja kn ko lt lv mk ms mt mr no fa pl pt ro ru sk sl es sw sv ta te th tl tr uk ur vi cy'.split(' ');
 const langName = (l) => { try { return new Intl.DisplayNames([S.lang], { type: 'language' }).of(l); } catch (e) { return l; } };
 /** Язык моей речи: в настройках, иначе по языку программы. */
-const myLang = () => S.myLang || (S.lang === 'ru' ? 'ru' : navigator.language.split('-')[0]);
+const myLang = () => S.myLang || (S.lang === 'ru' ? 'ru' : (navigator.language || 'en').split('-')[0]);
 const langList = (id, now, f, off) => h('select', { id, class: 'grow', disabled: off, onchange: (e) => f(e.target.value) }, TR_LANGS.map((l) => [l, langName(l)]).sort((a, b) => a[1].localeCompare(b[1])).map(([l, n]) => h('option', { value: l, selected: l === now }, n)));
 const say = (x) => { ui.toast = x; clearTimeout(ui.toastT); ui.toastT = setTimeout(() => { ui.toast = ''; render(); }, 5000); render(); };
 

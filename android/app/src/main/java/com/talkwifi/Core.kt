@@ -982,6 +982,21 @@ object Core {
             if (on) { if (wl == null) wl = app.getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "talkwifi:call"); wl?.acquire(4 * 60 * 60 * 1000L) }
             else wl?.let { if (it.isHeld) it.release() }
         } catch (e: Exception) { }
+        main.removeCallbacks(eye); if (on) main.post(eye) else screen(false, false)
+    }
+    /** Видеоразговор: экран сам не гаснет ни в одном окне программы. Гаснет, только если накрыть датчик над экраном, и загорается, когда его открыли. */
+    var videoTalk by mutableStateOf(false)
+    private var bright: PowerManager.WakeLock? = null; private var near: PowerManager.WakeLock? = null
+    private val eye = object : Runnable { override fun run() { val v = state == "talk" && (mode == "v" || camOn || scrOn || remoteVideos.isNotEmpty()); screen(v, v && shown && !pip); main.postDelayed(this, 1000) } }
+    /** cover — следить за датчиком: только пока открыта сама программа, чтобы рука не гасила экран в других программах. */
+    @Suppress("DEPRECATION") private fun screen(on: Boolean, cover: Boolean) {
+        if (videoTalk != on) videoTalk = on
+        try {
+            val pm = app.getSystemService(PowerManager::class.java)
+            if (on) { if (bright == null) bright = pm.newWakeLock(PowerManager.SCREEN_BRIGHT_WAKE_LOCK, "talkwifi:video").apply { setReferenceCounted(false) }; if (bright?.isHeld != true) bright?.acquire(4 * 60 * 60 * 1000L) } else if (bright?.isHeld == true) bright?.release()
+            if (cover) { if (near == null && pm.isWakeLockLevelSupported(PowerManager.PROXIMITY_SCREEN_OFF_WAKE_LOCK)) near = pm.newWakeLock(PowerManager.PROXIMITY_SCREEN_OFF_WAKE_LOCK, "talkwifi:cover").apply { setReferenceCounted(false) }; if (near?.isHeld == false) near?.acquire(4 * 60 * 60 * 1000L) }
+            else if (near?.isHeld == true) near?.release(PowerManager.RELEASE_FLAG_WAIT_FOR_NO_PROXIMITY)                // накрыт прямо сейчас — загорится, когда откроют
+        } catch (e: Exception) { }
     }
     /** Звук одному участнику «через сеть»: напрямую по связи, если он рядом, иначе по зашифрованному пути через ретрансляторы. */
     private fun sendAudioTo(a: String, f: ByteArray) {

@@ -412,6 +412,7 @@ class MainActivity : ComponentActivity() {
         if (!Core.started && Core.shouldAutostart()) Core.begin(Core.nick)             // ник уже введён раньше: сразу в сеть, без экрана входа
         if (BuildConfig.SHOTS) Core.hudMs = intent.getLongExtra("hud", 2000)                     // только в проверочной сборке: робот читает экран дольше 2 секунд
         setContent { val p = pal; LaunchedEffect(p.dark) { androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).let { it.isAppearanceLightStatusBars = !p.dark; it.isAppearanceLightNavigationBars = !p.dark } }
+            LaunchedEffect(Core.videoTalk) { val f = android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON; if (Core.videoTalk) window.addFlags(f) else window.clearFlags(f) }      // видеоразговор: экран не гаснет в любом окне
             TalkTheme { if (Core.pip) PipView() else if (Core.locked) LockGate(this@MainActivity) else App() } }
     }
     // ---- маленькое окно поверх других программ ----
@@ -518,7 +519,7 @@ class MainActivity : ComponentActivity() {
             LaunchedEffect(may) { if (!may) hud = true }
             val bars = remember { androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).apply { systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE } }
             LaunchedEffect(hud) { val x = androidx.core.view.WindowInsetsCompat.Type.systemBars(); if (hud) bars.show(x) else bars.hide(x) }
-            DisposableEffect(Unit) { window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); onDispose { window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); bars.show(androidx.core.view.WindowInsetsCompat.Type.systemBars()) } }
+            DisposableEffect(Unit) { onDispose { bars.show(androidx.core.view.WindowInsetsCompat.Type.systemBars()) } }
             Box(Modifier.fillMaxSize().background(Color.Black).pointerInput(Unit) {
                 awaitPointerEventScope { while (true) {
                     val d = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial).changes.any { it.pressed }

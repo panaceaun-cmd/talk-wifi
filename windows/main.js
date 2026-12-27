@@ -12,7 +12,7 @@ app.commandLine.appendSwitch('disable-component-update');                       
 app.setAppUserModelId('com.panaceauniversal.talkwifi');                       // без этого Windows не показывает уведомления
 if (process.env.TALKWIFI_DATA && !app.isPackaged) app.setPath('userData', process.env.TALKWIFI_DATA);   // только для тестов
 
-let win = null, ctl = null, tray = null, quitting = false, lastState = null, menuKey = '', hinted = false, blocker = null, inCall = false, shareId = null, shareSnd = '';
+let win = null, ctl = null, tray = null, quitting = false, lastState = null, menuKey = '', hinted = false, blocker = null, inCall = false, inVideo = false, awakeId = null, shareId = null, shareSnd = '';
 const alive = () => win && !win.isDestroyed();
 const ICON = path.join(__dirname, 'build', 'icon.ico');
 function show() { if (!alive()) createWindow(); if (win.isMinimized()) win.restore(); win.show(); win.focus(); }
@@ -33,8 +33,9 @@ function createWindow(hidden) {
       if (!hinted && !ctl.d.trayHint && Notification.isSupported()) { hinted = true; ctl.d.trayHint = true; ctl.store.save(); new Notification({ title: 'Talk Wi-Fi', body: ctl.ru('Программа работает в фоне: значок возле часов. Звонки и сообщения приходят.', 'Still running: see the icon near the clock. Calls and messages will arrive.') }).show(); }
     } });
 }
-/** Спящий компьютер не примет звонок: не даём ему уснуть во время разговора и, если включена галочка, пока он питается от сети. Экран гаснет как обычно. */
+/** Спящий компьютер не примет звонок: не даём ему уснуть во время разговора и, если включена галочка, пока он питается от сети. Экран гаснет как обычно, а в видеоразговоре не гаснет. */
 function power() {
+  if (inVideo && awakeId === null) awakeId = powerSaveBlocker.start('prevent-display-sleep'); else if (!inVideo && awakeId !== null) { powerSaveBlocker.stop(awakeId); awakeId = null; }
   const need = inCall || (ctl.d.noSleep && !!ctl.net && !powerMonitor.isOnBatteryPower());
   if (need && blocker === null) blocker = powerSaveBlocker.start('prevent-app-suspension'); else if (!need && blocker !== null) { powerSaveBlocker.stop(blocker); blocker = null; }
 }
@@ -100,7 +101,7 @@ else app.whenReady().then(() => {
       locate: () => require('./src/place').locate(), openUrl: (u) => { if (/^(https:\/\/www\.google\.com\/maps\/|https:\/\/translate\.google\.com\/\?|ms-settings:privacy-location$)/.test(u)) shell.openExternal(u); },
       openFolder: (d) => { require('fs').mkdirSync(d, { recursive: true }); shell.openPath(d); },
       allowFirewall: async () => { await firewall.allow(process.execPath); fwCheck(); },
-      setAutostart, power: (on) => { if (on !== undefined) inCall = on; power(); },
+      setAutostart, power: (on, video) => { if (on !== undefined) { inCall = on; inVideo = !!video; } power(); },
     },
   });
   ipcMain.handle('cmd', (e, name, args) => ctl.cmd(String(name), args && typeof args === 'object' ? args : {}));

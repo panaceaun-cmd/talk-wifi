@@ -154,6 +154,8 @@ function micTo(c, p, rate) {
 }
 /* ---------- маленькое окно поверх других программ ---------- */
 const pip = { v: null, on: false };
+/** Видеоразговор: экран компьютера не гаснет; в голосовом гаснет как обычно. */
+function awake(c) { const v = c.state === 'talk' && (c.mode === 'v' || !!vid(c) || seenVids(c).length > 0); if (c.awake !== v && c.state === 'talk') { c.awake = v; cmd('inCall', { on: true, video: v }); } }
 const pipFrom = () => { if (!call) return null; const l = seenVids(call); return l.find((p) => p.scr) || l.find((p) => p.addr === call.zoomAt) || l[0] || null; };
 async function setPip(on, quiet) {
   const p = pipFrom(); if (!on || !p) { pip.on = false; if (document.pictureInPictureElement) await document.exitPictureInPicture().catch(() => {}); if (pip.v) pip.v.srcObject = null; if (call) renderCall(); return false; }
@@ -507,7 +509,7 @@ window.addEventListener('pointermove', (e) => {
 ['pointerup', 'pointercancel'].forEach((n) => window.addEventListener(n, (e) => { hud.held = false; const was = drag.delete(e.pointerId); if (was && e.pointerType !== 'mouse' && !drag.moved) hudShow(); if (!drag.size) drag.moved = false; }));
 function renderCall() {
   const layer = document.getElementById('callLayer'); const c = call;
-  if (!c) { layer.replaceChildren(); return; } pipCheck();
+  if (!c) { layer.replaceChildren(); return; } pipCheck(); awake(c);
   const tiles = [...c.peers.values()].filter((p) => p.vt && p.camOn), video = c.state === 'talk' && (tiles.length > 0 || !!c.cam);
   if (c.tmp && c.gid && groupOf(c.gid)) c.name = '👥 ' + groupOf(c.gid).name;                      // добавили ещё кого-то
   const kids = [linkBar(), h('div', { class: 'callname' }, (video ? '🎥 ' : c.mode === 'w' ? '🎙 ' : '📞 ') + c.name),

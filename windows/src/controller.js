@@ -649,7 +649,7 @@ class Controller extends EventEmitter {
       case 'full': if (this.host.full) this.host.full(!!a.on); return true;
       case 'screens': return this.host.screens ? this.host.screens() : [];
       case 'pickScreen': return this.host.pickScreen ? this.host.pickScreen(String(a.id || ''), !!a.mute) || true : true;
-      case 'inCall': if (this.host.power) this.host.power(!!a.on); return true;
+      case 'inCall': if (this.host.power) this.host.power(!!a.on, !!(a.on && a.video)); return true;
       case 'noSleep': this.d.noSleep = !!a.on; if (this.host.power) this.host.power(); this.store.save(); this.push(); return true;
       case 'ringEnd': if (this.host.ringEnd) this.host.ringEnd(); return true;
       case 'openFolder': if (this.host.openFolder) this.host.openFolder(this.downloads); return true;
