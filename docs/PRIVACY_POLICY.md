@@ -33,6 +33,16 @@ Talk Wi-Fi — мессенджер: рядом работает без инте
 
 **Номер телефона (по желанию):** вы можете вписать свой номер, чтобы вас находили по нему. Номер хранится на вашем телефоне и сообщается вашим контактам и тем, кого вы сами ищете по номеру. На сервер он не отправляется: из номера вычисляется код «ящика», по которому нельзя прочитать номер напрямую, но тот, кто переберёт все возможные номера, теоретически может его подобрать. СМС-проверки номера нет. Телефонная книга не загружается: приложение получает только один номер, который вы выбрали сами.
 
+**Голосовые сообщения** передаются напрямую между устройствами или по цепочке устройств рядом, через сервер не идут. Хранятся во внутренней папке приложения и удаляются вместе с перепиской.
+
+**Перевод через Google (выключен, пока вы не разрешите):** чтобы перевести голосовое, запись передаётся службе распознавания речи Google на телефоне, и та может отправить её на серверы Google. Текст переводит библиотека Google ML Kit прямо на телефоне, для этого она скачивает словари; по описанию Google, ML Kit может отправлять Google технические сведения о своей работе. Если вы разрешили перевод, собеседник с компьютером может попросить ваш телефон перевести вашу с ним переписку. Кнопка «Открыть в Google Переводчике» в Windows-версии передаёт текст сообщения сайту Google. Обработка описана в политике Google: https://policies.google.com/privacy
+
+**«Прочитано» и «печатает…»** видят только ваши собеседники; это выключается в разделе «Ещё».
+
+**Блокировка:** PIN хранится только в виде необратимого кода в зашифрованном файле. Отпечаток проверяет сам Android, приложение его не получает.
+
+**Показ экрана** включаете только вы. Вместе с картинкой передаётся звук других программ; его можно выключить.
+
 **Интернет через соседа:** если у вас есть интернет, а у подключённого рядом устройства нет, ваш телефон передаёт его зашифрованные пакеты (это расходует ваш трафик и выключается настройкой «Работать как ретранслятор»). Содержимое ему недоступно. Для голоса ваше устройство само соединяется с собеседником этого человека напрямую, поэтому они узнают IP-адреса друг друга (вашего устройства и собеседника); услышать разговор ваше устройство не может.
 
 **QR-код:** для добавления контакта приложение использует сканер QR-кодов Google Play services. Кадры обрабатываются на устройстве и не передаются нам; при первом использовании Google может один раз скачать модуль сканера через интернет.
@@ -88,3 +98,9 @@ Talk Wi-Fi is a messenger: nearby it works without internet, and when the other 
 **Nearby discovery:** your nickname and a short device tag (8 characters) are visible to nearby devices while the app is running. Connections are made only after code confirmation, with your contact or with a device you chose to remember.
 
 Contact: ____ (developer e-mail)
+
+**Voice messages** go directly between devices or along a chain of nearby devices, never through the server. They are stored in the app's private folder and removed with the chat.
+
+**Translation with Google (off until you allow it):** to translate a voice message, the recording is handed to Google's speech recognition service on the phone, which may send it to Google's servers. Text is translated on the phone by Google ML Kit, which downloads dictionaries and, according to Google, may send Google technical data about its operation. If you allow translation, a person using a computer can ask your phone to translate your chat with them. "Open in Google Translate" in the Windows version passes the message text to Google's website. See https://policies.google.com/privacy
+
+**"Read" and "typing…"** are visible only to the people you chat with and can be turned off under "More". **PIN** is stored only as an irreversible code in an encrypted file; fingerprints are checked by Android and never reach the app. **Screen sharing** is started only by you and includes the sound of other apps, which you can turn off.

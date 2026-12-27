@@ -14,7 +14,9 @@ Talk Wi-Fi — мессенджер, который рядом работает 
 • Автоматически находит других пользователей поблизости
 • Вызов по номеру телефона, если у собеседника тоже есть Talk Wi-Fi
 • Отправка своего местоположения
-• Личные и групповые чаты
+• Личные и групповые чаты, голосовые сообщения, ответы, пересылка и поиск
+• Перевод сообщений через Google (по вашему разрешению)
+• Блокировка PIN-кодом и отпечатком, шесть тем оформления
 • Голосовые и видеозвонки, групповые звонки
 • Режим рации: держите кнопку и говорите
 • Передача файлов напрямую
@@ -31,7 +33,9 @@ Talk Wi-Fi lets you chat with people nearby even without internet or mobile cove
 • Finds other users around you automatically
 • Call by phone number when the other person has Talk Wi-Fi too
 • Share your location
-• Private and group chats
+• Private and group chats, voice messages, replies, forwarding and search
+• Message translation with Google (with your permission)
+• PIN and fingerprint lock, six themes
 • Voice and video calls, group calls
 • Walkie-talkie mode: hold the button and talk
 • Direct file transfer
@@ -43,7 +47,8 @@ Talk Wi-Fi lets you chat with people nearby even without internet or mobile cove
 For best video quality put phones on the same Wi-Fi network or on one phone's hotspot.
 
 ## Для Play Console (декларации)
-- Сбор данных (Data safety): данные не собираются; всё передаётся только между устройствами пользователей.
+- Сбор данных (Data safety): данные не собираются; всё передаётся только между устройствами пользователей. ИСКЛЮЧЕНИЕ: перевод голосовых передаёт запись Google (по разрешению пользователя), а библиотека ML Kit отправляет Google технические данные — перед публикацией заполнить форму по https://developers.google.com/ml-kit/android-data-disclosure.
+- Фоновая служба mediaProjection — показ экрана собеседнику.
 - Фоновая служба — типы: connectedDevice (поиск и связь с устройствами рядом), microphone и camera (во время звонка). Нужно описание и короткое видео, как это работает.
 - Разрешения: микрофон, камера, Bluetooth, Nearby Wi-Fi, уведомления, полноэкранные уведомления (входящий звонок), игнорирование оптимизации батареи.
 - Прочитайте актуальные правила Google Play для чат-приложений и «анонимных» чатов: в приложении видны ники людей поблизости.
