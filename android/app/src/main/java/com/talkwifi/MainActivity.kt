@@ -556,6 +556,8 @@ val page = c.started && c.open == null                    // вкладки: в�
                     val rows = c.chatRows()
                     val probs = remember(c.resumeTick, c.refreshing) { Diag.check(ctx) }
                     val nerr = c.net?.nearbyErr ?: ""
+                    // поиск: строка и найденное всегда наверху, даже когда открылась клавиатура
+                    LaunchedEffect(c.finding) { if (c.finding) repeat(8) { pageState.scrollToItem(0); kotlinx.coroutines.delay(150) } }
                     LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = pageState, contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 12.dp)) {
                     if (c.tick < 0) return@LazyColumn                    // список обновляется вместе со связью
                     item(key = "head") { Column(Modifier.fillMaxWidth()) {
