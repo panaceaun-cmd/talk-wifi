@@ -49,7 +49,7 @@ class DuelActivity : ComponentActivity() {
         @JavascriptInterface fun micOff(): Boolean = Core.muted
         @JavascriptInterface fun mic(): Boolean { val off = !Core.muted; runOnUiThread { if (Core.muted != off) Core.toggleMute() }; return off }
         @JavascriptInterface fun vibOn(): Boolean = Core.duelVib
-        @JavascriptInterface fun setVib(on: Boolean) { runOnUiThread { Core.setDuelVib(on) } }
+        @JavascriptInterface fun setVib(on: Boolean) { runOnUiThread { Core.vibrateInDuel(on) } }
         @JavascriptInterface fun vibrate(p: String) { runOnUiThread { buzz(p) } }
     }
     /** «вкл,пауза,вкл@сила»: сила 1…255. */

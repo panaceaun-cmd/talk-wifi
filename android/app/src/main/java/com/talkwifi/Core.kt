@@ -124,7 +124,7 @@ object Core {
     internal fun rcSay(a: String, j: JSONObject) = sendToAddr(a, j)
     /** Вибрация в игре — только на этом телефоне. */
     var duelVib by mutableStateOf(true); private set
-    fun setDuelVib(on: Boolean) { duelVib = on; prefs.edit().putBoolean("duelVib", on).apply() }
+    fun vibrateInDuel(on: Boolean) { duelVib = on; prefs.edit().putBoolean("duelVib", on).apply() }
     fun duelKit(k: org.json.JSONObject) { duel.mine = Duel.clean(k); prefs.edit().putString("duel", duel.mine.toString()).apply() }
     internal fun rcSave() { prefs.edit().putString("rc", rc.dump()).apply() }
     /** Прямой путь для мыши и касаний: рядом или канал через интернет. Через сервер и чужие устройства они не идут. */
