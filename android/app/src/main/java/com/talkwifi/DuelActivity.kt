@@ -58,7 +58,7 @@ class DuelActivity : ComponentActivity() {
         val v = getSystemService(VIBRATOR_SERVICE) as Vibrator; val l = p.substringBefore('@').split(",").map { it.trim().toLong().coerceIn(0, 2000) }.take(10); val amp = (p.substringAfter('@', "255").toIntOrNull() ?: 255).coerceIn(1, 255); v.cancel(); if (!Core.duelVib || l.none { it > 0 }) return
         val t = longArrayOf(0) + l; val how = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
         if (Build.VERSION.SDK_INT >= 26) v.vibrate(if (v.hasAmplitudeControl()) VibrationEffect.createWaveform(t, IntArray(t.size) { if (it % 2 == 1) amp else 0 }, -1) else VibrationEffect.createWaveform(t, -1), how) else v.vibrate(t, -1, how)
-    } catch (e: Exception) { } }
+    } catch (e: Exception) { android.util.Log.w("talkwifi", "вибрация: $e") } }
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(b: Bundle?) {
