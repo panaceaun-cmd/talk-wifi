@@ -122,6 +122,8 @@ object Core {
     /** Игра кончилась: всё как было до неё. */
     internal fun duelOff() { busyOut = now(); if (state != "talk") return; if (duelMic && muted) toggleMute(); if (duelSpk && speaker && !duelCam) toggleSpeaker(); if (duelCam && !camOn) toggleCamera() }
     internal fun rcSay(a: String, j: JSONObject) = sendToAddr(a, j)
+    /** Идёт поиск: кнопка «Игра» уступает место найденному. */
+    var finding by mutableStateOf(false)
     /** «Прохождение»: опыт, открытый уровень (1…11) и купленное. Хранится только на этом телефоне. */
     var prog by mutableStateOf(JSONObject("{\"xp\":0,\"lvl\":1,\"own\":[]}")); private set
     fun progOwn(k: String): Boolean = prog.optJSONArray("own")?.let { a -> (0 until a.length()).any { a.optString(it) == k } } == true
