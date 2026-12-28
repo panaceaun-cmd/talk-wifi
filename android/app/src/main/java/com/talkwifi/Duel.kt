@@ -6,13 +6,18 @@ import androidx.compose.runtime.setValue
 import org.json.JSONObject
 
 /**
- * Игра «AR Дуэль» с собеседником. Приглашение и бой идут внутри разговора: {t:"du", k} — i зову, y согласен, n отказ (e: no | busy | pc), x отмена или выход, m сообщение игры.
+ * Игра «AR Дуэль» с собеседником. Приглашение и бой идут внутри разговора: {t:"du", k} — i зову, y согласен, n отказ (e: no | busy | pc | old), x отмена или выход, m сообщение игры.
+ * В приглашении — набор оружия c {w:{оружие:патроны, −1 — без счёта}, n:гранат, s:вид прицела, r:комната в метрах}: он один на двоих. w:2 — номер правил, со старой версией игры не соединяемся.
  * Сообщения боя — только напрямую (рядом или прямой канал), не через сервер. Экран игры — DuelActivity.
  */
 class Duel(private val c: Core) {
     var out by mutableStateOf<String?>(null); var inp by mutableStateOf<String?>(null)
     /** С кем играем: пока не null, открыт экран игры. */
     var live by mutableStateOf<String?>(null); var note by mutableStateOf("")
+    /** Открыт выбор оружия перед приглашением. */
+    var setup by mutableStateOf(false)
+    /** Мой набор (его увидит и второй игрок), набор из приглашения и набор этой игры. */
+    var mine: JSONObject = clean(null); var theirs by mutableStateOf<JSONObject?>(null); private var kit = clean(null)
     var host = false; private var since = 0L; private var heard = 0L; private var talked = false
     private val inbox = ArrayDeque<String>(); private val wait = ArrayDeque<String>()
     /** Страница игры готова принимать сообщения. */
@@ -22,13 +27,13 @@ class Duel(private val c: Core) {
     /** Собеседник, с которым можно играть: разговор вдвоём и прямая связь. */
     fun mate(): String? = if (c.state == "talk" && c.gcall == null && c.canCam() && c.rc.ses == null && c.rc.ctl == null) c.peer?.takeIf { it.startsWith("m:") }?.removePrefix("m:") else null
 
-    fun invite() { val a = mate() ?: return; if (live != null || out != null) return; if (inp == a) { accept(); return }; if (say(a, "i")) { out = a; since = now() } else note = "duOff" }
+    fun invite() { val a = mate() ?: return; if (live != null || out != null) return; setup = false; if (inp == a) { accept(); return }; if (say(a, "i") { put("w", RULES); put("c", mine) }) { out = a; since = now() } else note = "duOff" }
     fun cancel() { val a = out ?: return; out = null; say(a, "x") }
-    fun accept() { val a = inp ?: return; inp = null; if (mate() != a) return; if (say(a, "y")) begin(a, false) }
+    fun accept() { val a = inp ?: return; inp = null; if (mate() != a) return; if (say(a, "y") { put("w", RULES) }) begin(a, false, theirs ?: clean(null)) }
     fun decline() { val a = inp ?: return; inp = null; say(a, "n") { put("e", "no") } }
-    private fun begin(a: String, h: Boolean) { out = null; inp = null; inbox.clear(); wait.clear(); page = null; host = h; since = now(); heard = 0; talked = false; live = a; c.duelOn(a) }
+    private fun begin(a: String, h: Boolean, k: JSONObject) { kit = k; setup = false; out = null; inp = null; inbox.clear(); wait.clear(); page = null; host = h; since = now(); heard = 0; talked = false; live = a; c.duelOn(a) }
     /** Страница загрузилась: сообщаем, кто начинает, и отдаём то, что пришло раньше. */
-    fun ready(f: (JSONObject) -> Unit) { if (live == null) return; page = f; f(JSONObject().put("e", "talk").put("host", host)); while (inbox.isNotEmpty()) f(JSONObject().put("e", "msg").put("d", inbox.removeFirst())) }
+    fun ready(f: (JSONObject) -> Unit) { if (live == null) return; page = f; f(JSONObject().put("e", "talk").put("host", host).put("cfg", kit)); while (inbox.isNotEmpty()) f(JSONObject().put("e", "msg").put("d", inbox.removeFirst())) }
     fun send(d: String) { if (live == null || d.length > 4000) return; if (wait.isEmpty() && push(d)) return; if (!d.contains("\"ping\"") && !d.contains("\"info\"") && wait.size < 60) wait.add(d) }
     private fun push(d: String): Boolean { val a = live ?: return false; val w = c.rcWay(a) ?: return false; return c.rcChunk(a, w, JSONObject().put("t", "du").put("k", "m").put("d", d)) }
     /** Вышли из игры сами. */
@@ -39,10 +44,11 @@ class Duel(private val c: Core) {
     fun on(a: String, m: JSONObject) {
         when (m.optString("k")) {
             "i" -> { if (live != null || c.rc.ses != null || c.rc.ctl != null) { say(a, "n") { put("e", "busy") }; return }; if (mate() != a) return
-                if (out == a) { say(a, "y"); begin(a, c.myAddr < a); return }                              // позвали друг друга одновременно
-                inp = a; since = now(); if (!c.appVisible) c.rcNote(a, "duel") }
-            "y" -> if (out == a && mate() == a) begin(a, true)
-            "n" -> if (out == a) { out = null; note = when (m.optString("e")) { "pc" -> "duPc"; "busy" -> "duBusy"; else -> "duNo" } }
+                if (m.optInt("w") < RULES) { say(a, "n") { put("e", "old") }; note = "duVer"; return }; val k = clean(m.optJSONObject("c"))
+                if (out == a) { say(a, "y") { put("w", RULES) }; val h = c.myAddr < a; begin(a, h, if (h) mine else k); return }                              // позвали друг друга одновременно
+                inp = a; theirs = k; setup = false; since = now(); if (!c.appVisible) c.rcNote(a, "duel") }
+            "y" -> if (out == a && mate() == a) { if (m.optInt("w") < RULES) { out = null; say(a, "x"); note = "duVer" } else begin(a, true, mine) }
+            "n" -> if (out == a) { out = null; note = when (m.optString("e")) { "pc" -> "duPc"; "busy" -> "duBusy"; "old" -> "duVer"; else -> "duNo" } }
             "x" -> if (inp == a) inp = null else if (live == a) gone("duBye")
             "m" -> { if (live != a || since == Long.MAX_VALUE) return; val d = m.optString("d"); if (d.length > 4000) return; heard = now(); talked = true; page?.invoke(JSONObject().put("e", "msg").put("d", d)) ?: if (inbox.size < 60) inbox.add(d) else Unit }
         }
@@ -52,5 +58,17 @@ class Duel(private val c: Core) {
         if (live != null && since != Long.MAX_VALUE) { while (wait.isNotEmpty() && push(wait.first())) wait.removeFirst(); if (if (talked) t - heard > 25000 else t - since > 120000) { say(live!!, "x"); gone("duLost") } }
     }
     /** Разговор закончился — игра тоже. */
-    fun over() { out = null; inp = null; if (live != null) gone("duEnd") }
+    fun over() { setup = false; out = null; inp = null; if (live != null) gone("duEnd") }
+    companion object {
+        const val RULES = 2
+        /** Оружие и обычный запас патронов; параметры — в assets/duel/arms.js. */
+        val ARMS = linkedMapOf("pistol" to 48, "rifle" to 120, "sniper" to 15, "heavy" to 10, "flint" to 5)
+        val SIGHTS = listOf("ring", "cross", "dot", "mil", "chev"); val ROOMS = listOf(4, 6, 10, 0)
+        /** Набор из сети или из памяти: только известное и в разумных пределах. */
+        fun clean(o: JSONObject?): JSONObject {
+            val w = JSONObject(); val i = o?.optJSONObject("w"); for ((k, d) in ARMS) { val n = if (i == null) d else i.optInt(k, 0); if (n != 0) w.put(k, if (n < 0) -1 else n.coerceAtMost(999)) }
+            if (w.length() == 0) w.put("pistol", 48)
+            return JSONObject().put("w", w).put("n", (o?.optInt("n", 3) ?: 3).coerceIn(0, 20)).put("s", (o?.optString("s") ?: "").takeIf { it in SIGHTS } ?: "ring").put("r", (o?.optInt("r", 6) ?: 6).coerceIn(0, 30))
+        }
+    }
 }

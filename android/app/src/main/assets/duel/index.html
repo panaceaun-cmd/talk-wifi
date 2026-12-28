@@ -132,6 +132,7 @@ details>*:not(summary){margin:4px auto;display:block}
   <div id="endNote"></div>
 </div>
 
+<script src="camera.js"></script>
 <script src="tf.min.js"></script>
 <script src="tf-backend-wasm.min.js"></script>
 <script src="coco-ssd.min.js"></script>
@@ -1011,7 +1012,9 @@ if(window.LAN){
 const invited = new URLSearchParams(location.search).get('room');
 if(/^\d{4}$/.test(invited || '')){ $('code').value = invited; status('Вас пригласили. Нажмите «Войти по коду»'); }
 </script>
+<script src="arms.js"></script>
 <script src="guns3d.js"></script>
+<script src="arsenal.js"></script>
 <script src="talk.js"></script>
 </body>
 </html>

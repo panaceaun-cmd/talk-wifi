@@ -4,6 +4,8 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.content.pm.PackageManager
 import android.graphics.Color
+import android.hardware.camera2.CameraCharacteristics
+import android.hardware.camera2.CameraManager
 import android.os.Build
 import android.os.Bundle
 import android.os.VibrationEffect
@@ -38,6 +40,10 @@ class DuelActivity : ComponentActivity() {
         @JavascriptInterface fun ready() { runOnUiThread { Core.duel.ready { if (it.optString("e") == "gone") it.put("why", S[Core.lang]?.get(it.optString("why")) ?: ""); event(it) } } }
         @JavascriptInterface fun send(line: String) { runOnUiThread { Core.duel.send(line) } }
         @JavascriptInterface fun exit() { runOnUiThread { Core.duel.quit(); finish() } }
+        /** Самое большое приближение задней камеры, какое умеет телефон. */
+        @JavascriptInterface fun maxZoom(): Double = try {
+            val m = getSystemService(CAMERA_SERVICE) as CameraManager; m.cameraIdList.maxOfOrNull { id -> val c = m.getCameraCharacteristics(id); if (c[CameraCharacteristics.LENS_FACING] != CameraCharacteristics.LENS_FACING_BACK) 1f else maxOf(if (Build.VERSION.SDK_INT >= 30) c[CameraCharacteristics.CONTROL_ZOOM_RATIO_RANGE]?.upper ?: 1f else 1f, c[CameraCharacteristics.SCALER_AVAILABLE_MAX_DIGITAL_ZOOM] ?: 1f) }?.toDouble() ?: 1.0
+        } catch (e: Exception) { 1.0 }
         @JavascriptInterface fun micOff(): Boolean = Core.muted
         @JavascriptInterface fun mic(): Boolean { val off = !Core.muted; runOnUiThread { if (Core.muted != off) Core.toggleMute() }; return off }
         @JavascriptInterface fun vibrate(p: String) { runOnUiThread { buzz(p) } }
@@ -60,7 +66,7 @@ class DuelActivity : ComponentActivity() {
             override fun shouldInterceptRequest(v: WebView, r: WebResourceRequest): WebResourceResponse? {
                 if (r.url.scheme == "blob" || r.url.scheme == "data") return null; if (r.url.host != host) return none()                    // игре интернет не нужен
                 val n = r.url.path?.drop(1).orEmpty().ifEmpty { "index.html" }; if (n.contains("..")) return none()
-                val mime = when (n.substringAfterLast('.')) { "js" -> "text/javascript"; "json" -> "application/json"; "wasm" -> "application/wasm"; "html" -> "text/html"; else -> "application/octet-stream" }
+                val mime = when (n.substringAfterLast('.')) { "js" -> "text/javascript"; "json" -> "application/json"; "wasm" -> "application/wasm"; "html" -> "text/html"; "webp" -> "image/webp"; "ogg" -> "audio/ogg"; else -> "application/octet-stream" }
                 return try { WebResourceResponse(mime, "utf-8", assets.open("duel/$n")) } catch (e: Exception) { none() }
             }
             override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest) = r.url.host != host

@@ -51,7 +51,7 @@ function finish(g, o) {
 /** Подвижная деталь: всё из одного материала склеивается в одну сетку, чтобы телефону было легко. */
 export class Part {
   constructor(m) { this.m = m; this.l = {}; this.g = new T.Group(); this.n = 0; }
-  add(mat, g, o = {}) { const w = { steel: 1.5, alu: 0.6, poly: 0.3, bright: 0.4 }[mat] || 0; (this.l[mat] = this.l[mat] || []).push(finish(g, { wear: o.wear === undefined ? w : o.wear, crease: o.crease, off: this.n++ * 1.37 })); return this; }
+  add(mat, g, o = {}) { const w = { steel: 1.5, alu: 0.6, poly: 0.3, bright: 0.4, gold: 0.5, blue: 1.2, olive: 1.0 }[mat] || 0; (this.l[mat] = this.l[mat] || []).push(finish(g, { wear: o.wear === undefined ? w : o.wear, crease: o.crease, off: this.n++ * 1.37 })); return this; }
   /** Та же деталь с обеих сторон. */
   both(mat, f, o) { this.add(mat, f(1), o); const g = f(1); g.scale(-1, 1, 1); const h = g.index ? g.toNonIndexed() : g, p = h.attributes.position; for (let i = 0; i < p.count; i += 3) { const x = p.getX(i + 1), y = p.getY(i + 1), z = p.getZ(i + 1); p.setXYZ(i + 1, p.getX(i + 2), p.getY(i + 2), p.getZ(i + 2)); p.setXYZ(i + 2, x, y, z); } return this.add(mat, h, o); }
   done() { for (const k of Object.keys(this.l)) { const x = new T.Mesh(mergeGeometries(this.l[k]), this.m[k]); x.frustumCulled = false; this.g.add(x); } this.l = null; return this.g; }
@@ -99,6 +99,15 @@ export function materials(N = 512) {
   M.grip = pbr(N, 4, (i) => { const x = i % N, y = (i / N) | 0, k = N / 16, a = Math.abs(((x + y) % k) / k - 0.5) * 2, b = Math.abs(((x - y + N * 4) % k) / k - 0.5) * 2, t = 1 - Math.max(a, b), v = 0.095 + t * 0.09 + (fine[i] - 0.5) * 0.03; return { c: [v, v, v * 1.02], r: 0.78 - t * 0.12, m: 0 }; }, z((i, x, y) => { const k = N / 16, a = Math.abs(((x + y) % k) / k - 0.5) * 2, b = Math.abs(((x - y + N * 4) % k) / k - 0.5) * 2; return (1 - Math.max(a, b)) * 3 + fine[i] * 0.2; }), 1.6);
   // шлифованная сталь ствола и затвора
   M.bright = pbr(N, 6, (i) => { const v = 0.56 + (brush[i] - 0.5) * 0.18 + (big[i] - 0.5) * 0.1; return { c: [v, v * 0.985, v * 0.96], r: 0.24 + brush[i] * 0.2 + scr[i] * 0.1, m: 1 }; }, z((i) => brush[i] + scr[i] * 0.4), 0.7);
+  // орех под маслом: волокна вдоль ствола
+  const gr = noise(N, 70, 3, 41, 0.05, 1), fib = noise(N, 190, 2, 43, 0.04, 1); M.wood = pbr(N, 11, (i) => { const y = (i / N) | 0, w = 0.5 + 0.5 * Math.sin((y / N * 9 + big[i] * 5) * 6.283), t = w * 0.4 + gr[i] * 0.45 + (fib[i] - 0.5) * 0.5; return { c: [0.17 + t * 0.24, 0.085 + t * 0.15, 0.04 + t * 0.075], r: 0.36 + fib[i] * 0.22 + scr[i] * 0.06, m: 0 }; }, z((i) => fib[i] * 0.8 + gr[i] * 0.4 + scr2[i] * -0.2), 0.8);
+  M.grip2 = pbr(N, 3, (i) => { const x = i % N, y = (i / N) | 0, k = N / 12, a = Math.abs(((x + y) % k) / k - 0.5) * 2, b = Math.abs(((x - y + N * 4) % k) / k - 0.5) * 2, t = 1 - Math.max(a, b); return { c: [0.17 + t * 0.2, 0.075 + t * 0.1, 0.032 + t * 0.04], r: 0.6 - t * 0.1, m: 0 }; }, z((i, x, y) => { const k = N / 12, a = Math.abs(((x + y) % k) / k - 0.5) * 2, b = Math.abs(((x - y + N * 4) % k) / k - 0.5) * 2; return (1 - Math.max(a, b)) * 3; }), 1.4);
+  // старая латунь с патиной и синёная сталь
+  M.gold = pbr(N, 6, (i) => { const t = step(0.4, 0.75, big[i]) * 0.6 + mid[i] * 0.25; return { c: [0.8 - t * 0.32, 0.6 - t * 0.3, 0.27 - t * 0.14], r: 0.26 + t * 0.35 + scr[i] * 0.12, m: 1 }; }, z((i) => mid[i] * 0.4 - scr[i] * 0.5), 0.5);
+  M.blue = pbr(N, 8, (i) => { const w = scr2[i] * 0.5 + step(0.6, 0.85, big[i]) * 0.35; return { c: [mix(0.15, 0.45, w), mix(0.165, 0.43, w), mix(0.205, 0.41, w)], r: 0.3 + (mid[i] - 0.5) * 0.25 + scr[i] * 0.1, m: 0.95 }; }, z((i) => mid[i] * 0.3 - scr[i] * 0.4), 0.5);
+  // краска гранаты: оливковая, со сколами до чугуна
+  M.olive = pbr(N, 7, (i) => { const w = step(0.66, 0.74, big[i] * 0.5 + mid[i] * 0.5) + scr2[i] * 0.4, v = 0.9 + (mid[i] - 0.5) * 0.3; return { c: [mix(0.17 * v, 0.33, w), mix(0.19 * v, 0.32, w), mix(0.1 * v, 0.3, w)], r: mix(0.62, 0.42, w) + (fine[i] - 0.5) * 0.2, m: Math.min(1, w) * 0.8 }; }, z((i) => fine[i] * 0.9 + mid[i] * 0.5 - scr2[i] * 0.6), 1.2);
+  M.lens = new T.MeshPhysicalMaterial({ color: 0x1b1038, roughness: 0.05, metalness: 0.4, envMapIntensity: 2, iridescence: 1, iridescenceIOR: 1.8, side: T.DoubleSide });
   // латунь гильз
   M.brass = pbr(256, 3, (i) => { const y = ((i / 256) | 0) * 2 * N + (i % 256) * 2, t = big[y % (N * N)]; return { c: [0.88 - t * 0.12, 0.68 - t * 0.14, 0.33 - t * 0.08], r: 0.34 + t * 0.2, m: 1 }; }, new Float32Array(65536), 0);
   M.dark = new T.MeshStandardMaterial({ color: 0x050505, roughness: 0.95, metalness: 0, vertexColors: true });

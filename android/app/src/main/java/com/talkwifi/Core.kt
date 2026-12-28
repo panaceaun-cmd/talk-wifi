@@ -122,6 +122,7 @@ object Core {
     /** Игра кончилась: всё как было до неё. */
     internal fun duelOff() { busyOut = now(); if (state != "talk") return; if (duelMic && muted) toggleMute(); if (duelSpk && speaker && !duelCam) toggleSpeaker(); if (duelCam && !camOn) toggleCamera() }
     internal fun rcSay(a: String, j: JSONObject) = sendToAddr(a, j)
+    fun duelKit(k: org.json.JSONObject) { duel.mine = Duel.clean(k); prefs.edit().putString("duel", duel.mine.toString()).apply() }
     internal fun rcSave() { prefs.edit().putString("rc", rc.dump()).apply() }
     /** Прямой путь для мыши и касаний: рядом или канал через интернет. Через сервер и чужие устройства они не идут. */
     internal fun rcWay(a: String): String? = fhost.way(a, false)
@@ -250,6 +251,7 @@ object Core {
         if (inited) return
         inited = true; app = a
         lang = prefs.getString("l", null) ?: "ru"
+        duel.mine = Duel.clean(try { org.json.JSONObject(prefs.getString("duel", "") ?: "") } catch (e: Exception) { null })
         setColor(prefs.getInt("cSat", 125), prefs.getInt("cBri", 100), prefs.getInt("cCon", 105))
         Notifs.init(a)
         if (prefs.getString("ver", "") != BuildConfig.VERSION_NAME) { prefs.edit().putString("ver", BuildConfig.VERSION_NAME).remove("updgo").apply(); Updater.clean(a) }

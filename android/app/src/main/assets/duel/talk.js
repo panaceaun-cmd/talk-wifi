@@ -17,7 +17,7 @@
   window.onBack = () => { if(paused){ resume(); return true; } return back(); };
   const event = window.lanEvent;
   window.lanEvent = ev => {
-    if(ev.e === 'talk'){ lanOpen = true; foeReady = false; lanPlay(!!ev.host); }
+    if(ev.e === 'talk'){ ARSENAL.setKit(ev.cfg); lanOpen = true; foeReady = false; lanPlay(!!ev.host); }
     else if(ev.e === 'gone'){ if(bye) return; bye = true; const live = conn === lanConn; lanOpen = false; if(live || !$('menu').classList.contains('hidden')) toMenu(ev.why); }
     else if(ev.e === 'msg') event(ev);
   };
