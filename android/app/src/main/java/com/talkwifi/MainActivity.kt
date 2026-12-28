@@ -528,7 +528,7 @@ class MainActivity : ComponentActivity() {
                 } }
             }) {
                 var topH by remember { mutableIntStateOf(0) }; val dens = androidx.compose.ui.platform.LocalDensity.current
-                VideoGrid(hud, with(dens) { topH.toDp() }) { touch[1] = true; if (may) hud = false }
+                Box(if (rcOn && RcView.kb) Modifier.fillMaxSize().imePadding().padding(top = 76.dp, bottom = 112.dp) else Modifier.fillMaxSize()) { VideoGrid(hud, with(dens) { topH.toDp() }) { touch[1] = true; if (may) hud = false } }      // печатаем — экран собеседника остаётся виден над клавиатурой
                 Column(Modifier.fillMaxWidth().align(Alignment.TopCenter)) {
                     Box(Modifier.fillMaxWidth().onSizeChanged { topH = it.height }) { if (hud) Box(Modifier.background(Color(0xD90B1B2B)).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))) { LinkBar(t, true) } }
                     if (!c.scrOn && !rcOn) c.localVideo?.let { lv -> key(lv) { VideoView(lv, true, true, Modifier.align(Alignment.End).padding(8.dp).size(84.dp, 112.dp)) } }
