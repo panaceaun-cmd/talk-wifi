@@ -3,6 +3,7 @@
    Обычный: запускаем сами. С правами администратора: хозяин один раз подтверждает установку, дальше помощник стартует заданием Планировщика. */
 const { spawn, execFile } = require('child_process'); const crypto = require('crypto'); const fs = require('fs'); const net = require('net');
 const PIPE = '\\\\.\\pipe\\TalkWiFiControl', TASK = 'TalkWiFiControl';
+const SYS = (process.env.SystemRoot || 'C:\\Windows') + '\\System32\\';                                  // полные пути: чужая программа с тем же именем не подменит системную
 const run = (f, a, ms = 30000) => new Promise((ok) => execFile(f, a, { windowsHide: true, timeout: ms }, (e, out) => ok({ code: e ? (typeof e.code === 'number' ? e.code : 1) : 0, out: String(out || '') })));
 const q = (s) => "'" + String(s).replace(/'/g, "''") + "'";
 class Control {
@@ -22,7 +23,7 @@ class Control {
     });
   }
   async _pipe(secret, g) {
-    if (process.platform !== 'win32') return false; await run('schtasks.exe', ['/Run', '/TN', TASK]);
+    if (process.platform !== 'win32') return false; await run(SYS + 'schtasks.exe', ['/Run', '/TN', TASK]);
     for (let i = 0; i < 25 && g === this.gen; i++) { if (await new Promise((ok) => {
       const s = net.connect(PIPE), t = setTimeout(() => { s.destroy(); ok(false); }, 4000), done = (v) => { clearTimeout(t); if (v && g === this.gen) { this.w = s; ok(true); } else { s.destroy(); ok(false); } };
       s.on('error', () => done(false)); s.on('close', () => { if (this.w === s) this.w = null; done(false); }); s.on('connect', () => s.write('auth ' + secret + '\n')); this._in(s, done);
@@ -33,9 +34,9 @@ class Control {
   stop() { this.gen++; const w = this.w; this.w = null; this.admin = false; if (w) try { w.write('f\n'); w.end(); } catch (e) { /* уже закрыт */ } }
   /** Поставить помощника с правами администратора: Windows спросит хозяина. Возвращает секрет или ''. */
   async install(till) {
-    if (process.platform !== 'win32') return ''; const who = await run('whoami.exe', ['/user', '/fo', 'csv', '/nh']), sid = (/S-1-[\d-]+/.exec(who.out) || [])[0]; if (!sid || !fs.existsSync(this.exe)) return '';
+    if (process.platform !== 'win32') return ''; const who = await run(SYS + 'whoami.exe', ['/user', '/fo', 'csv', '/nh']), sid = (/S-1-[\d-]+/.exec(who.out) || [])[0]; if (!sid || !fs.existsSync(this.exe)) return '';
     const secret = crypto.randomBytes(24).toString('hex'), hash = crypto.createHash('sha256').update(secret).digest('hex');
-    const r = await run('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', `$ErrorActionPreference='Stop'; try { $p = Start-Process -FilePath ${q(this.exe)} -Verb RunAs -WindowStyle Hidden -Wait -PassThru -ArgumentList '--install','${sid}','${Math.floor(till / 1000)}','${hash}'; exit $p.ExitCode } catch { exit 99 }`], 180000);
+    const r = await run(SYS + 'WindowsPowerShell\\v1.0\\powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', `$ErrorActionPreference='Stop'; try { $p = Start-Process -FilePath ${q(this.exe)} -Verb RunAs -WindowStyle Hidden -Wait -PassThru -ArgumentList '--install','${sid}','${Math.floor(till / 1000)}','${hash}'; exit $p.ExitCode } catch { exit 99 }`], 180000);
     this.code = r.code; return r.code === 0 ? secret : '';
   }
   /** Убрать помощника раньше срока. Прав администратора уже не нужно: он удаляет себя сам. */

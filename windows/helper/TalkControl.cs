@@ -45,19 +45,19 @@ static class TalkControl {
   static int Run(string f, string args) { using (Process p = Process.Start(new ProcessStartInfo(f, args) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true })) { said = p.StandardError.ReadToEnd().Trim(); p.WaitForExit(30000); return p.HasExited ? p.ExitCode : 1; } }
   static int Install(string sid, string till, string hash) {
     if (!admin) return 5; new SecurityIdentifier(sid); long t = long.Parse(till); if (t > Now() + 31 * 86400 || hash.Length != 64) return 2; foreach (char c in hash) if (!Uri.IsHexDigit(c)) return 2;
-    Run("schtasks.exe", "/End /TN " + TASK); Thread.Sleep(300); Directory.CreateDirectory(Dir); string exe = Path.Combine(Dir, "TalkControl.exe"), self = Process.GetCurrentProcess().MainModule.FileName;
+    Run(Path.Combine(Environment.SystemDirectory, "schtasks.exe"), "/End /TN " + TASK); Thread.Sleep(300); Directory.CreateDirectory(Dir); string exe = Path.Combine(Dir, "TalkControl.exe"), self = Process.GetCurrentProcess().MainModule.FileName;
     for (int i = 0; ; i++) try { File.Copy(self, exe, true); break; } catch (IOException) { if (i > 15) throw; Thread.Sleep(300); }
     File.WriteAllLines(Path.Combine(Dir, "grant.txt"), new string[] { sid, till, hash });
     string xml = "<?xml version=\"1.0\" encoding=\"UTF-16\"?><Task version=\"1.2\" xmlns=\"http://schemas.microsoft.com/windows/2004/02/mit/task\"><RegistrationInfo><Description>Talk Wi-Fi: remote help allowed by the owner of this PC. Removes itself when the time is over.</Description></RegistrationInfo>"
       + "<Principals><Principal id=\"A\"><UserId>" + sid + "</UserId><LogonType>InteractiveToken</LogonType><RunLevel>HighestAvailable</RunLevel></Principal></Principals>"
       + "<Settings><MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy><DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries><StopIfGoingOnBatteries>false</StopIfGoingOnBatteries><AllowStartOnDemand>true</AllowStartOnDemand><ExecutionTimeLimit>PT0S</ExecutionTimeLimit><Priority>4</Priority></Settings>"
       + "<Actions Context=\"A\"><Exec><Command>" + System.Security.SecurityElement.Escape(exe) + "</Command><Arguments>--serve</Arguments></Exec></Actions></Task>";
-    string tmp = Path.Combine(Dir, "task.xml"); File.WriteAllText(tmp, xml, Encoding.Unicode); int r = Run("schtasks.exe", "/Create /F /TN " + TASK + " /XML \"" + tmp + "\""); File.Delete(tmp); if (r != 0) throw new Exception("schtasks " + r + ": " + said); return 0;
+    string tmp = Path.Combine(Dir, "task.xml"); File.WriteAllText(tmp, xml, Encoding.Unicode); int r = Run(Path.Combine(Environment.SystemDirectory, "schtasks.exe"), "/Create /F /TN " + TASK + " /XML \"" + tmp + "\""); File.Delete(tmp); if (r != 0) throw new Exception("schtasks " + r + ": " + said); return 0;
   }
   static void Remove() {
-    if (!admin) return; Run("schtasks.exe", "/Delete /F /TN " + TASK); try { File.Delete(Path.Combine(Dir, "grant.txt")); } catch { }
+    if (!admin) return; Run(Path.Combine(Environment.SystemDirectory, "schtasks.exe"), "/Delete /F /TN " + TASK); try { File.Delete(Path.Combine(Dir, "grant.txt")); } catch { }
     // Свой файл удалить на ходу нельзя: это сделает командная строка через пару секунд.
-    try { Process.Start(new ProcessStartInfo("cmd.exe", "/c ping -n 4 127.0.0.1 >nul & rd /s /q \"" + Dir + "\"") { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = Environment.SystemDirectory }); } catch { }
+    try { Process.Start(new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "cmd.exe"), "/c ping -n 4 127.0.0.1 >nul & rd /s /q \"" + Dir + "\"") { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = Environment.SystemDirectory }); } catch { }
   }
   static string Sha(string s) { using (SHA256 h = SHA256.Create()) { StringBuilder b = new StringBuilder(); foreach (byte x in h.ComputeHash(Encoding.UTF8.GetBytes(s))) b.Append(x.ToString("x2")); return b.ToString(); } }
   static bool Same(string a, string b) { int d = a.Length ^ b.Length; for (int i = 0; i < a.Length && i < b.Length; i++) d |= a[i] ^ b[i]; return d == 0; }
