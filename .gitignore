@@ -14,3 +14,4 @@ windows/dist/
 # системное
 .DS_Store
 Thumbs.db
+windows/helper/TalkControl.exe

@@ -187,7 +187,7 @@ nodirect: "Could not connect directly: the network of one of you does not allow 
     relay: 'Work as a relay', relayinfo: 'This computer forwards other people\'s encrypted packets so messages and calls reach farther, and shares the app\'s internet connection with nearby devices that have none. It cannot read them.', relayed: 'Relayed through you, KB', auto: 'Start with Windows (icon near the clock)', nosleep: 'Keep the computer awake while plugged in (a sleeping one cannot take calls)', trayinfo: 'Closing the window hides it to the icon near the clock: calls and messages keep arriving. To exit, right-click the icon → Quit.', quit: '⏻ Go offline' },
 };
 
-for (const l of ['ru', 'en']) Object.assign(T[l], T_MSG[l]);
+for (const l of ['ru', 'en']) Object.assign(T[l], T_MSG[l], T_RC[l]);
 let S = null, lastJson = '', photos = {}, photoVer = -1;
 const ui = { re: null, mm: 0, fw: null, tr: null, pin: null, sOn: false, sq: '', shits: [], si: 0, mhits: [], hit: 0, jump: 0, links: false, toast: '', toastT: 0, addedT: 0, find: '', findMsg: '', prof: false, profNick: '', profPh: '', profErr: false, tab: 0, chat: null, draft: '', add: false, paste: '', addErr: false, edit: null, editName: '', wipe: null, menu: false, refreshing: false, remember: true, confirmClear: false, newg: false, gname: '', att: false, sel: new Set(), micErr: false, dial: '', dialMsg: '', myph: null, myphErr: false, editPh: '', phErr: false };
 const t = (k) => (T[S ? S.lang : 'ru'][k]) || k;
@@ -283,7 +283,7 @@ function loginView() {
 }
 const ICONS = { a: '📞', w: '🎙', v: '🎥' };
 function callButtons(addr, link, name) {
-  return ['a', 'w', 'v'].map((m) => callPic(m, (e) => { e.stopPropagation(); if (link) ring(addr, link.id, name, m); }, { disabled: !link || !!call || (m === 'v' && isFar(addr)) }));
+  return [rcAccess(addr) ? btn('🖱 ' + t('rcCtl'), 'green', (e) => { e.stopPropagation(); rcStart(addr, name); }, { cls: 'small', disabled: !link || !!call }) : null, ...['a', 'w', 'v'].map((m) => callPic(m, (e) => { e.stopPropagation(); if (link) ring(addr, link.id, name, m); }, { disabled: !link || !!call || (m === 'v' && isFar(addr)) }))];
 }
 function tabsBar() {
   const un = Object.keys(S.unread).length;
@@ -372,7 +372,7 @@ function moreTab() {
     h('h3', null, t('upd_title')), h('p', { class: 'note' }, t('upd_ver') + ': ' + (S.version || '')), status ? h('p', { class: 'note' }, status) : null,
     btn('🔄 ' + (u.s === 'ready' ? t('upd_restart') : t('upd_btn')), 'green', () => cmd('updateApp'), { cls: 'big', disabled: ['checking', 'downloading', 'dev'].includes(u.s) }),
     h('hr'), h('h3', null, '📱 ' + t('myph')), h('div', { class: 'row' }, h('input', { type: 'tel', id: 'myph', class: 'grow', maxlength: 24, placeholder: t('dialH'), value: ui.myph === null ? S.phone : ui.myph, oninput: (e) => { ui.myph = e.target.value; } }), btn(t('save'), 'green', async () => { ui.myphErr = !(await cmd('setPhone', { text: ui.myph === null ? S.phone : ui.myph })); if (!ui.myphErr) ui.myph = null; render(); }, { cls: 'small' })), ui.myphErr ? h('p', { class: 'note', style: 'color:#b00020' }, t('dbad')) : null, h('p', { class: 'note' }, t('myphinfo')),
-    lookSettings(),
+    rcSettings(), lookSettings(),
     h('hr'), check(t('auto'), S.autostart, (on) => cmd('autostart', { on })), check(t('nosleep'), S.noSleep, (on) => cmd('noSleep', { on })), h('p', { class: 'note' }, t('trayinfo')),
     check(t('inet'), S.inet, (on) => cmd('inet', { on })), h('p', { class: 'note' }, t('inetinfo')), S.inet ? h('p', { class: 'note', id: 'inetState' }, S.inetUp ? t('inet_on') : t('inet_off')) : null,
     check(t('relay'), S.relay, (on) => cmd('relay', { on })), h('p', { class: 'note' }, t('relayinfo') + ' ' + t('relayed') + ': ' + S.relayKb), btn(t('openf'), 'light', () => cmd('openFolder')),
@@ -469,6 +469,7 @@ function dialogs() {
   if (S.verify) out.push(dialog(t('vt'), h('div', null, h('div', null, S.verify.name), S.verify.dup ? h('p', { class: 'note' }, t('vdup')) : null, h('div', null, t('vq')), h('div', { class: 'digits' }, S.verify.digits),
     h('label', null, h('input', { type: 'checkbox', checked: ui.remember, onchange: (e) => { ui.remember = e.target.checked; } }), ' ' + t('rem'))),
     [btn(t('vn'), 'red', () => cmd('verify', { accept: false })), btn(t('vy'), 'green', () => cmd('verify', { accept: true, remember: ui.remember }))]));
+  rcDialogs(out);
   if (incoming) out.push(dialog(t('inc_' + incoming.mode) + ': ' + incoming.name, h('p', null, incoming.gid ? t('from') + ': ' + incoming.from : '📞'), [btn(t('no'), 'red', declineCall), btn(t('yes'), 'green', acceptCall)]));
   out.slice(sys).forEach(topmost); return out;
 }
@@ -505,7 +506,7 @@ function onState(s) {
   if (!S.started || (ui.chat && isG(ui.chat) && !groupBy(ui.chat))) ui.chat = null;
   if (ui.chat && S.unread[ui.chat] && document.hasFocus()) cmd('read', { key: ui.chat });
   if (S.photoVer !== photoVer) { photoVer = S.photoVer; cmd('photos').then((p) => { photos = p || {}; render(); }); }
-  render(); if (call && call.panel === 'add') renderCall(); else if (call) { const l = document.querySelector('#callLayer .links'); if (l) l.replaceWith(linkBar()); }
+  render(); rcState(); if (call && call.panel === 'add') renderCall(); else if (call) { const l = document.querySelector('#callLayer .links'); if (l) l.replaceWith(linkBar()); }
 }
 window.addEventListener('focus', () => { if (S && ui.chat && S.unread[ui.chat]) cmd('read', { key: ui.chat }); });
 setInterval(() => { if (ui.add) cmd('qrShow'); }, 60000);                                // код на экране — метка в нём действует

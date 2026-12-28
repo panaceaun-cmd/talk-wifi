@@ -65,7 +65,7 @@ async function getMedia(c) {
   const audio = { echoCancellation: true, noiseSuppression: true, autoGainControl: true };
   let s;
   try { s = c.mode === 'v' ? await openCam(audio) : await navigator.mediaDevices.getUserMedia({ audio, video: false }); }
-  catch (e) { if (c.mode !== 'v') throw e; s = await navigator.mediaDevices.getUserMedia({ audio, video: false }); c.noCam = true; }   // камеры нет — свой звук, чужое видео
+  catch (e) { if (c.rc && c.mode !== 'v') { c.hush = new AudioContext(); s = c.hush.createMediaStreamDestination().stream; } else if (c.mode !== 'v') throw e; else s = await navigator.mediaDevices.getUserMedia({ audio, video: false }).catch((x) => { if (!c.rc) throw x; c.hush = new AudioContext(); return c.hush.createMediaStreamDestination().stream; }); c.noCam = !s.getVideoTracks().length; }   // камеры нет — свой звук, чужое видео
   if (call !== c) { s.getTracks().forEach((x) => x.stop()); throw new Error('ended'); }
   c.stream = s; c.cam = s.getVideoTracks()[0] || null; applyMic(c); renderCall(); return s;
 }
@@ -167,7 +167,7 @@ async function setPip(on, quiet) {
 /** Собеседник сменился или вышел — окошко показывает того, кого сейчас видно, или закрывается. */
 function pipCheck() { if (!pip.on) return; const p = pipFrom(); if (!p) setPip(false); else if (pip.v.srcObject !== p.remote) { pip.v.srcObject = p.remote; pip.v.play().catch(() => {}); } }
 /** Окно программы свернули во время видеоразговора: собеседник остаётся на виду. Развернули — окошко уже не нужно. */
-window.autoPip = (on) => { if (on) { if (!pip.on && pipFrom()) { pip.auto = true; return setPip(true, true); } } else if (pip.on && pip.auto) { pip.auto = false; return setPip(false); } return pip.on; };
+window.autoPip = (on) => { if (call && call.rcOn) return false; if (on) { if (!pip.on && pipFrom()) { pip.auto = true; return setPip(true, true); } } else if (pip.on && pip.auto) { pip.auto = false; return setPip(false); } return pip.on; };
 /* ---------- показать собеседнику свой экран ---------- */
 async function shareScreen(id) {
   const c = call; if (!c || !canCam(c) || c.scrBusy) return; if (c.scr) { stopScreen(); return; } c.scrBusy = true; c.scrErr = false;
@@ -178,7 +178,7 @@ async function shareScreen(id) {
     c.scr = tr; tr.onended = () => { if (c.scr === tr) stopScreen(); }; setFull(false); c.sndNo = !s.getAudioTracks().length; if (!c.sndNo) startMix(c, s.getAudioTracks()[0], !!(how && how.duck)); await sendVid(c);
   } catch (e) { c.scrErr = true; } finally { c.scrBusy = false; if (call === c) renderCall(); }
 }
-async function stopScreen() { const c = call; if (!c || !c.scr) return; const tr = c.scr; c.scr = null; tr.onended = null; tr.stop(); stopMix(c); await sendVid(c).catch(() => {}); if (call === c) renderCall(); }
+async function stopScreen() { const c = call; if (!c || !c.scr) return; if (c.rcOn) { c.rcOn = false; closeMini(); cmd('rcSession', { on: false }); cmd('rcWin', { on: false }); } const tr = c.scr; c.scr = null; tr.onended = null; tr.stop(); stopMix(c); await sendVid(c).catch(() => {}); if (call === c) renderCall(); }
 function onCam(c, p, on, scr) {
   if (p.scr !== scr && c.zoom) c.zoom.delete(p.addr); p.scr = on && scr; p.camOn = on; const v = vtr(p);
   if (on && p.caller) { if (!v) { p.pc.addTransceiver('video', { direction: 'recvonly' }); offer(p, false); } else if (!/recv/.test(v.currentDirection || '')) { v.direction = vid(c) ? 'sendrecv' : 'recvonly'; offer(p, false); } }
@@ -235,11 +235,11 @@ function answerAsk(addr, yes) { if (!dropAsk(addr)) return; if (yes) addToCall(a
 function people(c) { const g = c.gid && groupOf(c.gid), i = (a) => (g ? g.members.findIndex((m) => m.addr === a) : 0); return [...c.peers.keys(), ...c.vparts].filter((a, k, l) => l.indexOf(a) === k).sort((a, b) => i(a) - i(b)); }
 
 /* ---------- личный и групповой звонок ---------- */
-function ring(addr, id, name, mode) {
+function ring(addr, id, name, mode, rc) {
   if (call || incoming || !id) return;
   const relay = isFar(addr);
-  call = newCall({ addr, name, key: addr, mode: relay && mode === 'v' ? 'a' : mode, role: 'caller', state: 'ringing', relay, dir: 'out' });
-  sendAddr(addr, { t: 'ring', m: call.mode, ...(relay ? {} : { w: 1 }) }); Ringer.play('out'); renderCall();
+  call = newCall({ addr, name, key: addr, mode: relay && mode === 'v' ? 'a' : mode, role: 'caller', state: 'ringing', relay, dir: 'out', rc: !!rc });
+  sendAddr(addr, { t: 'ring', m: call.mode, ...(rc ? { rc: 1 } : {}), ...(relay ? {} : { w: 1 }) }); Ringer.play('out'); renderCall();
 }
 /** Кто доступен по цепочке устройств — с теми голос; с остальными напрямую, с видео. */
 function ringGroup(gid, mode) {
@@ -254,6 +254,7 @@ function addFar(c, addr) { c.vparts.add(addr); c.had = true; c.invited.delete(ad
 const hello = (c, re) => ({ t: 'gj', gid: c.gid, ts: c.ts, ...(re ? { re: 1 } : {}) });
 /** Идущий разговор становится групповым: соединения не рвутся, меняется только «комната». */
 function toGroup(c, gid) {
+  if (c.rcOn) stopScreen(); if (RC().ctl) cmd('rcLeave');                             // управление бывает только вдвоём
   if (c.gid) joins.delete(c.gid); const g = groupOf(gid);
   Object.assign(c, { gid, tmp: true, key: 'g:' + gid, name: '👥 ' + g.name, ts: Math.floor((Math.random() * 2 - 1) * Number.MAX_SAFE_INTEGER), had: true });
   othersOf(gid).forEach((m) => { if (m.reach >= 0) sendAddr(m.addr, hello(c)); }); linkGroup(c); renderCall();
@@ -285,7 +286,7 @@ function acceptCall() {
   const inc = incoming; if (!inc) return; incoming = null; Ringer.stop(); cmd('ringEnd'); clearTimeout(inc.timer);
   if (inc.gid) { waitState(() => groupOf(inc.gid)).then((ok) => { if (ok && !call) joinGroup(groupOf(inc.gid), inc.mode, inc.relay, 'in'); }); render(); return; }
   const relay = inc.far;
-  call = newCall({ addr: inc.addr, name: inc.name, key: inc.addr, mode: relay && inc.mode === 'v' ? 'a' : inc.mode, role: 'callee', relay, dir: 'in' });
+  call = newCall({ addr: inc.addr, name: inc.name, key: inc.addr, mode: relay && inc.mode === 'v' ? 'a' : inc.mode, role: 'callee', relay, dir: 'in', ...(inc.rc ? { rc: true, muted: true } : {}) });
   if (relay) call.vparts.add(inc.addr);
   beginTalk(call); sendAddr(inc.addr, { t: 'yes' }); if (relay && isGw(inc.addr)) sayFar(inc.addr); render();
 }
@@ -293,7 +294,7 @@ function logCall(c) { cmd('logCall', { key: c.key, name: c.name.replace(/^👥 /
 function missIncoming(answer) { const i = incoming; if (!i) return; incoming = null; clearTimeout(i.timer); Ringer.stop(); cmd('ringEnd'); if (answer && (!i.gid || i.tmp)) sendAddr(i.addr, { t: 'no', ...(i.gid ? { g: i.gid } : {}) }); if (i.tmp) cmd('tmpEnd', { gid: i.gid }); logCall({ ...i, dir: 'miss', started: 0 }); render(); }
 const declineCall = () => missIncoming(true);
 function endCall(notify) {
-  const c = call; if (!c) return; call = null; Ringer.stop(); cmd('inCall', { on: false });
+  const c = call; if (!c) return; call = null; Ringer.stop(); cmd('inCall', { on: false }); if (c.rcOn) { c.rcOn = false; cmd('rcSession', { on: false }); cmd('rcWin', { on: false }); } closeMini(); if (RC().ctl) cmd('rcLeave'); if (c.hush) c.hush.close().catch(() => {});
   if (notify) { if (c.gid) othersOf(c.gid).forEach((m) => { if (m.reach >= 0) sendAddr(m.addr, { t: 'gl', gid: c.gid }); }); else sendAddr(c.addr, { t: 'bye' }); if (c.tmp) c.invited.forEach((_, a) => sendAddr(a, { t: 'gl', gid: c.gid })); }
   if (c.mix) stopMix(c); for (const id of [...c.peers.keys()]) dropPeer(c, id); if (pip.on) setPip(false);
   if (c.voice) c.voice.stop(); if (c.stream) c.stream.getTracks().forEach((x) => x.stop()); if (c.scr) { c.scr.onended = null; c.scr.stop(); } setFull(false);
@@ -320,7 +321,11 @@ async function onSignal(m) {
     if (c || incoming) { if ((!m.gid || m.tmp) && !(c && c.gid === m.gid)) sendAddr(m.addr, { t: 'no', ...(m.gid ? { g: m.gid } : {}) }); return; }
     incoming = { far: (!!m.id && m.id.startsWith('m:') && !o.w) || isFar(m.addr), addr: m.addr, name: m.name, gid: m.gid, gname: m.gname, key: m.key, tmp: m.tmp, relay: !!o.r, mode: ['a', 'w', 'v'].includes(o.m) ? o.m : 'a', at: Date.now() };
     if (m.gid) { incoming.from = m.name; incoming.name = '👥 ' + m.gname; }
-    incoming.timer = setTimeout(() => missIncoming(false), 45000); Ringer.play('in'); render(); return;
+    incoming.timer = setTimeout(() => missIncoming(false), 45000); Ringer.play('in');
+    if (m.grant && !m.gid && !incoming.far) {                                       // доступ этому человеку открыт хозяином: принимаем сами, микрофон и камера выключены, всё видно на экране
+      Object.assign(incoming, { rc: true, mode: 'a' }); acceptCall(); setTimeout(() => { if (call && call.rc) Ringer.play('in'); setTimeout(() => Ringer.stop(), 1500); }, 100); cmd('rcShare', { addr: m.addr }); return;
+    }
+    render(); return;
   }
   if (o.t === 'up') {                                                            // собеседник добавил кого-то: разговор стал групповым
     if (!m.gid || !(await waitState(() => groupOf(m.gid)))) return;
@@ -467,7 +472,7 @@ window.addEventListener('resize', () => { fitVideos(); applyZoom(); });
 const hud = { on: true, t: 0, x: -1, y: -1, held: false, full: false, ms: 2000 };
 const seenVids = (c) => [...c.peers.values()].filter((p) => p.vt && p.camOn);
 /** Прятать можно, только когда есть на что смотреть и нас ни о чём не спрашивают. */
-const hudMay = () => !!call && call.state === 'talk' && !hud.held && !call.scr && !call.panel && !asks.length && !(S && (S.verify || S.alert)) && seenVids(call).length > 0;
+const hudMay = () => !!call && call.state === 'talk' && !hud.held && !call.scr && !call.panel && !asks.length && !(S && (S.verify || S.alert)) && !ui.rc && !RC().in && !RC().out && !rcst.hud && seenVids(call).length > 0;
 function hudShow() { hud.t = Date.now(); if (!hud.on) { hud.on = true; hudDraw(); } }
 function hudDraw() { const e = document.querySelector('#callLayer .call.video'); if (!e) return; e.classList.toggle('idle', !hud.on); if (!hud.on && document.activeElement && e.contains(document.activeElement)) document.activeElement.blur(); hudRoom(); }
 /** Моя картинка не должна прятаться под верхней панелью. */
@@ -475,8 +480,8 @@ function hudRoom() { const e = document.querySelector('#callLayer .hud.top'); if
 setInterval(() => { if (hud.on && Date.now() - hud.t >= hud.ms && hudMay()) { hud.on = false; hudDraw(); } }, 200);
 /** Во весь экран — вместе с панелью задач Windows. Esc возвращает окно. */
 function setFull(on) { if (hud.full === on) return; hud.full = on; cmd('full', { on }); }
-window.addEventListener('mousemove', (e) => { if (e.screenX === hud.x && e.screenY === hud.y) return; hud.x = e.screenX; hud.y = e.screenY; if (!(drag.size && drag.moved)) hudShow(); });      // браузер присылает «движение» и без движения мыши
-window.addEventListener('keydown', (e) => { if (!call) return; hudShow(); if (e.code === 'Escape' && hud.full) { setFull(false); renderCall(); } });
+window.addEventListener('mousemove', (e) => { if (e.screenX === hud.x && e.screenY === hud.y) return; hud.x = e.screenX; hud.y = e.screenY; if (rcOn()) return; if (!(drag.size && drag.moved)) hudShow(); });      // браузер присылает «движение» и без движения мыши
+window.addEventListener('keydown', (e) => { if (!call || rcOn()) return; hudShow(); if (e.code === 'Escape' && hud.full) { setFull(false); renderCall(); } });
 /* ---------- увеличить видео: лупа + и −, колесо мыши, два пальца на сенсорном экране; тянуть — передвигать ---------- */
 const ZMAX = 8, drag = new Map(); drag.moved = false;
 const zoomOf = (c, a) => { c.zoom = c.zoom || new Map(); if (!c.zoom.has(a)) c.zoom.set(a, { s: 1, x: 0, y: 0 }); return c.zoom.get(a); };
@@ -499,7 +504,7 @@ function zoomBar(c) {
 const tileAt = (e) => (e.target.closest ? e.target.closest('#callLayer .tile[data-a]') : null), fromMid = (e, x, y) => { const r = e.getBoundingClientRect(); return [x - r.left - r.width / 2, y - r.top - r.height / 2]; };
 window.addEventListener('wheel', (e) => { const el = tileAt(e); if (!el) return; e.preventDefault(); zoomBy(el.dataset.a, Math.exp(-Math.max(-150, Math.min(150, e.deltaY)) * 0.002), ...fromMid(el, e.clientX, e.clientY)); }, { passive: false });
 window.addEventListener('dblclick', (e) => { const el = tileAt(e); if (!el) return; const z = zoomOf(call, el.dataset.a); zoomBy(el.dataset.a, z.s > 1 ? 0.01 : 2.5, ...fromMid(el, e.clientX, e.clientY)); });
-window.addEventListener('pointerdown', (e) => { if (!call) return; const el = tileAt(e); if (el) { drag.el = el.dataset.a; drag.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (drag.size === 1) drag.moved = false; } else if (e.target.closest && e.target.closest('#callLayer')) hud.held = true; if (e.pointerType === 'mouse' || !el) hudShow(); });
+window.addEventListener('pointerdown', (e) => { if (!call || rcOn()) return; const el = tileAt(e); if (el) { drag.el = el.dataset.a; drag.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (drag.size === 1) drag.moved = false; } else if (e.target.closest && e.target.closest('#callLayer')) hud.held = true; if (e.pointerType === 'mouse' || !el) hudShow(); });
 window.addEventListener('pointermove', (e) => {
   const p = drag.get(e.pointerId); if (!p || !call) return; const el = document.querySelector(`#callLayer .tile[data-a="${drag.el}"]`); if (!el) return; const o = [...drag.entries()].find(([i]) => i !== e.pointerId), z = zoomOf(call, drag.el);
   if (o) { const q = o[1], d0 = Math.hypot(p.x - q.x, p.y - q.y), d1 = Math.hypot(e.clientX - q.x, e.clientY - q.y); z.x += (e.clientX - p.x) / 2; z.y += (e.clientY - p.y) / 2; if (d0 > 10) zoomBy(drag.el, d1 / d0, ...fromMid(el, (e.clientX + q.x) / 2, (e.clientY + q.y) / 2)); drag.moved = true; }
@@ -509,7 +514,7 @@ window.addEventListener('pointermove', (e) => {
 ['pointerup', 'pointercancel'].forEach((n) => window.addEventListener(n, (e) => { hud.held = false; const was = drag.delete(e.pointerId); if (was && e.pointerType !== 'mouse' && !drag.moved) hudShow(); if (!drag.size) drag.moved = false; }));
 function renderCall() {
   const layer = document.getElementById('callLayer'); const c = call;
-  if (!c) { layer.replaceChildren(); return; } pipCheck(); awake(c);
+  if (!c) { layer.replaceChildren(); return; } miniDraw(); pipCheck(); awake(c);
   const tiles = [...c.peers.values()].filter((p) => p.vt && p.camOn), video = c.state === 'talk' && (tiles.length > 0 || !!c.cam);
   if (c.tmp && c.gid && groupOf(c.gid)) c.name = '👥 ' + groupOf(c.gid).name;                      // добавили ещё кого-то
   const kids = [linkBar(), h('div', { class: 'callname' }, (video ? '🎥 ' : c.mode === 'w' ? '🎙 ' : '📞 ') + c.name),
@@ -541,10 +546,11 @@ function renderCall() {
     tiles.length ? tool('🔍', t('lens'), c.zoomOn ? 'orange' : 'light', () => { c.zoomOn = !c.zoomOn; renderCall(); }, 'bZoom') : null,
     canCam(c) ? tool('🖥', c.scr ? t('scrStop') : t('scrShow'), c.scr ? 'orange' : 'light', () => shareScreen(), 'bScr') : null,
     tiles.length ? tool('🗔', pip.on ? t('pipOff') : t('pip'), pip.on ? 'orange' : 'light', () => { pip.auto = false; setPip(!pip.on); }, 'bPip') : null,
+    ...rcTools(c, tool),
     video ? tool(hud.full ? '🗗' : '⛶', t(hud.full ? 'fullOff' : 'fullOn'), 'light', () => { setFull(!hud.full); renderCall(); }, 'bFull') : null,
     talk ? tool('👤＋', t('addp'), c.panel === 'add' ? 'orange' : 'light', () => { c.panel = c.panel === 'add' ? '' : 'add'; renderCall(); }, 'bAdd') : null,
     tool('📵', t('hang'), 'red', () => endCall(true), 'bEnd')));
-  if (video) layer.replaceChildren(h('div', { class: 'call video' + (hud.on ? '' : ' idle') }, vidsEl, h('div', { class: 'hud top' }, ...kids.slice(0, topN).filter(Boolean)), h('div', { class: 'hud bot' }, ...kids.slice(topN).filter(Boolean))));
+  if (video) layer.replaceChildren(h('div', { class: 'call video' + (hud.on ? '' : ' idle') + (rcOn() ? ' ctl' : '') }, vidsEl, rcBar(), h('div', { class: 'hud top' }, ...kids.slice(0, topN).filter(Boolean)), h('div', { class: 'hud bot' }, ...kids.slice(topN).filter(Boolean))));
   else { hud.on = true; layer.replaceChildren(h('div', { class: 'call' }, ...kids.filter(Boolean))); }
   layer.querySelectorAll('video').forEach((v) => { if (v.paused) v.play().catch(() => {}); }); fitVideos(); showColor(); applyZoom(); if (video) hudRoom();           // после переноса в новый экран видео надо продолжить
 }

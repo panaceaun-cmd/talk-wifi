@@ -1,10 +1,11 @@
 'use strict';
-const { app, BrowserWindow, ipcMain, safeStorage, clipboard, Notification, session, Tray, Menu, nativeImage, dialog, shell, powerMonitor, powerSaveBlocker, desktopCapturer } = require('electron');
+const { app, BrowserWindow, ipcMain, safeStorage, clipboard, Notification, session, Tray, Menu, nativeImage, dialog, shell, powerMonitor, powerSaveBlocker, desktopCapturer, screen } = require('electron');
 const path = require('path');
 const os = require('os');
 const { Controller } = require('./src/controller');
 const { Updater } = require('./src/updater');
 const firewall = require('./src/firewall');
+const { Control } = require('./src/control');
 
 // Chromium по умолчанию прячет локальные адреса компьютера в WebRTC — для звонков по Wi-Fi они нужны.
 app.commandLine.appendSwitch('disable-features', 'WebRtcHideLocalIpsWithMdns');
@@ -12,7 +13,10 @@ app.commandLine.appendSwitch('disable-component-update');                       
 app.setAppUserModelId('com.panaceauniversal.talkwifi');                       // без этого Windows не показывает уведомления
 if (process.env.TALKWIFI_DATA && !app.isPackaged) app.setPath('userData', process.env.TALKWIFI_DATA);   // только для тестов
 
-let win = null, ctl = null, tray = null, quitting = false, lastState = null, menuKey = '', hinted = false, blocker = null, inCall = false, inVideo = false, awakeId = null, shareId = null, shareSnd = '';
+let win = null, ctl = null, tray = null, quitting = false, lastState = null, menuKey = '', hinted = false, blocker = null, inCall = false, inVideo = false, awakeId = null, shareId = null, shareSnd = '', scrShown = null, rcMin = false;
+const control = new Control(app.isPackaged ? path.join(process.resourcesPath, 'TalkControl.exe') : process.env.TALKWIFI_HELPER || '');
+/** Монитор, который сейчас показываем: туда и направляем мышь. */
+const displayOf = () => screen.getAllDisplays().find((d) => String(d.id) === scrShown) || screen.getPrimaryDisplay();
 const alive = () => win && !win.isDestroyed();
 const ICON = path.join(__dirname, 'build', 'icon.ico');
 function show() { if (!alive()) createWindow(); if (win.isMinimized()) win.restore(); win.show(); win.focus(); }
@@ -23,7 +27,10 @@ function createWindow(hidden) {
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false, spellcheck: false, autoplayPolicy: 'no-user-gesture-required' },
   });
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
-  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  // Единственное своё второе окно — маленькое слева внизу, пока этим компьютером управляет собеседник. Поверх всего, без крестика.
+  win.webContents.setWindowOpenHandler((o) => { if (o.frameName !== 'twmini' || o.url !== 'about:blank') return { action: 'deny' }; const a = displayOf().workArea, w = 260, h = 220;
+    return { action: 'allow', overrideBrowserWindowOptions: { width: w, height: h, x: a.x + 8, y: a.y + a.height - h - 8, frame: false, resizable: false, minimizable: false, maximizable: false, fullscreenable: false, closable: true, alwaysOnTop: true, skipTaskbar: true, focusable: false, show: true, autoHideMenuBar: true, minWidth: 0, minHeight: 0, webPreferences: { preload: undefined, contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false } } }; });
+  win.webContents.on('did-create-window', (w) => { w.setAlwaysOnTop(true, 'screen-saver'); w.webContents.setWindowOpenHandler(() => ({ action: 'deny' })); w.webContents.on('will-navigate', (e) => e.preventDefault()); });
   win.webContents.on('will-navigate', (e) => e.preventDefault());
   for (const [ev, on] of [['enter-full-screen', true], ['leave-full-screen', false]]) win.on(ev, () => { if (alive()) win.webContents.send('signal', { full: on }); });
   for (const [ev, on] of [['minimize', true], ['hide', true], ['restore', false], ['show', false]]) win.on(ev, () => { if (inCall && alive()) win.webContents.executeJavaScript('window.autoPip && autoPip(' + on + ')', true).catch(() => {}); });      // свернули во время видеоразговора — собеседник остаётся в маленьком окне
@@ -75,7 +82,7 @@ else app.whenReady().then(() => {
   try { if (app.isPackaged) au = require('electron-updater').autoUpdater; } catch (e) { au = null; }
   const updater = new Updater({ au, packaged: app.isPackaged, portable: !!process.env.PORTABLE_EXECUTABLE_DIR, version: app.getVersion(),
     busy: () => inCall, openPage: () => shell.openExternal('https://github.com/panaceaun-cmd/talk-wifi/releases/latest') });
-  let menu = () => {};
+  let menu = () => {}; const shown = new Map();
   ctl = new Controller({
     dir: app.getPath('userData'), safeStorage, updater, ...(process.env.TALKWIFI_WAN && !app.isPackaged ? { netOpts: { wan: process.env.TALKWIFI_WAN === 'off' ? false : process.env.TALKWIFI_WAN.split(','), udp: !process.env.TALKWIFI_NOLAN } } : {}), version: app.getVersion(), downloads: path.join(app.getPath('downloads'), 'TalkWifi'),
     host: {
@@ -83,7 +90,7 @@ else app.whenReady().then(() => {
         const key = JSON.stringify([s.lang, s.started, s.contacts.map((c) => [c.name, c.online]), s.peers.map((p) => [p.name, p.connected])]); if (key !== menuKey) { menuKey = key; menu(); }
         const un = Object.values(s.unread).reduce((a, b) => a + b, 0); if (tray) tray.setToolTip('Talk Wi-Fi · ' + (s.started ? ctl.ru('на связи', 'online') : ctl.ru('отключено', 'offline')) + (un ? ' · ✉ ' + un : ''));
       },
-      signal: (m) => { if (alive()) win.webContents.send('signal', m); },
+      signal: (m) => { if (m.rc) { if (alive()) win.webContents.executeJavaScript(`window.rcSignal(${JSON.stringify(m)})`, true).catch(() => {}); return; } if (alive()) win.webContents.send('signal', m); },
       notify: (title, body, call) => {
         if (call) { show(); win.setAlwaysOnTop(true, 'screen-saver'); win.flashFrame(true); return; }                      // звонок: показать окно, даже если оно было спрятано
         if (alive() && win.isFocused()) return;
@@ -92,9 +99,17 @@ else app.whenReady().then(() => {
       },
       ringEnd: () => { if (alive()) { win.setAlwaysOnTop(false); win.flashFrame(false); } },
       full: (on) => { if (alive() && win.isFullScreen() !== on) win.setFullScreen(on); },
-      screens: async () => (await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: 320, height: 200 } })).map((s) => ({ id: s.id, img: s.thumbnail.toDataURL() })),
+      screens: async () => { const m = String(screen.getPrimaryDisplay().id); return (await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: 320, height: 200 } })).map((s) => { shown.set(s.id, s.display_id); return { id: s.id, img: s.thumbnail.toDataURL(), main: s.display_id === m }; }); },
+      remote: {
+        get can() { return control.ok; },
+        start: async (secret) => { const d = displayOf(), b = process.platform === 'win32' ? screen.dipToScreenRect(null, d.bounds) : d.bounds, ok = await control.start(secret, b); return { ok, adm: control.admin, screens: screen.getAllDisplays().length }; },
+        send: (a) => { if (a[0] === 'a' && a[1] === 'reboot') ctl.store.flush(); control.send(a); }, stop: () => control.stop(), install: (till) => control.install(till), remove: (s) => control.remove(s),
+        clip: () => clipboard.readText(),
+        // Пока компьютером управляют, большое окно не мешает; потом возвращается.
+        win: (on) => { if (!alive()) return; if (on) { if (!win.isMinimized() && win.isVisible()) { rcMin = true; win.minimize(); } } else if (rcMin) { rcMin = false; win.restore(); } },
+      },
       // Звук компьютера без голоса собеседника умеют отдавать Windows 11 и Server 2022+; на более старых голос приглушает окно (duck).
-      pickScreen: (id, mute) => { shareId = id; setTimeout(() => { shareId = null; }, 5000); const own = Number(os.release().split('.')[2]) >= 20348; shareSnd = mute || process.platform !== 'win32' ? '' : own ? 'loopbackWithoutChrome' : 'loopback'; return { audio: !!shareSnd, duck: !own }; },
+      pickScreen: (id, mute) => { shareId = id; scrShown = shown.get(id) || null; setTimeout(() => { shareId = null; }, 5000); const own = Number(os.release().split('.')[2]) >= 20348; shareSnd = mute || process.platform !== 'win32' ? '' : own ? 'loopbackWithoutChrome' : 'loopback'; return { audio: !!shareSnd, duck: !own }; },
       copy: (text) => clipboard.writeText(text),
       pickFile: async () => { const r = await dialog.showOpenDialog(win, { properties: ['openFile'] }); return r.canceled ? null : r.filePaths[0]; },
       openFile: (f, img) => { if (img) shell.openPath(f); else shell.showItemInFolder(f); },      // программы и документы сами не запускаем: показываем в папке

@@ -17,6 +17,7 @@ const place = require('./place');
 const { Files } = require('./files');
 const sealed = require('./sealed');
 const { Tun } = require('./tun');
+const { Remote } = require('./remote');
 
 const SIGNAL = new Set(['ring', 'yes', 'no', 'bye', 'offer', 'answer', 'ice', 'gj', 'gl', 'cam', 'up', 'far', 'ri', 'bz', 'vq', 'nd']);
 const NEAR = new Set(['fl', 'gi', 'gs', 'gp', 'gr', 'gv']);                          // между соседями: поиск людей и мост в интернет
@@ -34,7 +35,7 @@ const gkey = (gid) => 'g:' + gid;
 
 const THEMES = ['sky', 'dark', 'night', 'warm', 'green', 'pink', 'auto'];
 /** Пока программа закрыта PIN-кодом, работают только звонки и сам PIN. */
-const WHEN_LOCKED = new Set(['state', 'refreshPin', 'unlock', 'lock', 'resetAll', 'lang', 'photos', 'send', 'sendAddr', 'voice', 'pipe', 'tun', 'full', 'inCall', 'ringEnd', 'logCall', 'callGroup', 'tmpEnd', 'netChanged', 'refresh', 'updateApp', 'screens', 'pickScreen']);
+const WHEN_LOCKED = new Set(['state', 'refreshPin', 'unlock', 'lock', 'resetAll', 'lang', 'photos', 'send', 'sendAddr', 'voice', 'pipe', 'tun', 'full', 'inCall', 'ringEnd', 'logCall', 'callGroup', 'tmpEnd', 'netChanged', 'refresh', 'updateApp', 'screens', 'pickScreen', 'rcSession', 'rcStop', 'rcShare', 'rcRevoke', 'rcWin']);
 const lang = (l) => (/^[a-z]{2,3}(-[A-Za-z]{2,4})?$/.test(l) ? l : '');
 const dur = (d) => Math.floor(d / 60) + ':' + String(d % 60).padStart(2, '0');
 /** Дополнения к сообщению из сети: номер, цитата, «переслано». Всё чужое, поэтому проверяем. */
@@ -58,7 +59,7 @@ class Controller extends EventEmitter {
     d.offers = d.offers || []; d.reqs = d.reqs || []; d.noreq = d.noreq || []; d.phone = d.phone || ''; d.av = d.av || {}; d.myAv = d.myAv || { v: '', d: '' }; d.look = d.look || []; d.names = d.names || {}; if (d.receipts === undefined) d.receipts = true; d.theme = d.theme || 'sky'; d.trTo = d.trTo || ''; d.myLang = d.myLang || ''; d.lockMin = d.lockMin === undefined ? 1 : d.lockMin; d.wanId = d.wanId || 'tw' + crypto.randomBytes(10).toString('hex');
     for (const g of Object.values(d.groups)) if (g.tmp) delete d.groups[g.id];          // временные группы звонков прошлого запуска
     this.ident = new Ident(this.store); this.trust = new Trust(this.store); this.me = Ident.addr(this.ident.pub());
-    this.net = null; this.mesh = null; this.files = null;
+    this.net = null; this.mesh = null; this.files = null; this.rc = new Remote(this);
     this.routes = new Routes(() => this.push()); this.wan = null; this.shown = { key: '', n: 200 }; this.gws = new Map(); this.gwSubs = new Map(); this.flSeen = new Map(); this.dialing = null; this.pipes = new Map(); this.profAt = new Set(); this.qr1 = { v: '', t: 0 }; this.qTok = new Map(); this.added = null; this.verifyQ = []; this.alertNick = null; this.unread = {}; this.photoVer = 0; this.timer = null; this.typing = new Map(); this.tyAt = new Map(); this.trq = new Map(); this.locked = !!d.pin; this.pinBad = d.pinBad || { n: 0, t: 0 };
   }
   get d() { return this.store.data; }
@@ -132,7 +133,7 @@ class Controller extends EventEmitter {
       progress: this.files ? this.files.list() : [], inet: !!this.d.inet, inetUp: !!(this.wan && this.wan.up), 
       relay: this.d.relay, relayKb: this.mesh ? Math.floor(this.mesh.relayedBytes / 1024) : 0, autostart: !!this.d.autostart, noSleep: !!this.d.noSleep,
       version: this.version, update: this.updater ? { ...this.updater.state } : null,
-      trusted: Object.entries(this.trust.all()).map(([nick, fp]) => ({ nick, fp: Ident.short(fp) })),
+      rc: this.rc.view(), trusted: Object.entries(this.trust.all()).map(([nick, fp]) => ({ nick, fp: Ident.short(fp) })),
     };
   }
   /** Сообщение для экрана: место на карте, доставка, картинка, голосовое. */
@@ -311,7 +312,7 @@ class Controller extends EventEmitter {
   _pipeEnd(a) { this.pipes.delete(a); this.host.signal({ pipe: a, close: true }); }
   /** Сеть компьютера изменилась или он проснулся: ничего не ждём, проверяем и восстанавливаем всё сразу. */
   netChanged() { if (!this.net) return; this.net.check(); if (this.wan) this.wan.kick(); for (const a of this.pipes.keys()) this._pipeRetry(a, 1500); this.mesh.refreshAll(); this.host.signal({ net: true }); }
-  shutdown() { this.stopNet(); this.store.flush(); }
+  shutdown() { this.rc.close(false); this.stopNet(); this.store.flush(); }
 
   // ---- переписка ----
   /** Голосовое: in — пришло целиком, ok — дошло, fail — не дошло (отменено). x — запись о передаче. */
@@ -410,7 +411,7 @@ class Controller extends EventEmitter {
   /** «Забыли PIN»: стереть на этом компьютере переписку, контакты и группы и снять блокировку. */
   resetAll() {
     for (const a of Object.keys(this.d.contacts)) { delete this.d.contacts[a]; if (this.mesh) this.mesh.forget(a); } Object.assign(this.d, { photos: {}, av: {}, names: {}, reqs: [], look: [], offers: [], wipes: [], pin: null, pinBad: null }); this.pinBad = { n: 0, t: 0 }; this.locked = false; this.photoVer++;
-    if (this.wan) this.wan.sync(); return this.cmd('clearAll', {});
+    this.rc.tick(); if (this.wan) this.wan.sync(); return this.cmd('clearAll', {});
   }
   _add(key, mine, x, mid, f, ex) {
     const c = (this.d.chats[key] = this.d.chats[key] || []); const m = { m: mine, x, t: Date.now() }; if (mid) m.mid = mid; if (f) m.f = f; if (ex) Object.assign(m, ex); const prev = c[c.length - 1]; if (prev && m.t <= prev.t) m.t = prev.t + 1;      // время — ещё и номер сообщения в переписке
@@ -477,11 +478,12 @@ class Controller extends EventEmitter {
     if ((t === 'ring' || t === 'up') && o.mem) this._tmpGroup(addr, o);                    // разговор превращают в групповой
     const g = Object.prototype.hasOwnProperty.call(this.d.groups, String(o.gid || o.g)) ? this.d.groups[String(o.gid || o.g)] : null;
     if (t === 'cd') { const ph = phone.norm(o.ph); if (c && !c.implicit && (!c.ph || c.pa)) { c.ph = ph; c.pa = true; } }
-    else if (t === 'chat') { const x = String(o.x || '').slice(0, 2000); this._quiet(addr, addr); this._add(addr, false, x, '', '', extra(o, addr)); this._notify(addr, x); }
+    else if (t === 'chat') { const x = String(o.x || '').slice(0, 2000); this._quiet(addr, addr); this._add(addr, false, x, '', '', extra(o, addr)); this._notify(addr, x); if (o.rk && typeof o.rk === 'object') this.rc.onChat(addr, o.rk); }
     else if (t === 'gm') { if (this.isMember(g, addr)) { const x = `${this.title(addr, g)}: ${String(o.x || '').slice(0, 2000)}`; this._quiet(gkey(g.id), addr); this._add(gkey(g.id), false, x, '', '', extra(o, addr)); this._notify(gkey(g.id), x); } }
     else if (t === 'rd') this._onRead(addr, g, o);
     else if (t === 'ty') this._onTyping(addr, g, o);
     else if (t === 'tq' || t === 'tr') { this._onTr(addr, o); return; }
+    else if (t === 'rc') { this.rc.on(addr, o); return; }
     else if (t === 'g') this._onGroup(addr, o);
     else if (t === 'ack') { const k = String(o.mid || ''); const had = this.d.outbox.length; this.d.outbox = this.d.outbox.filter((x) => x.m !== k); if (had !== this.d.outbox.length) { this.d.acked.push(k); if (this.d.acked.length > 500) this.d.acked.shift(); } this.store.save(); }
     else if (t === 'wipe') {                                              // собеседник просит удалить переписку у обоих
@@ -489,8 +491,8 @@ class Controller extends EventEmitter {
     } else if (t === 'wok') { this.d.wipes = this.d.wipes.filter((a) => a !== addr); this.store.save(); }
     else if (SIGNAL.has(t)) {
       if (t === 'gj' || t === 'gl' || t === 'up' || (t === 'ring' && o.g)) { if (!this.isMember(g, addr) || (t === 'ring' && !o.r && !o.w && relay && !g.tmp)) return; }
-      this.host.signal({ id, addr, name: this.title(addr, g), gid: g ? g.id : null, gname: g ? this.gtitle(g) : '', tmp: !!(g && g.tmp), key: g ? gkey(g.id) : addr, obj: o });
-      if (t === 'ring') this.host.notify(g ? '👥 ' + this.gtitle(g) : this.title(addr), this.ru('Входящий звонок', 'Incoming call'), true);
+      this.host.signal({ id, addr, name: this.title(addr, g), gid: g ? g.id : null, gname: g ? this.gtitle(g) : '', tmp: !!(g && g.tmp), key: g ? gkey(g.id) : addr, obj: o, ...(t === 'ring' && !g && o.rc && this.rc.auto(addr) ? { grant: true } : {}) });
+      if (t === 'ring' && !(o.rc && !g && this.rc.auto(addr))) this.host.notify(g ? '👥 ' + this.gtitle(g) : this.title(addr), this.ru('Входящий звонок', 'Incoming call'), true);
     } else if (t === 'fo') {
       const f = String(o.f || '').slice(0, 16), size = Number(o.s);
       if (!f || this.offers.some((x) => x.addr === addr && x.f === f) || this.files.known(addr, f)) { /* повтор */ }
@@ -574,7 +576,7 @@ class Controller extends EventEmitter {
       const g = this.d.groups[key.slice(2)]; if (!g) return false;
       for (const a of this.others(g)) this._deliver(a, { t: 'gm', gid: g.id, x, ...w });
       this._add(key, true, x, '', '', w);
-    } else { const ok = this._deliver(key, { t: 'chat', x, ...w }); if (!ok) return false; this._add(key, true, x, typeof ok === 'string' ? ok : '', '', w); }
+    } else { const rk = ex.rk || this.rc.mark(key, x), ok = this._deliver(key, { t: 'chat', x, ...w, ...(rk ? { rk } : {}) }); if (!ok) return false; this._add(key, true, x, typeof ok === 'string' ? ok : '', '', w); }
     this.tyAt.delete(key);
     this.push(); return true;
   }
@@ -643,12 +645,19 @@ class Controller extends EventEmitter {
       case 'inet': this.d.inet = !!a.on; if (n) { if (a.on) this._wanStart(); else this._wanStop(); } this.store.save(); this.push(); return true;
       case 'netChanged': this.netChanged(); return true;
       case 'pipe': { const x = String(a.addr), p = this.pipes.get(x); if (n && x.startsWith('v:')) { this.tun.local(x.slice(2), a); return true; } if (!n || !p) return false;                      // окно сообщает о прямом канале
-        if (a.obj && PIPE.has(a.obj.t)) return this._sendTo(x, a.obj); if (typeof a.data === 'string') { this._safe(() => { const o = JSON.parse(a.data); if (FILE.has(o.t)) this._onMsg('m:' + x, o); }); return true; }
+        if (a.obj && PIPE.has(a.obj.t)) return this._sendTo(x, a.obj); if (typeof a.data === 'string') { this._safe(() => { const o = JSON.parse(a.data); if (FILE.has(o.t) || o.t === 'rc') this._onMsg('m:' + x, o); }); return true; }
         if (!a.on && p.on) this.pipes.delete(x); else { p.on = !!a.on; p.t = Date.now(); if (p.on) { p.n = 0; p.fail = 0; } else { p.n = (p.n || 0) + 1; p.fail = p.t; } } return true; }      // работал и оборвался — прокладываем заново сразу
       case 'tun': if (n) for (const x of (a.addrs || []).slice(0, 20)) if (this.d.contacts[x]) this.tun.need(x); return true;      // с кем сейчас говорим голосом через интернет
       case 'full': if (this.host.full) this.host.full(!!a.on); return true;
       case 'screens': return this.host.screens ? this.host.screens() : [];
       case 'pickScreen': return this.host.pickScreen ? this.host.pickScreen(String(a.id || ''), !!a.mute) || true : true;
+      // управление устройством: предложить доступ, пароль, отозвать; подключиться, если нам его открыли
+      case 'rcOffer': return n ? this.rc.propose(String(a.addr), a.pass, Number(a.hours), !!a.adm) : { err: 'off' };
+      case 'rcSendPass': return this.rc.sendPass(); case 'rcCancel': return this.rc.cancel(); case 'rcRevoke': return this.rc.revoke(String(a.addr)); case 'rcStop': return this.rc.stop(true);
+      case 'rcEnter': return this.rc.enter(a.pass); case 'rcDecline': return this.rc.decline(); case 'rcGo': return this.rc.go(String(a.addr)); case 'rcLeave': return this.rc.leave(); case 'rcForget': return this.rc.forget(String(a.addr));
+      case 'rcSession': return this.rc.session(String(a.addr), !!a.on); case 'rcShare': this.host.signal({ rc: 'go', addr: String(a.addr) }); return true;
+      case 'rcClip': return this.rc.ctl && this.host.remote && this.host.remote.clip ? this.host.remote.clip() : ''; case 'rcWin': if (this.host.remote && this.host.remote.win) this.host.remote.win(!!a.on); return true;
+      case 'rcInput': return this.rc.input(a.e); case 'rcMon': return this.rc.mon();
       case 'inCall': if (this.host.power) this.host.power(!!a.on, !!(a.on && a.video)); return true;
       case 'noSleep': this.d.noSleep = !!a.on; if (this.host.power) this.host.power(); this.store.save(); this.push(); return true;
       case 'ringEnd': if (this.host.ringEnd) this.host.ringEnd(); return true;
