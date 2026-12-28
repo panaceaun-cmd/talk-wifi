@@ -221,6 +221,7 @@
     if(reloadUntil){ const rest = Math.max(0, reloadUntil - now), t = 1 - rest/GUNS[reloadGun].reload; g.lineWidth = 5; g.strokeStyle = '#7beaff'; g.beginPath(); g.arc(cx, cy, 68, -Math.PI/2, -Math.PI/2 + t*Math.PI*2); g.stroke(); label('ПЕРЕЗАРЯДКА ' + (rest/1000).toFixed(rest > 9950 ? 0 : 1) + ' с', W*.2, cy, 16, '#a6f8ff', 900); if(reloadGun === 'flint') label(t < .3 ? 'насыпаю порох' : t < .4 ? 'кладу пулю' : t < .84 ? 'забиваю шомполом' : 'взвожу курок', W*.2, cy + 20, 13, '#ffe6b0', 700); }
     else if(!ammo[gun]) label(res[gun] ? 'ПУСТО — НАЖМИТЕ «ЗАРЯД»' : 'ПАТРОНЫ КОНЧИЛИСЬ', W*.2, cy, 15, '#ff6a5e', 900); else if(GUNS[gun].mag > 5 && ammo[gun] <= GUNS[gun].mag*.25) label('МАЛО ПАТРОНОВ', W*.2, cy, 15, '#ff8a5e', 900);
     const f = foeLine(); if(f) label(f[0], cx, 136, 14, f[1], 700); if(now - warnAt < 1800 && nades.some(n => !n.mine)) label('⚠ ГРАНАТА! ПРЯЧЬТЕСЬ', cx, H*.36, 26, '#ff3b30', 900);
+    if(window.GUNS3D_SOFT && window.CAMERA_STILL) g.drawImage(CAMERA_STILL, 10, 100, 110, 110);      // проверочная сборка: что видит распознаватель
     if(marker > .05){ g.save(); g.globalAlpha = Math.min(1, marker*1.4); g.strokeStyle = '#fff'; g.lineWidth = 4; g.beginPath(); [[1,1],[1,-1],[-1,1],[-1,-1]].forEach(([x, y]) => { g.moveTo(cx + x*9, cy + y*9); g.lineTo(cx + x*21, cy + y*21); }); g.stroke(); g.restore(); }
   };
   frame = now => {
