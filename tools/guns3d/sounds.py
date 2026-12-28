@@ -75,16 +75,12 @@ save('bigboom', b + flt(b, 450) * 1.5, 2.6)
 b = np.zeros(int(SR * 0.7)); put(b, thump(118, 0.24), 0, 1.6); put(b, flt(nz(0.2), 150, 1500) * np.exp(-t(0.2) / 0.028), 0, 1.0); put(b, click(900, d=0.09), 0.005, 0.4); save('gl', b + flt(b, 500) * 0.8, 1.5, 0.85, 4)
 save('swing', rub(0.24, 900, 6000) * np.sin(np.linspace(0.2, 3.1, int(SR * 0.24))), 1, 0.45, 3); b = np.zeros(int(SR * 0.34)); put(b, flt(nz(0.12), 200, 1900) * np.exp(-t(0.12) / 0.02), 0, 1); put(b, thump(130, 0.12), 0, 0.9); put(b, rub(0.16, 600, 3000), 0.05, 0.25); save('stab', b, 1.4, 0.8, 4)
 save('clank', metal([(410, .3, 1), (690, .25, .9), (1130, .2, .7), (1890, .14, .5), (3300, .08, .4)], 0.6, 1.8) + np.pad(thump(160, 0.12), (0, int(SR * 0.6) - int(SR * 0.12))) * 0.8, 1.3, 0.85, 4)
-# ---------- голоса противников: гортанный источник и «рот» из резонансов ----------
+# ---------- плевок и крики боли: гортанный источник и «рот» из резонансов; остальные голоса — voices.py ----------
 def voice(d, f0, forms, rough=0.25, breath=0.5, env=None):
     n = int(SR * d); q = np.arange(n) / SR; fr = np.interp(q / d, np.linspace(0, 1, len(f0)), f0); j = flt(R.standard_normal(n), None, 40) * 12 * rough; ph = np.cumsum(fr * (1 + j)) / SR; s = 2 * (ph % 1) - 1; sub = np.sign(np.sin(np.pi * ph)) * 0.5; x = (s + sub * rough * 2) * (1 + rough * flt(R.standard_normal(n), None, 90) * 6) + R.standard_normal(n) * breath; o = np.zeros(n)
     for i, (a, b2, w, g) in enumerate(forms): c = np.interp(q / d, [0, 0.5, 1], [a, b2, a]); m = float(np.mean(c)); o += flt(x, max(60, m - w), m + w, 2) * g
     e = np.interp(q / d, np.linspace(0, 1, len(env or [0, 1, 0.8, 0])), env or [0, 1, 0.8, 0]); return o * e
-for i, (d, f) in enumerate([(1.5, [78, 96, 84, 62]), (1.9, [66, 74, 92, 58]), (1.1, [104, 88, 70])]): save(f'zombie{i + 1}', fftconvolve(voice(d, f, [(480, 620, 170, 1), (980, 1180, 200, .6), (2300, 2300, 400, .22)], 0.45, 0.7), space(0.5))[:int(SR * (d + 0.3))], 1.4, 0.7, 3)
-for i, (d, f) in enumerate([(0.9, [170, 240, 150, 90]), (1.2, [90, 130, 210, 120])]): save(f'beast{i + 1}', fftconvolve(voice(d, f, [(520, 760, 260, 1), (1300, 1700, 300, .8), (3200, 3600, 600, .5)], 0.8, 0.9, [0, 1, 0.9, 0.6, 0]), space(0.5))[:int(SR * (d + 0.25))], 2.2, 0.8, 3)
-b = np.zeros(int(SR * 0.6)); put(b, voice(0.4, [130, 190, 90], [(600, 800, 250, 1), (1500, 1900, 350, .8)], 0.8, 1), 0, 0.7)
-for a in (0.1, 0.19): put(b, click(1400, d=0.05), a, 0.5); put(b, flt(nz(0.06), 400, 3000) * np.exp(-t(0.06) / 0.012), a, 0.8)
-save('bite', b, 1.6, 0.85, 4); b = np.zeros(int(SR * 0.6)); put(b, voice(0.3, [120, 80], [(500, 700, 200, 1), (1400, 1100, 250, .6)], 0.7, 1.6), 0, 0.8); put(b, flt(nz(0.16), 700, 7000) * np.exp(-t(0.16) / 0.035), 0.24, 1.1); save('spit', b, 1.3, 0.75, 4)
+b = np.zeros(int(SR * 0.6)); put(b, voice(0.3, [120, 80], [(500, 700, 200, 1), (1400, 1100, 250, .6)], 0.7, 1.6), 0, 0.8); put(b, flt(nz(0.16), 700, 7000) * np.exp(-t(0.16) / 0.035), 0.24, 1.1); save('spit', b, 1.3, 0.75, 4)
 b = np.zeros(int(SR * 0.45)); put(b, flt(nz(0.2), 250, 2600) * np.exp(-t(0.2) / 0.03), 0, 1); [put(b, flt(nz(0.03), 800, 5000) * np.exp(-t(0.03) / 0.006), 0.03 + R.random() * 0.28, 0.4 * R.random()) for _ in range(16)]; save('splat', b, 1.3, 0.7, 4)
 for i, f in enumerate([[150, 190, 110], [180, 150, 95]]): save(f'man{i + 1}', fftconvolve(voice(0.42, f, [(650, 780, 160, 1), (1150, 1250, 180, .8), (2500, 2500, 350, .3)], 0.2, 0.45, [0, 1, 0.6, 0]), space(0.35))[:int(SR * 0.6)], 1.3, 0.7, 3)
 b = np.zeros(int(SR * 0.9)); [put(b, flt(nz(0.05), 200, 1800) * np.exp(-t(0.05) / 0.01), R.random() * 0.7, R.uniform(0.2, 0.7)) for _ in range(34)]; put(b, rub(0.8, 120, 900), 0, 0.5); save('dig', b, 1.2, 0.6, 3)

@@ -5,6 +5,8 @@ import { materials } from './kit.js';
 import { pistol, rifle, round } from './models.js';
 import { flint, grenade, heavy, sniper } from './models2.js';
 import { bow, knife, missile, revolver, rocket, shell40, under } from './models3.js';
+import { Fx } from './fx3d.js';
+import { Spider } from './spider3d.js';
 import { cover, Foe, GRIP, loadFoe } from './foes3d.js';
 
 const ease = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t)), mix = (a, b, k) => a + (b - a) * k;
@@ -23,7 +25,7 @@ class View {
     this.c = new T.PerspectiveCamera(42, 2, 1, 400); const m = this.m = materials((navigator.deviceMemory || 4) < 4 || (navigator.hardwareConcurrency || 4) < 6 ? 256 : 512); this.g = {}; this.home = {}; this.shells = [];
     this.flash = this.spark(); s.add(this.flash);
     // мир за окном камеры: гранаты летят в комнате, а не приклеены к экрану
-    this.w3 = new T.Scene(); this.w3.environment = s.environment; this.wl = new T.DirectionalLight(0xfff4e6, 2.2); this.wl.position.set(1, 2, 6); this.w3.add(this.wl); this.wc = new T.PerspectiveCamera(50, 2, 0.05, 120); this.nades = { hand: [], gl: [], rocket: [] }; r.autoClear = false; r.localClippingEnabled = true; this.floor = new T.Plane(new T.Vector3(0, 0, 1), 0); this.foes = {}; this.covers = []; this.holes = []; this.byId = new Map();
+    this.w3 = new T.Scene(); this.w3.environment = s.environment; this.wl = new T.DirectionalLight(0xfff4e6, 2.2); this.wl.position.set(1, 2, 6); this.w3.add(this.wl); this.fx = new Fx(r, this.w3); this.wc = new T.PerspectiveCamera(50, 2, 0.05, 120); this.nades = { hand: [], gl: [], rocket: [] }; r.autoClear = false; r.localClippingEnabled = true; this.floor = new T.Plane(new T.Vector3(0, 0, 1), 0); this.foes = {}; this.covers = []; this.holes = []; this.byId = new Map();
     this.aim = 0; this.roll = 0; this.last = 0; this.shot = -1e9; this.ammo = -1; this.px = 0; this.slow = 0; this.n = 0;
   }
   /** Модель строится, когда понадобилась; prep строит набор заранее, по одной за раз. */
@@ -41,15 +43,15 @@ class View {
     for (let i = 0; i < 8; i++) { const h = new T.Mesh(new T.PlaneGeometry(1.3, 1.3), i < 4 ? hole.clone() : dark.clone()); h.position.z = i < 4 ? 0.004 : 0.006; h.material.clippingPlanes = h.cut = this.cuts(); h.renderOrder = -1; h.visible = false; this.w3.add(h); this.holes.push(h); }
     for (const k of ['zombie', 'monster', 'soldier']) { const g = await loadFoe(k); this.foes[k] = [0, 1, 2].map(() => { const f = new Foe(k, g); f.mat.clippingPlanes = f.o.material[1].clippingPlanes = f.cut = this.cuts(); this.w3.add(f.root); return f; }); await new Promise((r) => setTimeout(r, 20)); }
     for (let i = 0; i < 2; i++) { const c = cover(); c.material.clippingPlanes = c.cut = this.cuts(); c.visible = false; this.w3.add(c); this.covers.push(c); }
-    this.w3.environmentRotation.x = Math.PI / 2; for (const k in this.foes) this.foes[k][0].root.visible = true; this.r.compile(this.w3, this.wc); for (const k in this.foes) this.foes[k][0].root.visible = false; this.foesOk = true;
+    this.spider = new Spider(); this.w3.add(this.spider.root); this.w3.environmentRotation.x = Math.PI / 2; this.spider.root.visible = true; for (const k in this.foes) this.foes[k][0].root.visible = true; this.r.compile(this.w3, this.wc); for (const k in this.foes) this.foes[k][0].root.visible = false; this.spider.root.visible = false; this.foesOk = true;
   }
   /** Срезы: пол и четыре края экрана телевизора (в тренировке). Число плоскостей не меняется, чтобы шейдеры не пересобирались. */
   cuts() { return Array.from({ length: 5 }, () => new T.Plane(new T.Vector3(0, 0, 1), 1e3)); }
   cutBy(l, z, win) { l[0].normal.set(0, 0, 1); l[0].constant = -z; for (let i = 0; i < 4; i++) { const p = l[i + 1]; if (win) { p.normal.set(...win.pl[i]); p.constant = -1.4 * win.pl[i][2]; } else { p.normal.set(0, 0, 1); p.constant = 1e3; } } }
   /** Расставить тела по противникам прохождения. */
   drawFoes(C) {
-    const used = new Set(); let cv = 0, hl = 0, sh = 4; for (const h of this.holes) h.visible = false; for (const c of this.covers) c.visible = false;
-    for (const f of C.on ? C.foes : []) { if (!f.P) continue; let b = this.byId.get(f.id); if (!b || !b.root) { b = this.foes[f.kind].find((q) => !used.has(q) && ![...this.byId.entries()].some(([id, w]) => w === q && C.foes.some((z) => z.id === id))); if (!b) continue; this.byId.set(f.id, b); b.tone.value.setScalar(f.tone); if (f.kind === 'soldier') { const w = this.gun(f.gun), c = w.clone(); c.traverse((o) => { o.visible = true; }); const L = c.children; void L; c.position.set(0, 0, 0); b.arm(c, GRIP[f.gun]); } }
+    const used = new Set(); let cv = 0, hl = 0, sh = 4; for (const h of this.holes) h.visible = false; for (const c of this.covers) c.visible = false; this.spider.root.visible = false;
+    for (const f of C.on ? C.foes : []) { if (f.kind === 'spider') { if (f.Q) this.spider.set(f.Q, Math.max(0, 1 - (C.T - f.flinch) / 0.2)); continue; } if (!f.P) continue; let b = this.byId.get(f.id); if (!b || !b.root) { b = this.foes[f.kind].find((q) => !used.has(q) && ![...this.byId.entries()].some(([id, w]) => w === q && C.foes.some((z) => z.id === id))); if (!b) continue; this.byId.set(f.id, b); b.tone.value.setScalar(f.tone); if (f.kind === 'soldier') { const w = this.gun(f.gun), c = w.clone(); c.traverse((o) => { o.visible = true; }); const L = c.children; void L; c.position.set(0, 0, 0); b.arm(c, GRIP[f.gun]); } }
       used.add(b); b.root.visible = true; b.hurt.value = Math.max(0, 1 - (C.T - f.t0) / 0.2) * (f.s === 'hurt' ? 0.55 : 0); b.tilt = f.s === 'die' ? -1.2 * Math.min(1, C.T - f.t0) : -0.05 * f.kick; const k = f.k || 1, z0 = f.base || 0, cw = f.far ? C.win : null; b.set(f.P, f.x, f.y, z0 - (f.sink || 0), f.yaw); b.root.scale.setScalar(k); this.cutBy(b.cut, z0, cw);
       if (f.kind === 'soldier') { const c = this.covers[cv++]; if (c) { const n = [-f.x / (f.r || 1), -f.y / (f.r || 1)], u = f.s === 'rise' ? Math.min(1, (C.T - f.t0) / f.dur) : f.s === 'die' ? Math.max(0, 1 - (f.sink || 0) * 3) : 1; c.visible = true; c.position.set(f.x + n[0] * 0.62 * k, f.y + n[1] * 0.62 * k, z0 - 0.9 * k * (1 - u * u * (3 - 2 * u))); c.scale.setScalar(k); this.cutBy(c.cut, z0, cw); c.rotation.z = Math.atan2(n[1], n[0]) - Math.PI / 2; } }
       else { if (f.s === 'rise') f.hole = [f.x, f.y, C.T, z0]; const a = f.hole ? (f.s === 'rise' ? Math.min(1, (C.T - f.t0) / f.dur * 4) : Math.max(0, 1 - (C.T - f.hole[2]) / 2.5)) : 0, h = this.holes[hl]; if (a > 0 && hl < 4) { hl++; h.visible = true; h.position.x = f.hole[0]; h.position.y = f.hole[1]; h.rotation.z = f.id; h.material.opacity = a; h.scale.setScalar((0.5 + 0.5 * a) * k); h.position.z = f.hole[3] + 0.004; this.cutBy(h.cut, -9, cw); } }
@@ -93,8 +95,9 @@ class View {
     if (s.video && this.n++ % 20 === 0) this.room(s.video); if (this.want) { const w = this.want, z = 1 - Math.exp(-dt * 3); this.lit = mix(this.lit || 1, w.l, z); this.s.environmentIntensity = this.lit * 1.25; this.sun.intensity = this.lit * 2; this.sun.color.setRGB(...w.c); }
     this.r.clear(); const Z = s.arms; let live = 0;
     const cnt = { hand: 0, gl: 0, rocket: 0 }, camp = Z && Z.cam && Z.camp && this.foesOk && Z.camp.on; if (Z && Z.cam) for (const n of Z.nades) { live++; const o = this.nade(cnt[n.k || 'hand']++, n.k || 'hand'); o.position.set(...n.at); o.quaternion.set(...n.q); o.visible = true; } for (const q in cnt) for (let i = cnt[q]; i < this.nades[q].length; i++) this.nades[q][i].visible = false; if (camp) this.drawFoes(Z.camp); else if (this.foesOk) this.drawFoes({ foes: [], on: false });
-    if (live || camp) { const C = Z.cam, c = this.wc; c.fov = Math.atan(this.h / 2 / C.f) * 360 / Math.PI; c.aspect = this.w / this.h; c.updateProjectionMatrix(); c.position.set(0, 0, C.eye); c.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(new T.Vector3(...C.right), new T.Vector3(...C.up), new T.Vector3(...C.fwd).negate())); this.w3.environmentIntensity = (this.lit || 1) * 1.3; this.r.render(this.w3, c); this.r.clearDepth(); }
-    x.visible = !s.scoped; this.r.render(this.s, this.c); const q = muz.project(this.c); this.muz = [(q.x + 1) / 2 * this.w, (1 - q.y) / 2 * this.h];
+    const lt = Z && Z.light || { dark: 0, torch: 0 }, dim = 1 - 0.93 * lt.dark, boom = Z && Z.cam && this.fx.step(s.now, dt, Z, camp ? Z.camp : null, Math.min(1, 0.3 + 0.45 * (this.lit || 1)) * dim);
+    if (live || camp || boom) { const C = Z.cam, c = this.wc; c.fov = Math.atan(this.h / 2 / C.f) * 360 / Math.PI; c.aspect = this.w / this.h; c.updateProjectionMatrix(); c.position.set(0, 0, C.eye); c.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(new T.Vector3(...C.right), new T.Vector3(...C.up), new T.Vector3(...C.fwd).negate())); this.w3.environmentIntensity = (this.lit || 1) * 1.3 * dim; this.wl.intensity = 2.2 * dim; const sp = this.fx.spot; sp.intensity = lt.torch ? 26 : 0; if (lt.torch) { sp.position.set(0, 0, C.eye - 0.12); sp.target.position.set(C.fwd[0] * 5, C.fwd[1] * 5, C.eye + C.fwd[2] * 5); } this.r.render(this.w3, c); if (boom) this.fx.render(c, this.w, this.h); this.r.clearDepth(); }
+    if (dim < 1) { this.s.environmentIntensity *= dim + 0.12; this.sun.intensity *= dim; } else if (this.dimmed) { this.s.environmentIntensity = (this.lit || 1) * 1.25; this.sun.intensity = (this.lit || 1) * 2; } this.dimmed = dim < 1; x.visible = !s.scoped; this.r.render(this.s, this.c); const q = muz.project(this.c); this.muz = [(q.x + 1) / 2 * this.w, (1 - q.y) / 2 * this.h];
   }
   /** Кремнёвый: курок бьёт по огниву; зарядка — порох, пуля, шомпол, взвод. */
   ram(u, t, e, ammo) {
@@ -116,7 +119,7 @@ function plug() {
     const p = switchPose(now), t = reloadUntil ? Math.max(0, Math.min(1, 1 - (reloadUntil - now) / GUNS[reloadGun].reload)) : -1; seen = now; if (cv.style.display) { cv.style.display = ''; was = 0; } v.size(W, H, d);
     try { v.frame({ now, gun, shown: p.gun || gun, drop: p.drop, reload: t, aiming, ammo: ammo[p.gun || gun], shotAt: lastShot, arms: window.ARSENAL, swing: window.ARSENAL && ARSENAL.swing ? ARSENAL.swing() : 0, scoped: window.ARSENAL && ARSENAL.scoped, video: window.EYE ? window.CAMERA_STILL || null : video.readyState > 1 ? video : null }); } catch (e) { off(e.message || e); return; }
     // телефон не успевает: раз уменьшаем чёткость, потом — лёгкая графика (готовые картинки)
-    if (was && !window.GUNS3D_SOFT) { slow = now - was > 30 ? slow + 1 : Math.max(0, slow - 0.7); if (slow > 30) { slow = 0; if (d > 0.8 && now - was < 60) d = 0.75; else if (!window.ARSENAL || ARSENAL.slow()) { if (v) off('телефон не успевает'); } else d = 0.6; } } was = now;
+    if (was && !window.GUNS3D_SOFT && v.fx.live) { if (now - was > 36) v.fx.heavy(); } else if (was && !window.GUNS3D_SOFT) { slow = now - was > 30 ? slow + 1 : Math.max(0, slow - 0.7); if (slow > 30) { slow = 0; if (d > 0.8 && now - was < 60) d = 0.75; else if (!window.ARSENAL || ARSENAL.slow()) { if (v) off('телефон не успевает'); } else d = 0.6; } } was = now;
   };
   (function idle(n) { if (!v) return; if (n - seen > 150 && !cv.style.display) cv.style.display = 'none'; requestAnimationFrame(idle); })(0);
 }
