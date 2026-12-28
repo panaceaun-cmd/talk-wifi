@@ -7,7 +7,7 @@ import org.json.JSONObject
 
 /**
  * Игра «AR Дуэль» с собеседником. Приглашение и бой идут внутри разговора: {t:"du", k} — i зову, y согласен, n отказ (e: no | busy | pc | old), x отмена или выход, m сообщение игры.
- * В приглашении — набор оружия c {w:{оружие:патроны, −1 — без счёта}, n:гранат, s:вид прицела, r:комната в метрах}: он один на двоих. w:2 — номер правил, со старой версией игры не соединяемся.
+ * В приглашении — набор оружия c {w:{оружие:патроны, −1 — без счёта}, n:гранат, s:вид прицела, r:комната в метрах, h:жизнь в процентах}: он один на двоих. w — номер правил (RULES), со старой версией игры не соединяемся.
  * Сообщения боя — только напрямую (рядом или прямой канал), не через сервер. Экран игры — DuelActivity.
  */
 class Duel(private val c: Core) {
@@ -60,7 +60,7 @@ class Duel(private val c: Core) {
     /** Разговор закончился — игра тоже. */
     fun over() { setup = false; out = null; inp = null; if (live != null) gone("duEnd") }
     companion object {
-        const val RULES = 2
+        const val RULES = 4
         /** Оружие и обычный запас патронов; параметры — в assets/duel/arms.js. */
         val ARMS = linkedMapOf("pistol" to 48, "rifle" to 120, "sniper" to 15, "heavy" to 10, "flint" to 5)
         val SIGHTS = listOf("ring", "cross", "dot", "mil", "chev"); val ROOMS = listOf(4, 6, 10, 0)
@@ -68,7 +68,7 @@ class Duel(private val c: Core) {
         fun clean(o: JSONObject?): JSONObject {
             val w = JSONObject(); val i = o?.optJSONObject("w"); for ((k, d) in ARMS) { val n = if (i == null) d else i.optInt(k, 0); if (n != 0) w.put(k, if (n < 0) -1 else n.coerceAtMost(999)) }
             if (w.length() == 0) w.put("pistol", 48)
-            return JSONObject().put("w", w).put("n", (o?.optInt("n", 3) ?: 3).coerceIn(0, 20)).put("s", (o?.optString("s") ?: "").takeIf { it in SIGHTS } ?: "ring").put("r", (o?.optInt("r", 6) ?: 6).coerceIn(0, 30))
+            return JSONObject().put("w", w).put("n", (o?.optInt("n", 3) ?: 3).coerceIn(0, 20)).put("s", (o?.optString("s") ?: "").takeIf { it in SIGHTS } ?: "ring").put("r", (o?.optInt("r", 6) ?: 6).coerceIn(0, 30)).put("h", (o?.optInt("h", 100) ?: 100).coerceIn(10, 1000000))
         }
     }
 }

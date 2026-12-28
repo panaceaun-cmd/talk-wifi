@@ -5,6 +5,7 @@ window.EYE = false;
 if(navigator.mediaDevices && navigator.mediaDevices.getUserMedia){
   const md = navigator.mediaDevices, gum = md.getUserMedia.bind(md);
   md.getUserMedia = async c => {
+    if(document.readyState === 'loading') await new Promise(r => addEventListener('DOMContentLoaded', r));      // сначала все части игры
     if(window.LAN && LAN.cam && LAN.camState() >= 0){
       LAN.cam(); for(let i = 0; i < 80 && LAN.camState() === 0; i++) await new Promise(r => setTimeout(r, 100));
       if(LAN.camState() === 1){

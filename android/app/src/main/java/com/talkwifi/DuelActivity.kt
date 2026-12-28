@@ -67,7 +67,7 @@ class DuelActivity : ComponentActivity() {
             override fun shouldInterceptRequest(v: WebView, r: WebResourceRequest): WebResourceResponse? {
                 if (r.url.scheme == "blob" || r.url.scheme == "data") return null; if (r.url.host != host) return none()                    // игре интернет не нужен
                 val n = r.url.path?.drop(1).orEmpty().ifEmpty { "index.html" }; if (n.contains("..")) return none()
-                if (n == "frame") return try { val q = { k: String -> r.url.getQueryParameter(k)!!.toFloat() }; val b = eye?.square(q("x"), q("y"), q("s").coerceAtLeast(8f)); if (b == null) none() else WebResourceResponse("image/jpeg", null, 200, "OK", mapOf("Cache-Control" to "no-store"), b.inputStream()) } catch (e: Exception) { none() }
+                if (n == "frame") return try { val q = { k: String -> r.url.getQueryParameter(k)!!.toFloat() }; val b = eye?.square(q("x"), q("y"), q("s").coerceAtLeast(8f), r.url.getQueryParameter("k") ?: "", q("h").toInt().coerceIn(240, 1080)); if (b == null) none() else WebResourceResponse("image/jpeg", null, 200, "OK", mapOf("Cache-Control" to "no-store"), b.inputStream()) } catch (e: Exception) { none() }
                 val mime = when (n.substringAfterLast('.')) { "js" -> "text/javascript"; "json" -> "application/json"; "wasm" -> "application/wasm"; "html" -> "text/html"; "webp" -> "image/webp"; "ogg" -> "audio/ogg"; else -> "application/octet-stream" }
                 return try { WebResourceResponse(mime, "utf-8", assets.open("duel/$n")) } catch (e: Exception) { none() }
             }

@@ -81,16 +81,17 @@ class View {
 /* global gun, recoil, switchPose, reloadUntil, reloadGun, GUNS, aiming, ammo, lastShot, video, W, H, drawGun */
 function plug() {
   const old = window.drawGun, cv = document.createElement('canvas'), after = document.getElementById('boom') || document.getElementById('cam'); cv.id = 'gun3d'; cv.style.cssText = 'pointer-events:none;display:none'; after.after(cv); let v, seen = 0, d = Math.min(window.devicePixelRatio || 1, 1.5), slow = 0, was = 0;
-  const off = (why) => { console.warn('3D-оружие выключено: ' + why); window.guns3d = 'off: ' + why; drawGun = old; cv.remove(); try { v && v.r.dispose(); } catch (e) { /* уже нет */ } v = null; };
-  try { v = new View(cv); } catch (e) { off(e.message || e); return; } cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); off('графика сброшена'); }); window.guns3d = 'on'; window.guns3dView = v; const arms = window.ARSENAL; if (arms) v.prep(arms.kit); else v.prep(['pistol', 'rifle']);
+  const off = (why) => { console.warn('3D-оружие выключено: ' + why); window.guns3d = 'off: ' + why; drawGun = old; cv.remove(); window.guns3dStop = null; try { v && v.r.dispose(); } catch (e) { /* уже нет */ } v = null; };
+  try { v = new View(cv); } catch (e) { off(e.message || e); return; } cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); off('графика сброшена'); }); window.guns3d = 'on'; window.guns3dView = v; window.guns3dStop = off; const arms = window.ARSENAL; if (arms) v.prep(arms.kit); else v.prep(['pistol', 'rifle']);
   drawGun = (now) => {
     const p = switchPose(now), t = reloadUntil ? Math.max(0, Math.min(1, 1 - (reloadUntil - now) / GUNS[reloadGun].reload)) : -1; seen = now; if (cv.style.display) { cv.style.display = ''; was = 0; } v.size(W, H, d);
     try { v.frame({ now, gun, shown: p.gun || gun, drop: p.drop, reload: t, aiming, ammo: ammo[p.gun || gun], shotAt: lastShot, arms: window.ARSENAL, scoped: window.ARSENAL && ARSENAL.scoped, video: window.EYE ? window.CAMERA_STILL || null : video.readyState > 1 ? video : null }); } catch (e) { off(e.message || e); return; }
-    // телефон не успевает: сначала меньше точек, потом прежний рисунок
-    if (was && !window.GUNS3D_SOFT) { slow = now - was > 45 ? slow + 1 : Math.max(0, slow - 0.5); if (slow > 45) { slow = 0; if (d > 0.7) d = Math.max(0.6, d * 0.7); else off('телефон не успевает'); } } was = now;
+    // телефон не успевает: раз уменьшаем чёткость, потом — лёгкая графика (готовые картинки)
+    if (was && !window.GUNS3D_SOFT) { slow = now - was > 30 ? slow + 1 : Math.max(0, slow - 0.7); if (slow > 30) { slow = 0; if (d > 0.8 && now - was < 60) d = 0.75; else if (!window.ARSENAL || ARSENAL.slow()) { if (v) off('телефон не успевает'); } else d = 0.6; } } was = now;
   };
   (function idle(n) { if (!v) return; if (n - seen > 150 && !cv.style.display) cv.style.display = 'none'; requestAnimationFrame(idle); })(0);
 }
 if (/[?&]soft/.test(location.search)) window.GUNS3D_SOFT = 1;                    // проверочная сборка на эмуляторе без видеокарты
-if (typeof drawGun === 'function') setTimeout(plug, 250);                          // сначала показать «Готовлю игру»: текстуры считаются секунду-две
+window.guns3dStart = () => { if (window.guns3d !== 'on') plug(); };
+if (typeof drawGun === 'function') setTimeout(() => { if (window.ARSENAL && ARSENAL.lite) window.guns3d = 'off: лёгкая графика'; else plug(); }, 250);                          // сначала показать «Готовлю игру»: текстуры считаются секунду-две
 export { View };

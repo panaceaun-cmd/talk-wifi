@@ -872,7 +872,7 @@ function frame(now){
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
-setInterval(() => { if(playing && firing && GUNS[gun].auto) shoot(performance.now()); }, 20);
+setInterval(() => { if(window.ARSENAL) ARSENAL.volley(performance.now()); }, 10);
 
 /* ---------- кнопки ---------- */
 $('createBtn').onclick = () => start('host');
@@ -888,8 +888,6 @@ $('shareBtn').onclick = async () => {
   }catch(e){ if(e.name !== 'AbortError') status(url); }
 };
 $('aimBtn').onpointerdown = e => { e.preventDefault(); aiming = !aiming; applyAim(); };
-$('fireBtn').onpointerdown = e => { e.preventDefault(); unlockAudio(); firing = true; shoot(performance.now()); };
-['pointerup','pointercancel','pointerleave'].forEach(n => $('fireBtn').addEventListener(n, () => firing = false));
 $('gunBtn').onclick = () => {
   const now = performance.now();
   if(reloadUntil || now - switchAt < SWITCH_MS) return;
@@ -1013,6 +1011,7 @@ const invited = new URLSearchParams(location.search).get('room');
 if(/^\d{4}$/.test(invited || '')){ $('code').value = invited; status('Вас пригласили. Нажмите «Войти по коду»'); }
 </script>
 <script src="arms.js"></script>
+<script src="poses.js"></script>
 <script src="guns3d.js"></script>
 <script src="arsenal.js"></script>
 <script src="talk.js"></script>
