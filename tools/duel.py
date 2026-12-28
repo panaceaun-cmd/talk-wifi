@@ -3,4 +3,4 @@
 Сама игра не меняется: убирается PeerJS (игра по коду здесь не нужна) и подключается talk.js — связь через разговор."""
 import re, sys
 s = open(sys.argv[1], encoding='utf-8').read(); s = re.sub(r'<script src="peerjs[^>]*></script>\n', '', s); assert s.count('</body>') == 1 and 'peerjs.min' not in s and 'cdn.jsdelivr' not in s
-open('android/app/src/main/assets/duel/index.html', 'w', encoding='utf-8').write(s.replace('</body>', '<script src="talk.js"></script>\n</body>'))
+open('android/app/src/main/assets/duel/index.html', 'w', encoding='utf-8').write(s.replace('</body>', '<script src="guns3d.js"></script>\n<script src="talk.js"></script>\n</body>'))

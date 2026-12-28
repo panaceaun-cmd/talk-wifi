@@ -24,7 +24,7 @@ import org.json.JSONObject
 class DuelActivity : ComponentActivity() {
     private val host = "appassets.androidplatform.net"; private var web: WebView? = null
     private val cam = registerForActivityResult(ActivityResultContracts.RequestPermission()) { load() }
-    private fun load() { web?.loadUrl("https://$host/index.html") }
+    private fun load() { web?.loadUrl("https://$host/index.html" + if (BuildConfig.SHOTS) "?soft=1" else "") }
     private fun event(o: JSONObject) { web?.evaluateJavascript("window.lanEvent&&lanEvent($o)", null) }
 
     /** Что может вызвать страница игры. Вызовы приходят не из главного потока. */
