@@ -60,7 +60,7 @@ class Duel(private val c: Core) {
     /** Разговор закончился — игра тоже. */
     fun over() { setup = false; out = null; inp = null; if (live != null) gone("duEnd") }
     companion object {
-        const val RULES = 4
+        const val RULES = 5
         /** Оружие и обычный запас патронов; параметры — в assets/duel/arms.js. */
         val ARMS = linkedMapOf("pistol" to 48, "rifle" to 120, "sniper" to 15, "heavy" to 10, "flint" to 5)
         val SIGHTS = listOf("ring", "cross", "dot", "mil", "chev"); val ROOMS = listOf(4, 6, 10, 0)

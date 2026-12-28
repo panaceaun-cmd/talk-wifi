@@ -4,6 +4,7 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.content.pm.PackageManager
 import android.graphics.Color
+import android.media.AudioAttributes
 import android.os.Build
 import android.os.Bundle
 import android.os.VibrationEffect
@@ -47,12 +48,17 @@ class DuelActivity : ComponentActivity() {
         @JavascriptInterface fun setZoom(z: Double): Double = (eye?.zoom(z.toFloat()) ?: 1f).toDouble()
         @JavascriptInterface fun micOff(): Boolean = Core.muted
         @JavascriptInterface fun mic(): Boolean { val off = !Core.muted; runOnUiThread { if (Core.muted != off) Core.toggleMute() }; return off }
+        @JavascriptInterface fun vibOn(): Boolean = Core.duelVib
+        @JavascriptInterface fun setVib(on: Boolean) { runOnUiThread { Core.setDuelVib(on) } }
         @JavascriptInterface fun vibrate(p: String) { runOnUiThread { buzz(p) } }
     }
-    private fun buzz(p: String) = try {
-        val l = p.split(",").map { it.trim().toLong().coerceIn(0, 2000) }.take(10); @Suppress("DEPRECATION") val v = getSystemService(VIBRATOR_SERVICE) as Vibrator; v.cancel()
-        val t = longArrayOf(0) + l; if (l.any { it > 0 }) { if (Build.VERSION.SDK_INT >= 26) v.vibrate(VibrationEffect.createWaveform(t, -1)) else @Suppress("DEPRECATION") v.vibrate(t, -1) } else Unit
-    } catch (e: Exception) { }
+    /** «вкл,пауза,вкл@сила»: сила 1…255. */
+    @Suppress("DEPRECATION")
+    private fun buzz(p: String) { try {
+        val v = getSystemService(VIBRATOR_SERVICE) as Vibrator; val l = p.substringBefore('@').split(",").map { it.trim().toLong().coerceIn(0, 2000) }.take(10); val amp = (p.substringAfter('@', "255").toIntOrNull() ?: 255).coerceIn(1, 255); v.cancel(); if (!Core.duelVib || l.none { it > 0 }) return
+        val t = longArrayOf(0) + l; val how = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
+        if (Build.VERSION.SDK_INT >= 26) v.vibrate(if (v.hasAmplitudeControl()) VibrationEffect.createWaveform(t, IntArray(t.size) { if (it % 2 == 1) amp else 0 }, -1) else VibrationEffect.createWaveform(t, -1), how) else v.vibrate(t, -1, how)
+    } catch (e: Exception) { } }
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(b: Bundle?) {
