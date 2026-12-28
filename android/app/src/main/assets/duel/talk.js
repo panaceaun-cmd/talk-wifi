@@ -2,6 +2,7 @@
 /* Связь «AR Дуэли» с Talk Wi-Fi: противник — собеседник, поэтому поиск игроков и приглашения игры не нужны.
    Сама игра (index.html) не меняется; новую версию кладёт tools/duel.py. */
 (() => {
+  if(/[?&]camp/.test(location.search)) return;                              // «Прохождение» — без собеседника, см. campaign.js
   const css = document.createElement('style');
   css.textContent = `#menu .cols>#colR,#menu #lobby,#settings{display:none!important}
     #micBtn{left:calc(10px + env(safe-area-inset-left));top:calc(46px + env(safe-area-inset-top));width:auto;padding:7px 12px;font-size:15px;background:#000a;z-index:6;border:1px solid #fff6}

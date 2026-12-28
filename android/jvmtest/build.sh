@@ -62,6 +62,9 @@ fun main() {
       "rcInput" -> { val a = j.getJSONArray("e"); c.rc.input(*(0 until a.length()).map { a.getJSONArray(it) }.toTypedArray()).toString() }
       "rcStop" -> { c.rc.stop(true); "ok" }
       "rcRevoke" -> { c.rc.revoke(j.getString("a")); "ok" }
+      "prog" -> c.prog.toString()
+      "earn" -> c.gameEarn(j.getInt("n"), j.getInt("l"))
+      "buy" -> c.gameBuy(j.getString("k"))
       "duKit" -> { c.duel.mine = Duel.clean(j.getJSONObject("kit")); "ok" }
       "du" -> JSONObject().put("kit", c.duel.theirs?.toString() ?: "").put("out", c.duel.out ?: "").put("in", c.duel.inp ?: "").put("live", c.duel.live ?: "").put("host", c.duel.host).put("note", c.duel.note).put("ev", duEv.joinToString("|")).put("mic", c.muted).toString()
       "duGo" -> { c.duel.invite(); "ok" }

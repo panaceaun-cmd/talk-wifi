@@ -122,6 +122,13 @@ object Core {
     /** Игра кончилась: всё как было до неё. */
     internal fun duelOff() { busyOut = now(); if (state != "talk") return; if (duelMic && muted) toggleMute(); if (duelSpk && speaker && !duelCam) toggleSpeaker(); if (duelCam && !camOn) toggleCamera() }
     internal fun rcSay(a: String, j: JSONObject) = sendToAddr(a, j)
+    /** «Прохождение»: опыт, открытый уровень (1…11) и купленное. Хранится только на этом телефоне. */
+    var prog by mutableStateOf(JSONObject("{\"xp\":0,\"lvl\":1,\"own\":[]}")); private set
+    fun progOwn(k: String): Boolean = prog.optJSONArray("own")?.let { a -> (0 until a.length()).any { a.optString(it) == k } } == true
+    private fun progSet(xp: Int, lvl: Int, own: List<String>) { prog = JSONObject().put("xp", xp.coerceIn(0, 99_999_999)).put("lvl", lvl.coerceIn(1, 11)).put("own", org.json.JSONArray(own)); prefs.edit().putString("prog", prog.toString()).apply() }
+    private fun progList() = Duel.PRICE.keys.filter { progOwn(it) }
+    @Synchronized fun gameEarn(n: Int, lvl: Int): String { progSet(prog.optInt("xp") + n.coerceIn(0, 5000), maxOf(prog.optInt("lvl", 1), minOf(lvl, prog.optInt("lvl", 1) + 1)), progList()); return prog.toString() }
+    @Synchronized fun gameBuy(k: String): String { val p = Duel.PRICE[k]; if (p != null && !progOwn(k) && prog.optInt("xp") >= p) progSet(prog.optInt("xp") - p, prog.optInt("lvl", 1), progList() + k); return prog.toString() }
     /** Вибрация в игре — только на этом телефоне. */
     var duelVib by mutableStateOf(true); private set
     fun vibrateInDuel(on: Boolean) { duelVib = on; prefs.edit().putBoolean("duelVib", on).apply() }
@@ -254,6 +261,7 @@ object Core {
         if (inited) return
         inited = true; app = a
         lang = prefs.getString("l", null) ?: "ru"
+        try { JSONObject(prefs.getString("prog", "") ?: "").let { o -> prog = o; progSet(o.optInt("xp"), o.optInt("lvl", 1), progList()) } } catch (e: Exception) { }
         duelVib = prefs.getBoolean("duelVib", true); duel.mine = Duel.clean(try { org.json.JSONObject(prefs.getString("duel", "") ?: "") } catch (e: Exception) { null })
         setColor(prefs.getInt("cSat", 125), prefs.getInt("cBri", 100), prefs.getInt("cCon", 105))
         Notifs.init(a)

@@ -24,9 +24,9 @@ import org.json.JSONObject
 
 /** Экран игры «AR Дуэль»: страница лежит внутри программы (assets/duel) и в интернет не ходит. Камера нужна только самой игре, картинка никуда не передаётся. */
 class DuelActivity : ComponentActivity() {
-    private val host = "appassets.androidplatform.net"; private var web: WebView? = null; private var eye: DuelCam? = null; private var camUsed = false
+    private val host = "appassets.androidplatform.net"; private var web: WebView? = null; private var eye: DuelCam? = null; private var camUsed = false; private var camp = false
     private val cam = registerForActivityResult(ActivityResultContracts.RequestPermission()) { load() }
-    private fun load() { web?.loadUrl("https://$host/index.html" + if (BuildConfig.SHOTS) "?soft=1" else "") }
+    private fun load() { web?.loadUrl("https://$host/index.html" + (if (camp) "?camp=1" else "?duel=1") + if (BuildConfig.SHOTS) "&soft=1" else "") }
     private fun event(o: JSONObject) { web?.evaluateJavascript("window.lanEvent&&lanEvent($o)", null) }
 
     /** Что может вызвать страница игры. Вызовы приходят не из главного потока. */
@@ -39,7 +39,10 @@ class DuelActivity : ComponentActivity() {
         @JavascriptInterface fun version() = "в Talk Wi-Fi"
         @JavascriptInterface fun ready() { runOnUiThread { Core.duel.ready { if (it.optString("e") == "gone") it.put("why", S[Core.lang]?.get(it.optString("why")) ?: ""); event(it) } } }
         @JavascriptInterface fun send(line: String) { runOnUiThread { Core.duel.send(line) } }
-        @JavascriptInterface fun exit() { runOnUiThread { Core.duel.quit(); finish() } }
+        @JavascriptInterface fun exit() { runOnUiThread { leave() } }
+        @JavascriptInterface fun progress(): String = Core.prog.toString()
+        @JavascriptInterface fun earn(n: Int, lvl: Int): String = Core.gameEarn(n, lvl)
+        @JavascriptInterface fun buy(k: String): String = Core.gameBuy(k)
         /* Камера телефона с настоящим зумом: см. DuelCam. */
         @JavascriptInterface fun cam() { runOnUiThread { camUsed = true; eye?.start() } }
         @JavascriptInterface fun camState(): Int = eye?.state ?: -1
@@ -62,7 +65,7 @@ class DuelActivity : ComponentActivity() {
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(b: Bundle?) {
-        super.onCreate(b); if (Core.duel.live == null) { finish(); return }
+        super.onCreate(b); camp = intent.getBooleanExtra("camp", false); if (!camp && Core.duel.live == null) { finish(); return }
         enableEdgeToEdge(); window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); if (Build.VERSION.SDK_INT >= 28) window.attributes = window.attributes.apply { layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES }
         val w = try { WebView(this) } catch (e: Exception) { Core.duel.note = "duWeb"; Core.duel.quit(); finish(); return }; web = w
         if (BuildConfig.SHOTS) WebView.setWebContentsDebuggingEnabled(true)                     // только проверочная сборка: робот заглядывает внутрь игры
@@ -82,12 +85,15 @@ class DuelActivity : ComponentActivity() {
         }
         w.webChromeClient = object : WebChromeClient() { override fun onPermissionRequest(r: PermissionRequest) { if (r.origin.host == host && PermissionRequest.RESOURCE_VIDEO_CAPTURE in r.resources) r.grant(arrayOf(PermissionRequest.RESOURCE_VIDEO_CAPTURE)) else r.deny() } }
         setContentView(FrameLayout(this).apply { setBackgroundColor(Color.BLACK); addView(e.view, FrameLayout.LayoutParams(-1, -1)); addView(w, FrameLayout.LayoutParams(-1, -1)) }); hideBars()
-        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) { override fun handleOnBackPressed() { val x = web; if (x == null) finish() else x.evaluateJavascript("window.onBack?onBack():false") { if (it != "true") { Core.duel.quit(); finish() } } } })
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) { override fun handleOnBackPressed() { val x = web; if (x == null) finish() else x.evaluateJavascript("window.onBack?onBack():false") { if (it != "true") leave() } } })
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) load() else cam.launch(Manifest.permission.CAMERA)
     }
     private fun hideBars() { WindowCompat.getInsetsController(window, window.decorView).apply { systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE; hide(WindowInsetsCompat.Type.systemBars()) } }
     override fun onWindowFocusChanged(f: Boolean) { super.onWindowFocusChanged(f); if (f) hideBars() }
+    private fun leave() { if (!camp) Core.duel.quit(); finish() }
+    /** Позвали на дуэль, пока открыто «Прохождение» (или наоборот): экран начинается заново. */
+    override fun onNewIntent(i: android.content.Intent) { super.onNewIntent(i); if (i.getBooleanExtra("camp", false) != camp) { setIntent(i); recreate() } }
     override fun onStart() { super.onStart(); if (camUsed) eye?.start() }
     override fun onStop() { eye?.stop(); super.onStop() }
-    override fun onDestroy() { eye?.stop(); eye = null; web?.destroy(); web = null; if (isFinishing) Core.duel.quit(); super.onDestroy() }
+    override fun onDestroy() { eye?.stop(); eye = null; web?.destroy(); web = null; if (isFinishing && !camp) Core.duel.quit(); super.onDestroy() }
 }

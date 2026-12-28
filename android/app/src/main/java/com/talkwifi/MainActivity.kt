@@ -565,6 +565,8 @@ val page = c.started && c.open == null                    // вкладки: в�
                             PicTab(tabPic(c.lang, i, c.tab == i), t[k]!!, c.tab == i, { c.tab = i }, Modifier.weight(1f))
                         }
                     }
+                    // «Игра» — прохождение без собеседника; во время разговора камера занята звонком
+                    GButton({ if (c.state != "idle") toast(ctx, t["duIdle"]!!) else try { ctx.startActivity(Intent(ctx, DuelActivity::class.java).putExtra("camp", true).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)) } catch (e: Exception) { toast(ctx, t["duWeb"]!!) } }, Modifier.fillMaxWidth().padding(bottom = 6.dp), kind = GKind.Orange) { Text("🎮 " + t["duel"], fontWeight = FontWeight.Bold) }
                     if (c.tab == 0 || c.tab == 1) {
                         Image(painterResource(byLang(c.lang, R.drawable.btn_refresh_n_ru, R.drawable.btn_refresh_n_en)), t["refresh"]!!, Modifier.widthIn(max = 420.dp).fillMaxWidth().align(Alignment.CenterHorizontally).alpha(if (c.refreshing) 0.45f else 1f)
                             .clip(CircleShape).clickable(enabled = !c.refreshing) { c.refreshLinks() }, contentScale = ContentScale.FillWidth)

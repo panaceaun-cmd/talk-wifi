@@ -4,5 +4,9 @@ window.ARMS=
 "rifle":{"name":"АВТОМАТ","en":"Assault rifle","dmg":40,"mag":30,"delay":100,"reload":2400,"spread":55,"auto":true,"def":120,"kick":0.6},
 "sniper":{"name":"СНАЙПЕРСКАЯ","en":"Sniper rifle","dmg":80,"mag":5,"delay":1500,"reload":3500,"spread":120,"auto":false,"optic":true,"def":15,"kick":1.4},
 "heavy":{"name":"КАЛИБР 12,7","en":".50 caliber rifle","dmg":100,"mag":10,"delay":1900,"reload":5000,"spread":150,"auto":false,"optic":true,"def":10,"kick":2},
-"flint":{"name":"ДУЭЛЬНЫЙ ПИСТОЛЬ","en":"Duelling pistol","dmg":100,"mag":1,"delay":600,"reload":20000,"spread":42,"auto":false,"def":5,"kick":1.6}
+"flint":{"name":"ДУЭЛЬНЫЙ ПИСТОЛЬ","en":"Duelling pistol","dmg":100,"mag":1,"delay":600,"reload":20000,"spread":42,"auto":false,"def":5,"kick":1.6},
+"revolver":{"name":"РЕВОЛЬВЕР","en":"Cowboy revolver","dmg":50,"mag":6,"delay":420,"reload":4200,"spread":34,"auto":false,"def":36,"kick":1.5,"price":200},
+"bow":{"name":"АРБАЛЕТ","en":"Crossbow (silent)","dmg":90,"mag":1,"delay":300,"reload":2800,"spread":24,"auto":false,"silent":true,"def":15,"kick":0.4,"price":450},
+"rocket":{"name":"РАКЕТНИЦА","en":"Rocket launcher","dmg":200,"mag":1,"delay":600,"reload":5000,"spread":40,"auto":false,"shell":"rocket","def":4,"kick":2.4,"price":1200},
+"knife":{"name":"НОЖ","en":"Knife","dmg":60,"mag":1,"delay":520,"reload":0,"spread":26,"auto":false,"melee":1.9,"silent":true,"def":-1,"kick":0,"price":100}
 }

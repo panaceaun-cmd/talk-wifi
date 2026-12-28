@@ -60,15 +60,18 @@ class Duel(private val c: Core) {
     /** Разговор закончился — игра тоже. */
     fun over() { setup = false; out = null; inp = null; if (live != null) gone("duEnd") }
     companion object {
-        const val RULES = 5
+        const val RULES = 6
         /** Оружие и обычный запас патронов; параметры — в assets/duel/arms.js. */
         val ARMS = linkedMapOf("pistol" to 48, "rifle" to 120, "sniper" to 15, "heavy" to 10, "flint" to 5)
+        /** Открывается за опыт из «Прохождения»; цены — те же, что в arms.js и campaign.js. gl — гранаты к подствольнику, shield — щит. */
+        val PRICE = linkedMapOf("knife" to 100, "revolver" to 200, "shield" to 350, "bow" to 450, "gl" to 700, "rocket" to 1200); val PAID = linkedMapOf("knife" to -1, "revolver" to 36, "bow" to 15, "rocket" to 4)
         val SIGHTS = listOf("ring", "cross", "dot", "mil", "chev"); val ROOMS = listOf(4, 6, 10, 0)
         /** Набор из сети или из памяти: только известное и в разумных пределах. */
         fun clean(o: JSONObject?): JSONObject {
             val w = JSONObject(); val i = o?.optJSONObject("w"); for ((k, d) in ARMS) { val n = if (i == null) d else i.optInt(k, 0); if (n != 0) w.put(k, if (n < 0) -1 else n.coerceAtMost(999)) }
+            for (k in PAID.keys) { val n = i?.optInt(k, 0) ?: 0; if (n != 0) w.put(k, if (n < 0 || k == "knife") -1 else n.coerceAtMost(999)) }
             if (w.length() == 0) w.put("pistol", 48)
-            return JSONObject().put("w", w).put("n", (o?.optInt("n", 3) ?: 3).coerceIn(0, 20)).put("s", (o?.optString("s") ?: "").takeIf { it in SIGHTS } ?: "ring").put("r", (o?.optInt("r", 6) ?: 6).coerceIn(0, 30)).put("h", (o?.optInt("h", 100) ?: 100).coerceIn(10, 1000000))
+            return JSONObject().put("w", w).put("n", (o?.optInt("n", 3) ?: 3).coerceIn(0, 20)).put("s", (o?.optString("s") ?: "").takeIf { it in SIGHTS } ?: "ring").put("r", (o?.optInt("r", 6) ?: 6).coerceIn(0, 30)).put("h", (o?.optInt("h", 100) ?: 100).coerceIn(10, 1000000)).put("g", (o?.optInt("g", 0) ?: 0).coerceIn(0, 30)).put("sh", if ((o?.optInt("sh", 0) ?: 0) != 0) 1 else 0)
         }
     }
 }
