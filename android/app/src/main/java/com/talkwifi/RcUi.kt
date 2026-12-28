@@ -12,7 +12,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculatePan
-import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -116,8 +115,14 @@ fun BoxScope.RcBar(t: Map<String, String>) {
     var area by remember { mutableStateOf(IntSize.Zero) }; var me by remember { mutableStateOf(IntSize.Zero) }; val at = remember { arrayOfNulls<androidx.compose.ui.layout.LayoutCoordinates>(1) }
     fun fit(p: Offset) = Offset(p.x.coerceIn(-maxOf(0, area.width - me.width) / 2f, maxOf(0, area.width - me.width) / 2f), p.y.coerceIn(0f, maxOf(0, area.height - me.height).toFloat()))      // за край экрана не уезжает, в том числе после поворота
     Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(bottom = if (v.kb) 112.dp else 0.dp).onSizeChanged { area = it }) { Column(Modifier.align(Alignment.TopCenter).offset { fit(v.pos).round() }.onSizeChanged { me = it }.onGloballyPositioned { at[0] = it }.pointerInput(Unit) {      // считаем от экрана, а не от самого меню: оно ведь едет вместе с пальцем
-            var from = Offset.Zero; var was = Offset.Zero; fun abs(p: Offset) = at[0]?.takeIf { it.isAttached }?.localToRoot(p) ?: p
-            detectDragGestures(onDragStart = { from = abs(it); was = fit(v.pos) }) { e, _ -> e.consume(); v.pos = fit(was + abs(e.position) - from) } }, horizontalAlignment = Alignment.CenterHorizontally) {
+            fun abs(p: Offset) = at[0]?.takeIf { it.isAttached }?.localToRoot(p) ?: p
+            awaitEachGesture {
+                val d = awaitFirstDown(requireUnconsumed = false); val from = abs(d.position); val was = fit(v.pos); var on = false
+                while (true) {
+                    val h = awaitPointerEvent().changes.firstOrNull { it.id == d.id } ?: break; if (!on && h.isConsumed) break                        // это нажали кнопку мыши или листают список
+                    val k = abs(h.position) - from; if (!on && k.getDistance() > viewConfiguration.touchSlop) on = true; if (on) { h.consume(); v.pos = fit(was + k) }; if (!h.pressed) break
+                }
+            } }, horizontalAlignment = Alignment.CenterHorizontally) {
         if (!v.bar) RcMouse(t, pc) { v.bar = true } else Column(Modifier.clip(RoundedCornerShape(14.dp)).background(Color(0xEB0B1B2B)).padding(6.dp)) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 B(t["rcEnd"]!!, kind = GKind.Red) { c.rc.leave() }; B(t["rcMenu"]!!, v.menu) { v.menu = !v.menu }; B(t["rcKb"]!!, v.kb) { v.kb = !v.kb }; B(t["rcZoom"]!!, v.zoom) { v.zoom = !v.zoom }; if (x.n > 1) B(t["rcMon"]!!) { c.rc.mon() }; B(t["rcPan"]!!, v.panel) { v.panel = !v.panel }; B("▲") { v.bar = false; v.menu = false }
