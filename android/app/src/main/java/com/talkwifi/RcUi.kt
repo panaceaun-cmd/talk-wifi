@@ -8,7 +8,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculatePan
@@ -27,12 +26,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -118,9 +119,10 @@ fun BoxScope.RcBar(t: Map<String, String>) {
             fun abs(p: Offset) = at[0]?.takeIf { it.isAttached }?.localToRoot(p) ?: p
             awaitEachGesture {
                 val d = awaitFirstDown(requireUnconsumed = false); val from = abs(d.position); val was = fit(v.pos); var on = false
+                val pass = if (v.bar && !v.menu) PointerEventPass.Initial else PointerEventPass.Main                 // раньше кнопок под пальцем: потянули меню — кнопка не нажмётся
                 while (true) {
-                    val h = awaitPointerEvent().changes.firstOrNull { it.id == d.id } ?: break; if (!on && h.isConsumed) break                        // это нажали кнопку мыши или листают список
-                    val k = abs(h.position) - from; if (!on && k.getDistance() > viewConfiguration.touchSlop) on = true; if (on) { h.consume(); v.pos = fit(was + k) }; if (!h.pressed) break
+                    val h = awaitPointerEvent(pass).changes.firstOrNull { it.id == d.id } ?: break; if (!on && h.isConsumed) break                        // это нажали кнопку мыши или листают список
+                    val k = abs(h.position) - from; if (!on && k.getDistance() > viewConfiguration.touchSlop) on = true; if (on) { h.consume(); v.pos = fit(was + k) }; if (!h.pressed) { if (!on && !v.bar) v.bar = true; break }
                 }
             } }, horizontalAlignment = Alignment.CenterHorizontally) {
         if (!v.bar) RcMouse(t, pc) { v.bar = true } else Column(Modifier.clip(RoundedCornerShape(14.dp)).background(Color(0xEB0B1B2B)).padding(6.dp)) {
@@ -147,7 +149,7 @@ private fun RcMouse(t: Map<String, String>, pc: Boolean, open: () -> Unit) {
             awaitEachGesture { awaitFirstDown().consume(); on = true; hap.performHapticFeedback(HapticFeedbackType.LongPress); rc.input(ev("d", n)); try { while (true) { val e = awaitPointerEvent(); e.changes.forEach { it.consume() }; if (e.changes.none { it.pressed }) break } } finally { on = false; rc.input(ev("u", n)) } } }, contentAlignment = Alignment.Center) { Text(l, color = Color(0xFF0B1B2B), fontSize = 15.sp, fontWeight = FontWeight.Bold) } }
     Row(Modifier.clip(RoundedCornerShape(20.dp)).background(Color(0xD90B1B2B)).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
         if (pc) Key(0, t["rcL"]!!, "rc-left", RoundedCornerShape(topStart = 17.dp, bottomStart = 17.dp, topEnd = 4.dp, bottomEnd = 4.dp))
-        Column(Modifier.size(54.dp, 62.dp).clickable(onClick = open).semantics { contentDescription = "rc-mouse" }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) { Text("🖱", fontSize = 24.sp); Text("▼", color = Color.White, fontSize = 11.sp, lineHeight = 12.sp) }
+        Column(Modifier.size(54.dp, 62.dp).semantics { contentDescription = "rc-mouse"; onClick { open(); true } }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) { Text("🖱", fontSize = 24.sp); Text("▼", color = Color.White, fontSize = 11.sp, lineHeight = 12.sp) }
         if (pc) Key(2, t["rcR"]!!, "rc-right", RoundedCornerShape(topStart = 4.dp, bottomStart = 4.dp, topEnd = 17.dp, bottomEnd = 17.dp))
     }
 }
