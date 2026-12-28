@@ -484,6 +484,7 @@ class Controller extends EventEmitter {
     else if (t === 'ty') this._onTyping(addr, g, o);
     else if (t === 'tq' || t === 'tr') { this._onTr(addr, o); return; }
     else if (t === 'rc') { this.rc.on(addr, o); return; }
+    else if (t === 'du') { if (o.k === 'i') { this._sendTo(addr, { t: 'du', k: 'n', e: 'pc' }); this.host.notify(this.title(addr), this.ru('Зовёт в игру AR Дуэль. Она работает только на телефонах', 'Invites you to AR Duel. It works only on phones')); } this.host.signal({ duel: o, addr }); return; }      // игре нужна камера телефона
     else if (t === 'g') this._onGroup(addr, o);
     else if (t === 'ack') { const k = String(o.mid || ''); const had = this.d.outbox.length; this.d.outbox = this.d.outbox.filter((x) => x.m !== k); if (had !== this.d.outbox.length) { this.d.acked.push(k); if (this.d.acked.length > 500) this.d.acked.shift(); } this.store.save(); }
     else if (t === 'wipe') {                                              // собеседник просит удалить переписку у обоих
@@ -594,7 +595,7 @@ class Controller extends EventEmitter {
       case 'dismissAlert': this.alertNick = null; this.push(); return true;
       case 'send': if (n && a.obj && SIGNAL.has(a.obj.t)) n.send(String(a.id), a.obj); return true;       // только служебные сообщения звонка
       case 'wake': { if (!n) return false; const ad = String(a.addr || ''); n.wake(String(a.id || ''), ad.slice(0, 8)); if (ad) { this.mesh._wrq(ad); this.mesh.refreshAll(); } return true; }      // позвать в разговор того, кто рядом, но ещё не подключён
-      case 'sendAddr': if (n && a.obj && SIGNAL.has(a.obj.t)) return this._sendTo(String(a.addr), a.obj); return false;
+      case 'sendAddr': if (n && a.obj && (SIGNAL.has(a.obj.t) || a.obj.t === 'du')) return this._sendTo(String(a.addr), a.obj); return false;
       case 'voice': if (n) { const b = Buffer.from(a.data); if (b.length <= 2000) for (const x of (a.addrs || []).slice(0, 20)) { const id = this.directId(x); if (id) n.sendBin(id, Buffer.concat([Buffer.from([0x41]), b])); else this.mesh.sendAudio(x, b); } } return true;
       case 'chat': return this._text(String(a.addr), a.text, { re: a.re ? this._quote(String(a.addr), a.re) : null });
       case 'sendVoice': return this.sendVoice(String(a.key), a.data, a.d, a.l, a.re ? this._quote(String(a.key), a.re) : null, a.ext);
@@ -645,7 +646,7 @@ class Controller extends EventEmitter {
       case 'inet': this.d.inet = !!a.on; if (n) { if (a.on) this._wanStart(); else this._wanStop(); } this.store.save(); this.push(); return true;
       case 'netChanged': this.netChanged(); return true;
       case 'pipe': { const x = String(a.addr), p = this.pipes.get(x); if (n && x.startsWith('v:')) { this.tun.local(x.slice(2), a); return true; } if (!n || !p) return false;                      // окно сообщает о прямом канале
-        if (a.obj && PIPE.has(a.obj.t)) return this._sendTo(x, a.obj); if (typeof a.data === 'string') { this._safe(() => { const o = JSON.parse(a.data); if (FILE.has(o.t) || o.t === 'rc') this._onMsg('m:' + x, o); }); return true; }
+        if (a.obj && PIPE.has(a.obj.t)) return this._sendTo(x, a.obj); if (typeof a.data === 'string') { this._safe(() => { const o = JSON.parse(a.data); if (FILE.has(o.t) || o.t === 'rc' || o.t === 'du') this._onMsg('m:' + x, o); }); return true; }
         if (!a.on && p.on) this.pipes.delete(x); else { p.on = !!a.on; p.t = Date.now(); if (p.on) { p.n = 0; p.fail = 0; } else { p.n = (p.n || 0) + 1; p.fail = p.t; } } return true; }      // работал и оборвался — прокладываем заново сразу
       case 'tun': if (n) for (const x of (a.addrs || []).slice(0, 20)) if (this.d.contacts[x]) this.tun.need(x); return true;      // с кем сейчас говорим голосом через интернет
       case 'full': if (this.host.full) this.host.full(!!a.on); return true;

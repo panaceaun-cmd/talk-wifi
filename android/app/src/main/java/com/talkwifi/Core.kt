@@ -112,6 +112,15 @@ object Core {
     var scrOn by mutableStateOf(false); var scrErr by mutableStateOf(false); private var scr: ScreenShare? = null       // мой экран виден собеседнику
     // ---- управление устройством: правила в Remote.kt ----
     val rc = Remote(this); private var ringRc = false
+    // ---- игра «AR Дуэль»: правила в Duel.kt ----
+    val duel = Duel(this); private var duelCam = false; private var duelMic = false; private var duelSpk = false
+    /** Началась игра: камеру отдаём ей, звук на громкую; рядом друг с другом микрофон выключаем, иначе телефоны засвистят. */
+    internal fun duelOn(a: String) {
+        if (scrOn) stopScreen(); duelCam = camOn; if (camOn) toggleCamera()
+        duelMic = !muted && reach(a) == 0; if (duelMic) toggleMute(); duelSpk = !speaker && !AudioRoute.headset(app); if (duelSpk) toggleSpeaker()
+    }
+    /** Игра кончилась: всё как было до неё. */
+    internal fun duelOff() { busyOut = now(); if (state != "talk") return; if (duelMic && muted) toggleMute(); if (duelSpk && speaker && !duelCam) toggleSpeaker(); if (duelCam && !camOn) toggleCamera() }
     internal fun rcSay(a: String, j: JSONObject) = sendToAddr(a, j)
     internal fun rcSave() { prefs.edit().putString("rc", rc.dump()).apply() }
     /** Прямой путь для мыши и касаний: рядом или канал через интернет. Через сервер и чужие устройства они не идут. */
@@ -705,7 +714,7 @@ object Core {
         m.onJson = { addr, j -> ui { try { handle("m:$addr", j) } catch (e: Exception) { } } }
         m.onAudio = { addr, b -> onAudio(addr, b) }
         m.onChange = { tick++ }
-        m.onTick = { tun?.tick(); profTick(); qrTell(false); lookup(false); autoDial(); relayKb = m.relayedBytes / 1024; retryWipes(); pumpOutbox(); rc.tick(); pipes.toMap().forEach { (a, p) -> if (p.pipe?.open == true && files?.busy(a) != true && now() - p.used > 120000) pipeEnd(a) } }
+        m.onTick = { tun?.tick(); profTick(); qrTell(false); lookup(false); autoDial(); relayKb = m.relayedBytes / 1024; retryWipes(); pumpOutbox(); rc.tick(); duel.tick(); pipes.toMap().forEach { (a, p) -> if (p.pipe?.open == true && files?.busy(a) != true && now() - p.used > 120000) pipeEnd(a) } }
         n.onAuthed = { id, pub -> ui {
             val a = Ident.addr(pub); val e = n.encPubs[id]
             contacts[a]?.let { c -> if (e != null && c.ek != e) { contacts[a] = c.copy(ek = e); persist(); wan?.sync() } }   // обновить ключ шифрования знакомого устройства
@@ -920,7 +929,7 @@ object Core {
         return p
     }
     private val NEAR = setOf("fl", "gi", "gs", "gp", "gr", "gv")
-    private val FILE = setOf("fy", "fn", "fa", "fc", "fe", "fd", "fx", "rc")
+    private val FILE = setOf("fy", "fn", "fa", "fc", "fe", "fd", "fx", "rc", "du")
     fun shutdown() {
         endCall(true); files?.let { savedFiles = it.save(); it.stop() }; tun?.stop(); tun = null; vpipes.values.toList().forEach { it.close() }; vpipes.clear(); pipes.keys.toList().forEach { pipeEnd(it) }; stopWan(); mesh?.stop(); net?.stop(); net = null; mesh = null; files = null; started = false; verifyQ.clear(); gws.clear(); gwSubs.clear(); tick++
         prefs.edit().putBoolean("auto", false).apply()
@@ -1003,7 +1012,7 @@ object Core {
     /** Видеоразговор: экран сам не гаснет ни в одном окне программы. Гаснет, только если накрыть датчик над экраном, и загорается, когда его открыли. */
     var videoTalk by mutableStateOf(false)
     private var bright: PowerManager.WakeLock? = null; private var near: PowerManager.WakeLock? = null
-    private val eye = object : Runnable { override fun run() { val v = state == "talk" && (mode == "v" || camOn || scrOn || remoteVideos.isNotEmpty()); screen(v, v && shown && !pip); main.postDelayed(this, 1000) } }
+    private val eye = object : Runnable { override fun run() { val v = state == "talk" && (mode == "v" || camOn || scrOn || remoteVideos.isNotEmpty() || duel.live != null); screen(v, v && shown && !pip && duel.live == null); main.postDelayed(this, 1000) } }
     /** cover — следить за датчиком: только пока открыта сама программа, чтобы рука не гасила экран в других программах. */
     @Suppress("DEPRECATION") private fun screen(on: Boolean, cover: Boolean) {
         if (videoTalk != on) videoTalk = on
@@ -1073,7 +1082,7 @@ object Core {
         speaker = mm != "a" && !AudioRoute.headset(app); AudioRoute.enter(app, speaker); TalkService.instance?.refresh()
     }
     fun endCall(notify: Boolean) {
-        val n = net; rc.over()
+        val n = net; rc.over(); duel.over()
         calls.values.forEach { it.quiet() }
         if (notify && n != null) {
             val g = gcall
@@ -1101,7 +1110,7 @@ object Core {
     }
     /** Идущий разговор становится групповым: соединения не рвутся, меняется только «комната». */
     private fun toGroup(gid: String) {
-        rc.over()                                                 // управление бывает только вдвоём
+        rc.over(); duel.over()                                    // управление и игра бывают только вдвоём
         val g = groups[gid] ?: return; val old = gcall
         gcall = gid; myTs = SecureRandom().nextLong(); peer = null; had = true
         if (old != null) { gj.remove(old); if (groups[old]?.tmp == true) groups.remove(old) }
@@ -1384,6 +1393,7 @@ object Core {
                 else if (gcall == gid) { if (a != null) { vparts.remove(a); voice?.drop(a) }; dropCall(cid); alone() } }
             "chat" -> keyFor(id)?.let { if (a != null) quietTy(it, a); addMsg(it, false, m.getString("x").take(2000), ex = extra(m, a ?: "")); if (a != null) rc.onChat(a, m.optJSONObject("rk")) }
             "rc" -> if (a != null) rc.on(a, m)
+            "du" -> if (a != null) duel.on(a, m)
             "rd" -> if (a != null) onRead(a, m)
             "ty" -> if (a != null) onTyping(a, m)
             "tq", "tr" -> if (a != null) onTr(a, m)

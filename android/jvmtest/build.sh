@@ -9,7 +9,7 @@ HERE="$(cd "$(dirname "$0")" && pwd)"; K="$HERE/../app/src/main/java/com/talkwif
 [ -d ap ] || { git clone -q --depth 1 --filter=blob:none --sparse https://github.com/Sable/android-platforms ap; git -C ap sparse-checkout set android-37; }
 rm -rf kt2 classes; mkdir kt2 classes; JAR=ap/android-37/android.jar
 javac -nowarn -d classes -cp $JAR $(find "$HERE/android-src" json/src/main/java -name '*.java')
-for f in Vq Fetch Wan Tun Phone Place Pipe Net LanLink Core Call Files Mesh Sealed Secure Ident Store Updater AudioRoute Remote; do cp "$K/$f.kt" kt2/; done
+for f in Vq Fetch Wan Tun Phone Place Pipe Net LanLink Core Call Files Mesh Sealed Secure Ident Store Updater AudioRoute Remote Duel; do cp "$K/$f.kt" kt2/; done
 python3 -I - "$K" <<'P'
 import sys,re
 K=sys.argv[1]
@@ -38,7 +38,7 @@ import org.json.JSONArray
 object Notifs { val log = java.util.concurrent.CopyOnWriteArrayList<String>(); fun init(c: Any) {}; fun s(k: String) = k; fun shadeHidden(a: Any) = true; fun message(a: Any, i: Int, t: String, x: String) = "$t: $x"; fun simple(a: Any, t: String, x: String) = "$t: $x"; fun ring(a: Any, t: String, x: String) = "RING $t"; fun post(c: Any, i: Int, n: String) { log.add(n) }; fun cancel(c: Any, i: Int) {} }
 class TalkService { fun refresh() {}; fun locks() {}; companion object { var instance: TalkService? = null } }
 fun <T> onUi(f: () -> T): T { val r = java.util.concurrent.CompletableFuture<T>(); Core.ui { try { r.complete(f()) } catch (e: Throwable) { r.completeExceptionally(e) } }; return r.get() }
-@Volatile var trR = ""; val handsLog = java.util.concurrent.CopyOnWriteArrayList<String>(); @Volatile var handsOn = false
+@Volatile var trR = ""; val duEv = java.util.concurrent.CopyOnWriteArrayList<String>(); val handsLog = java.util.concurrent.CopyOnWriteArrayList<String>(); @Volatile var handsOn = false
 fun main() {
   Core.init(android.app.Application()); val c = Core; System.getProperty("tw.wan").let { if (it == null) c.setInet(false) else Wan.servers = it.split(",") }; Files.ASK = 1500
   while (true) { val l = readLine() ?: break; val j = JSONObject(l); val o = JSONObject()
@@ -62,6 +62,15 @@ fun main() {
       "rcInput" -> { val a = j.getJSONArray("e"); c.rc.input(*(0 until a.length()).map { a.getJSONArray(it) }.toTypedArray()).toString() }
       "rcStop" -> { c.rc.stop(true); "ok" }
       "rcRevoke" -> { c.rc.revoke(j.getString("a")); "ok" }
+      "du" -> JSONObject().put("out", c.duel.out ?: "").put("in", c.duel.inp ?: "").put("live", c.duel.live ?: "").put("host", c.duel.host).put("note", c.duel.note).put("ev", duEv.joinToString("|")).put("mic", c.muted).toString()
+      "duGo" -> { c.duel.invite(); "ok" }
+      "duYes" -> { c.duel.accept(); "ok" }
+      "duNo" -> { c.duel.decline(); "ok" }
+      "duCancel" -> { c.duel.cancel(); "ok" }
+      "duReady" -> { c.duel.ready { duEv.add(it.toString()) }; "ok" }
+      "duSend" -> { c.duel.send(j.getString("d")); "ok" }
+      "duQuit" -> { c.duel.quit(); "ok" }
+      "duClr" -> { duEv.clear(); c.duel.note = ""; "ok" }
       "rcStart" -> { c.rcStart(j.getString("a")); "ok" }
       "rcLeave" -> { c.rc.leave(); "ok" }
       "rcReload" -> { val x = Remote(c); x.load(c.rc.dump()); x.dump() }

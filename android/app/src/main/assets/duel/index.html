@@ -1,0 +1,1016 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>AR Дуэль</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+html,body{width:100%;height:100%;overflow:hidden;background:#000;color:#fff;font-family:system-ui,sans-serif;touch-action:none}
+video,canvas{position:fixed;inset:0;width:100%;height:100%}
+video{object-fit:cover;transition:transform .15s}
+.screen{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;gap:8px;padding:10px max(14px,env(safe-area-inset-right)) 10px max(14px,env(safe-area-inset-left));touch-action:pan-y;background:rgba(0,0,0,.82);text-align:center;z-index:5;overflow:auto}
+.hidden{display:none!important}
+.screen>*{flex-shrink:0}
+.screen>:first-child{margin-top:auto}
+.screen>:last-child{margin-bottom:auto}
+.cols{display:flex;flex-wrap:wrap;justify-content:center;align-items:flex-start;gap:10px 24px;width:100%;max-width:720px}
+.col{display:flex;flex-direction:column;align-items:center;gap:8px;flex:1 1 260px;max-width:340px}
+.col button,.col input,#net button,#net input{width:100%}
+#menu small{color:#bbb;text-align:center;font-size:13px}
+#menu.paused>h1,#menu.paused #lobby,#menu.paused #colR,#menu.paused>small,#menu.paused>#status{display:none!important}
+#menu.paused .col{gap:14px}
+#menu.paused #resumeBtn,#menu.paused #leaveBtn{padding:18px;font-size:20px}
+@media (max-height:500px){
+  h1{font-size:22px}
+  button,input{font-size:16px;padding:8px 14px}
+  #players button{padding:6px 12px}
+  summary{padding:4px}
+  #endTitle{font-size:40px}
+  .screen{gap:5px}
+  #menu>small{display:none}
+  #players{max-height:42vh;overflow:auto;touch-action:pan-y}
+  #status{font-size:14px;min-height:18px}
+}
+h1{font-size:30px}
+button,input{font:inherit;font-size:18px;border:0;border-radius:12px;padding:12px 18px;width:min(280px,100%)}
+button{background:#2f6fed;color:#fff;font-weight:700}
+button.alt{background:#444}
+button:disabled{opacity:.4}
+input{text-align:center;letter-spacing:4px;-webkit-user-select:text;user-select:text}
+#status{min-height:22px;color:#ffd54a;max-width:420px}
+.hud{position:fixed;z-index:3}
+.bar{width:38vw;max-width:220px;font-size:13px;font-weight:700;text-shadow:0 1px 3px #000;top:calc(8px + env(safe-area-inset-top))}
+.bar i{display:block;height:12px;background:#0008;border-radius:6px;overflow:hidden;margin-top:3px}
+.bar b{display:block;height:100%;width:100%;background:#35d05a;transition:width .2s}
+#meBar{left:calc(10px + env(safe-area-inset-left))}
+#foeBar{right:calc(10px + env(safe-area-inset-right));text-align:right}
+#foeBar b{background:#ff5a4a;margin-left:auto}
+.ctl{border-radius:50%;width:88px;height:88px;bottom:calc(16px + env(safe-area-inset-bottom));font-size:14px;padding:0;border:3px solid #fff9;background:#0007;touch-action:none}
+#aimBtn{left:calc(16px + env(safe-area-inset-left))}
+#aimBtn.on{background:#2f6fedcc}
+#fireBtn{right:calc(16px + env(safe-area-inset-right));background:#d9362bcc}
+#gunBtn{left:50%;transform:translateX(-50%);top:calc(46px + env(safe-area-inset-top));width:250px;white-space:nowrap;padding:8px;font-size:15px;background:#000a}
+#reloadBtn{right:calc(112px + env(safe-area-inset-right));bottom:calc(38px + env(safe-area-inset-bottom));width:64px;height:64px;border-radius:50%;padding:0;font-size:12px;background:#182b3ddd;border:2px solid #fff9}
+#reloadBtn:active,#gunBtn:active{filter:brightness(1.5)}
+#big{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;font-size:80px;font-weight:900;text-shadow:0 0 12px #000;z-index:4;pointer-events:none}
+#red{position:fixed;inset:0;background:#f00;opacity:0;z-index:7;pointer-events:none;transition:opacity .35s}
+#endTitle{font-size:52px;font-weight:900}
+#invite{z-index:6}
+#players{width:min(420px,100%);display:flex;flex-direction:column;gap:6px}
+#players div{display:flex;align-items:center;justify-content:space-between;gap:10px;background:#ffffff1a;border-radius:12px;padding:6px 6px 6px 14px}
+#players button{width:auto;padding:8px 14px;font-size:16px}
+#myName{letter-spacing:0}
+summary{padding:8px;color:#aaa}
+details>*:not(summary){margin:4px auto;display:block}
+.shake{animation:sh .3s}
+@keyframes sh{25%{transform:translate(-12px,6px)}50%{transform:translate(10px,-8px)}75%{transform:translate(-6px,-4px)}}
+</style>
+</head>
+<body>
+<video id="cam" autoplay playsinline muted></video>
+<canvas id="fx"></canvas>
+<div id="red"></div>
+<div id="big"></div>
+
+<div id="game" class="hidden">
+  <div class="hud bar" id="meBar">ТЫ <span id="meHp">100</span>%<i><b id="meFill"></b></i></div>
+  <div class="hud bar" id="foeBar">ПРОТИВНИК <span id="foeHp">100</span>%<i><b id="foeFill"></b></i></div>
+  <button class="hud ctl" id="aimBtn">ПРИЦЕЛ</button>
+  <button class="hud ctl" id="fireBtn">ОГОНЬ</button>
+  <button class="hud" id="gunBtn"></button>
+  <button class="hud" id="reloadBtn">ЗАРЯД</button>
+</div>
+
+<div class="screen" id="menu">
+  <h1>AR Дуэль</h1>
+  <div class="cols">
+    <div class="col" id="colL">
+      <button id="resumeBtn" class="hidden">▶ Вернуться в игру</button>
+      <button id="leaveBtn" class="alt hidden">Выйти из боя</button>
+      <div id="lobby" class="hidden" style="display:contents">
+        <input id="myName" maxlength="20" placeholder="Ваше имя">
+        <b>Игроки в вашей сети Wi-Fi</b>
+        <div id="players"><small>Ищу игроков…</small></div>
+        <small id="myIp"></small>
+        <button id="cancelBtn" class="alt hidden">Отменить приглашение</button>
+      </div>
+    </div>
+    <div class="col" id="colR">
+      <button id="soloBtn" class="alt">Тренировка (один)</button>
+      <button id="setBtn" class="alt hidden">⚙ Настройки</button>
+      <details id="net" open><summary>Игра по коду через интернет</summary>
+        <button id="createBtn">Создать игру</button>
+        <input id="code" inputmode="numeric" maxlength="4" placeholder="КОД">
+        <button id="joinBtn">Войти по коду</button>
+      </details>
+      <button id="shareBtn" class="hidden">Отправить ссылку другу</button>
+    </div>
+  </div>
+  <div id="status"></div>
+  <small>Играйте только с теми, кто согласен. Видео не передаётся и не записывается.</small>
+</div>
+
+<div class="screen hidden" id="settings">
+  <h1>Настройки</h1>
+  <div id="ver"></div>
+  <button id="updateBtn">Обновить приложение</button>
+  <div id="updateNote"></div>
+  <button id="backBtn" class="alt">Назад</button>
+</div>
+
+<div class="screen hidden" id="invite">
+  <h1 id="inviteText"></h1>
+  <button id="acceptBtn">Принять</button>
+  <button id="declineBtn" class="alt">Отклонить</button>
+</div>
+
+<div class="screen hidden" id="end">
+  <div id="endTitle"></div>
+  <button id="againBtn">Играть ещё раз</button>
+  <button class="alt" id="exitBtn">В меню</button>
+  <div id="endNote"></div>
+</div>
+
+<script src="tf.min.js"></script>
+<script src="tf-backend-wasm.min.js"></script>
+<script src="coco-ssd.min.js"></script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const video = $('cam'), cv = $('fx'), g = cv.getContext('2d');
+const GUNS = {
+  pistol: {name:'ПИСТОЛЕТ', mag:12, delay:350, reload:1300, spread:30, auto:false},
+  rifle:  {name:'АВТОМАТ',  mag:30, delay:200, reload:2000, spread:55, auto:true}
+};
+const DAMAGE = 20, ZOOM = 1.6;
+
+let model = null, people = [], seenAt = 0;
+let peer = null, conn = null, solo = false, isHost = false;
+let playing = false, round = 0, meHp = 100, foeHp = 100;
+let gun = 'pistol', ammo = {pistol:12, rifle:30}, reloadUntil = 0, lastShot = 0;
+let aiming = false, firing = false, meReady = false, foeReady = false, lastPing = 0;
+let effects = [], recoil = 0, W = 0, H = 0;
+
+/* ---------- звук и вибрация ---------- */
+let ac = null;
+function unlockAudio(){
+  try{ ac = ac || new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); }catch(e){}
+}
+function noise(dur, vol, freq){
+  if(!ac) return;
+  const n = Math.floor(ac.sampleRate * dur), buf = ac.createBuffer(1, n, ac.sampleRate), d = buf.getChannelData(0);
+  for(let i = 0; i < n; i++) d[i] = (Math.random()*2-1) * Math.pow(1 - i/n, 3);
+  const s = ac.createBufferSource(), f = ac.createBiquadFilter(), v = ac.createGain();
+  s.buffer = buf; f.type = 'lowpass'; f.frequency.value = freq; v.gain.value = vol;
+  s.connect(f); f.connect(v); v.connect(ac.destination); s.start();
+}
+/* выстрел: щелчок + выхлоп + низкий удар + эхо */
+let shotBus = null, shotNoise = null, busCtx = null;
+function gunshot(kind, vol){
+  if(!ac) return;
+  if(busCtx !== ac){
+    busCtx = ac;
+    shotNoise = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
+    const d = shotNoise.getChannelData(0);
+    for(let i = 0; i < d.length; i++) d[i] = Math.random()*2 - 1;
+    shotBus = ac.createDynamicsCompressor();
+    shotBus.threshold.value = -10; shotBus.ratio.value = 8; shotBus.attack.value = .002; shotBus.release.value = .12;
+    const out = ac.createGain(); out.gain.value = .4;
+    shotBus.connect(out); out.connect(ac.destination);
+  }
+  const t = ac.currentTime, rifle = kind === 'rifle';
+  const layer = (start, dur, gain, type, f0, f1) => {
+    const src = ac.createBufferSource(), f = ac.createBiquadFilter(), v = ac.createGain();
+    src.buffer = shotNoise; f.type = type;
+    f.frequency.setValueAtTime(f0, t + start); f.frequency.exponentialRampToValueAtTime(f1, t + start + dur);
+    v.gain.setValueAtTime(gain*vol, t + start); v.gain.exponentialRampToValueAtTime(.001, t + start + dur);
+    src.connect(f); f.connect(v); v.connect(shotBus);
+    src.start(t + start, Math.random()*.4, dur);
+  };
+  layer(0, .025, 1.6, 'highpass', rifle ? 2600 : 1800, 1200);                 // щелчок
+  layer(0, rifle ? .13 : .2, 1.3, 'lowpass', rifle ? 5200 : 3800, 300);       // выхлоп
+  layer(.05, rifle ? .3 : .45, .22, 'lowpass', 1400, 200);                    // хвост
+  layer(.11, .22, .12, 'bandpass', 900, 500);                                 // эхо
+  const o = ac.createOscillator(), v = ac.createGain();                       // удар
+  o.frequency.setValueAtTime(rifle ? 190 : 150, t); o.frequency.exponentialRampToValueAtTime(42, t + .11);
+  v.gain.setValueAtTime(1.2*vol, t); v.gain.exponentialRampToValueAtTime(.001, t + .14);
+  o.connect(v); v.connect(shotBus); o.start(t); o.stop(t + .15);
+}
+/* щелчки и лязг: короткий отфильтрованный шум плюс звон металла */
+function clack(delay, freq, vol, ring){
+  if(!ac) return;
+  const t = ac.currentTime + delay, n = Math.floor(ac.sampleRate*.06), buf = ac.createBuffer(1, n, ac.sampleRate), d = buf.getChannelData(0);
+  for(let i = 0; i < n; i++) d[i] = (Math.random()*2 - 1) * Math.pow(1 - i/n, 6);
+  const src = ac.createBufferSource(), f = ac.createBiquadFilter(), v = ac.createGain();
+  src.buffer = buf; f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = 1.4; v.gain.value = vol;
+  src.connect(f); f.connect(v); v.connect(ac.destination); src.start(t);
+  if(ring) tone(delay, ring, ring*.8, .08, vol*.12);
+}
+function tone(delay, from, to, dur, vol){
+  if(!ac) return;
+  const t = ac.currentTime + delay, o = ac.createOscillator(), v = ac.createGain();
+  o.type = 'triangle'; o.frequency.setValueAtTime(from, t); o.frequency.exponentialRampToValueAtTime(to, t + dur);
+  v.gain.setValueAtTime(vol, t); v.gain.exponentialRampToValueAtTime(.001, t + dur);
+  o.connect(v); v.connect(ac.destination); o.start(t); o.stop(t + dur);
+}
+function reloadSound(sec){
+  clack(sec*.12, 1800, .8, 900);                 // защёлка
+  clack(sec*.2, 600, .5);                        // батарея выпала
+  clack(sec*.7, 1100, 1, 620);                   // новая встала
+  tone(sec*.72, 300, 1400, sec*.18, .12);        // зарядка
+  clack(sec*.9, 2600, .9, 1500);                 // затвор
+}
+function switchSound(){
+  clack(0, 800, .5); tone(.05, 500, 180, .12, .08); clack(.26, 2200, .9, 1300);
+}
+function buzz(p){
+  if(window.LAN && LAN.vibrate) LAN.vibrate(String(p));
+  else if(navigator.vibrate) navigator.vibrate(p);
+}
+
+/* ---------- камера, распознавание ---------- */
+function status(t){ $('status').textContent = t; }
+let preparing = null;
+function prepare(){
+  if(!preparing) preparing = (async () => {
+    if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia)
+      throw new Error('Камера доступна только по ссылке https:// в Safari или Chrome');
+    status('Разрешите доступ к камере…');
+    video.srcObject = await navigator.mediaDevices.getUserMedia(
+      {audio:false, video:{facingMode:{ideal:'environment'}, width:{ideal:1280}, height:{ideal:720}}});
+    await video.play();
+    status('Загружаю распознавание людей (до минуты в первый раз)…');
+    if(!window.cocoSsd) throw new Error('Не загрузились библиотеки. Проверьте интернет и обновите страницу');
+    model = await loadDetector();
+    detectLoop();
+    try{ await navigator.wakeLock.request('screen'); }catch(e){}
+  })().catch(e => { preparing = null; throw e; });
+  return preparing;
+}
+let detMs = 0, nearScale = 1;
+const cropCanvas = document.createElement('canvas');
+cropCanvas.width = cropCanvas.height = 300;
+/* ищет людей в квадрате со стороной side вокруг центра кадра */
+async function detectCentre(side){
+  const x0 = (video.videoWidth - side)/2, y0 = (video.videoHeight - side)/2;
+  cropCanvas.getContext('2d').drawImage(video, x0, y0, side, side, 0, 0, 300, 300);
+  const found = await limit(model.detect(cropCanvas, 6, 0.4), 15000), k = side/300;
+  return found.filter(o => o.class === 'person').map(o => [x0 + o.bbox[0]*k, y0 + o.bbox[1]*k, o.bbox[2]*k, o.bbox[3]*k]);
+}
+const underCentre = ([x,y,w,h]) => Math.abs(video.videoWidth/2 - x - w/2) < w*0.38 && video.videoHeight/2 > y && video.videoHeight/2 < y + h;
+/* Распознавание идёт в отдельном потоке, чтобы не тормозить стрельбу и экран.
+   Если телефон так не умеет, работает по-старому в основном потоке. */
+const modelOptions = () => window.LAN ? {modelUrl: new URL('model/model.json', location.href).href} : {base:'lite_mobilenet_v2'};
+let detectorThread = false;
+function threadDetector(backend){
+  return new Promise((resolve, reject) => {
+    const libs = [...document.scripts].map(s => s.src).filter(u => /tf\.min\.js|coco-ssd|tf-backend-wasm/.test(u));
+    const code = `let model;
+      onmessage = async e => {
+        const m = e.data;
+        try{
+          if(m.libs){
+            importScripts(...m.libs);
+            if(m.backend === 'wasm') tf.wasm.setWasmPaths(m.wasm);
+            if(!await tf.setBackend(m.backend)) throw new Error('no ' + m.backend);
+            model = await self.cocoSsd.load(m.options);
+            postMessage({ready:true});
+          } else {
+            const found = await model.detect(m.image, m.max, m.score);
+            m.image.close();
+            postMessage({id:m.id, found});
+          }
+        }catch(err){ postMessage({id:m.id, error:String(err)}); }
+      };`;
+    const worker = new Worker(URL.createObjectURL(new Blob([code], {type:'text/javascript'})));
+    const waiting = new Map();
+    let next = 0;
+    const fail = why => { clearTimeout(timer); worker.terminate(); reject(new Error(why)); };
+    const timer = setTimeout(() => fail('timeout'), 45000);
+    worker.onerror = () => fail('worker');
+    worker.onmessage = e => {
+      const m = e.data;
+      if(m.ready){
+        clearTimeout(timer); detectorThread = true;
+        return resolve({dispose(){ worker.terminate(); }, async detect(canvas, max, score){
+          const image = await createImageBitmap(canvas), id = ++next;
+          return new Promise((ok, no) => { waiting.set(id, {ok, no}); worker.postMessage({id, image, max, score}, [image]); });
+        }});
+      }
+      const w = waiting.get(m.id);
+      if(!w) return fail(m.error || 'worker');
+      waiting.delete(m.id);
+      if(m.error) w.no(new Error(m.error)); else w.ok(m.found);
+    };
+    worker.postMessage({libs, backend, wasm: wasmFolder(), options: modelOptions()});
+  });
+}
+/* Проверочное фото (портрет астронавта NASA): распознаватель обязан найти на нём человека.
+   На части телефонов графика считает с ошибками, и тогда берётся следующий способ. */
+const TEST_PHOTO = 'data:image/jpeg;base64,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';
+const APP_VERSION = 9;
+let detectorName = 'загрузка', detectorMode = -1, detectFails = 0;
+/* WASM считает на процессоре в десятки раз быстрее обычного режима и не зависит от графики */
+const wasmFolder = () => [...document.scripts].map(sc => sc.src).find(u => /tf-backend-wasm/.test(u)).replace(/[^\/]*$/, '');
+async function mainThread(backend){
+  if(backend === 'wasm') tf.wasm.setWasmPaths(wasmFolder());
+  if(!await tf.setBackend(backend)) throw new Error('нет ' + backend);
+  return cocoSsd.load(modelOptions());
+}
+const DETECTORS = [
+  {name:'графика, отдельный поток', thread:true, make:() => threadDetector('webgl')},
+  {name:'процессор WASM, отдельный поток', thread:true, make:() => threadDetector('wasm')},
+  {name:'графика', thread:false, make:() => mainThread('webgl')},
+  {name:'процессор WASM', thread:false, make:() => mainThread('wasm')}
+];
+const limit = (promise, ms) => new Promise((ok, no) => {
+  const t = setTimeout(() => no(new Error('timeout')), ms);
+  promise.then(v => { clearTimeout(t); ok(v); }, err => { clearTimeout(t); no(err); });
+});
+/* возвращает время распознавания в мс, либо null, если человек на фото не найден */
+async function testSpeed(candidate){
+  const img = new Image(); img.src = TEST_PHOTO; await img.decode();
+  const c = document.createElement('canvas'); c.width = c.height = 300;
+  c.getContext('2d').drawImage(img, 0, 0, 300, 300);
+  await limit(candidate.detect(c, 6, 0.4), 30000);                 // первый запуск всегда долгий
+  const started = performance.now();
+  const found = await limit(candidate.detect(c, 6, 0.4), 15000);
+  return found.some(o => o.class === 'person') ? performance.now() - started : null;
+}
+/* берёт первый быстрый способ, а если быстрых нет, то самый быстрый из рабочих */
+async function loadDetector(from = 0){
+  const threads = !!(window.Worker && window.OffscreenCanvas && window.createImageBitmap);
+  const key = 'detector' + APP_VERSION;
+  let order = DETECTORS.map((d, i) => i).filter(i => i >= from && (threads || !DETECTORS[i].thread));
+  try{
+    const saved = Number(localStorage.getItem(key) ?? -1);        // что сработало в прошлый раз
+    if(order.includes(saved)) order = [saved, ...order.filter(i => i !== saved)];
+  }catch(e){}
+  let best = null;
+  for(const i of order){
+    status('Подбираю способ распознавания: ' + DETECTORS[i].name + '…');
+    try{
+      const candidate = await DETECTORS[i].make(), ms = await testSpeed(candidate);
+      if(ms !== null && (!best || ms < best.ms)){
+        if(best && best.candidate.dispose) best.candidate.dispose();
+        best = {i, ms, candidate};
+      } else if(candidate.dispose) candidate.dispose();
+      // графика в основном потоке и WASM делят одну библиотеку: после смены нужен тот же режим
+      if(best && best.ms < 900) break;
+    }catch(e){ console.warn(DETECTORS[i].name + ': ' + e.message); }
+  }
+  if(!best){ detectorName = 'НЕ РАБОТАЕТ'; detectorMode = DETECTORS.length; throw new Error('Распознавание людей не запускается на этом телефоне'); }
+  if(!DETECTORS[best.i].thread) await tf.setBackend(best.i === 2 ? 'webgl' : 'wasm');
+  detectorMode = best.i; detectorName = DETECTORS[best.i].name; detectorThread = DETECTORS[best.i].thread;
+  try{ localStorage.setItem(key, best.i); }catch(e){}
+  return best.candidate;
+}
+async function detectLoop(){
+  try{
+    if(video.videoWidth && (!seenAt || !$('game').classList.contains('hidden'))){
+      const started = performance.now();
+      const side = Math.min(video.videoWidth, video.videoHeight) / (aiming ? ZOOM : 1);
+      let found = await detectCentre(side / nearScale);
+      if(!found.some(underCentre)){
+        const other = nearScale === 1 ? 2.4 : 1, more = await detectCentre(side / other);
+        if(more.some(underCentre)) nearScale = other;
+        found = found.concat(more);
+      }
+      people = found;
+      seenAt = performance.now();
+      detMs = seenAt - started;
+      detectFails = 0;
+    }
+  }catch(e){
+    console.warn(e);
+    if(++detectFails >= 3 && detectorMode < DETECTORS.length - 1){
+      detectFails = 0; detectorName = 'переключаюсь';
+      try{ model = await loadDetector(detectorMode + 1); }catch(err){ console.warn(err); }
+    }
+  }
+  setTimeout(detectLoop, 60);
+}
+/* сколько результату можно доверять: на медленном телефоне дольше */
+const maxAge = () => Math.min(8000, Math.max(900, detMs*2 + 300));
+/* рамка из координат кадра в координаты экрана (object-fit:cover + зум) */
+function toScreen([x,y,w,h]){
+  const z = aiming ? ZOOM : 1;
+  const s = Math.max(W / video.videoWidth, H / video.videoHeight) * z;
+  const ox = (W - video.videoWidth*s)/2, oy = (H - video.videoHeight*s)/2;
+  return [ox + x*s, oy + y*s, w*s, h*s];
+}
+function targetAt(px, py){
+  if(performance.now() - seenAt > maxAge()) return null;
+  return people.map(toScreen).find(([x,y,w,h]) =>
+    px > x + w*0.12 && px < x + w*0.88 && py > y && py < y + h) || null;
+}
+
+/* ---------- сеть ---------- */
+function send(m){ if(conn && conn.open) conn.send(m); }
+function resetNet(){
+  const p = peer;
+  peer = null; conn = null; meReady = foeReady = false; foeInfo = null;
+  if(p) p.destroy();
+  if(window.LAN) lanDrop();
+  $('shareBtn').classList.add('hidden');
+}
+function lockMenu(v){ ['createBtn','joinBtn','soloBtn'].forEach(i => $(i).disabled = v); }
+function bind(c){
+  conn = c;
+  c.on('open', () => { if(c !== conn) return; lastPing = Date.now(); meReady = true; status('Соединено!'); send({t:'ready'}); tryStart(); });
+  c.on('data', m => { if(c === conn) onMessage(m); });
+  c.on('close', () => { if(c === conn) lost(); });
+}
+function lost(){
+  if(solo || !conn) return;
+  toMenu('Связь с противником потеряна. ' + (conn === lanConn ? 'Пригласите игрока снова.' : 'Создайте игру заново.'));
+}
+function netError(e){
+  const text = e.type === 'peer-unavailable' ? 'Игра с таким кодом не найдена'
+             : 'Ошибка связи (' + e.type + '). Проверьте интернет';
+  if(conn && conn.open) return;   // прямой канал уже работает
+  toMenu(text);
+}
+async function start(mode){
+  unlockAudio();
+  const code = $('code').value.trim();
+  if(mode === 'join' && !/^\d{4}$/.test(code)) return status('Введите 4 цифры кода');
+  resetNet(); lockMenu(true);
+  try{ await prepare(); }
+  catch(e){
+    lockMenu(false);
+    return status(e.name === 'NotAllowedError' ? 'Камера запрещена. Разрешите её в настройках браузера и обновите страницу' : e.message);
+  }
+  solo = mode === 'solo'; isHost = mode === 'host';
+  if(solo) return newRound();
+  if(!window.Peer){ lockMenu(false); return status('Не загрузилась сетевая библиотека'); }
+  status('Подключаюсь…');
+  if(isHost) host();
+  else{
+    peer = new Peer(window.PEER_OPTS);
+    peer.on('open', () => bind(peer.connect('arduel-v1-' + code, {reliable:true})));
+    peer.on('error', netError);
+  }
+}
+function host(){
+  const code = String(Math.floor(1000 + Math.random()*9000));
+  peer = new Peer('arduel-v1-' + code, window.PEER_OPTS);
+  peer.on('open', () => {
+    $('code').value = code;
+    status('Код игры: ' + code + '. Ждём противника…');
+    if(!window.LAN) $('shareBtn').classList.remove('hidden');
+  });
+  peer.on('connection', c => { if(conn && conn.open) return c.close(); bind(c); });
+  peer.on('error', e => { if(e.type === 'unavailable-id'){ peer.destroy(); host(); } else netError(e); });
+}
+function onMessage(m){
+  lastPing = Date.now();
+  if(m.t === 'ready'){ foeReady = true; tryStart(); }
+  else if(m.t === 'start'){ round = m.round; newRound(); }
+  else if(m.t === 'shot' && playing){ gunshot(m.gun, .3); }
+  else if(m.t === 'hit' && m.round === round && inRound && meHp > 0){ takeHit(); }
+  else if(m.t === 'hp' && m.round === round){
+    foeHp = m.hp; hud();
+    if(foeHp <= 0 && inRound) finish(true);
+  }
+  else if(m.t === 'info'){ foeInfo = {v:Number(m.v), det:String(m.det), ms:Number(m.ms) || 0, sees:!!m.sees}; }
+  else if(m.t === 'again'){ foeReady = true; $('endNote').textContent = 'Противник готов к реваншу'; tryStart(); }
+}
+/* раунд запускает только создатель игры, когда готовы оба */
+function tryStart(){
+  if(!isHost || playing || !meReady || !foeReady) return;
+  round++; send({t:'start', round}); newRound();
+}
+let lastTick = Date.now();
+setInterval(() => {
+  const now = Date.now(), froze = now - lastTick > 5000;    // телефон сам «задумался»
+  lastTick = now;
+  if(solo || !conn || !conn.open) return;
+  if(froze) lastPing = now;
+  send({t:'ping'});
+  // по Wi-Fi обрыв отслеживает Android, здесь проверяется только игра по коду
+  if(conn !== lanConn && now - lastPing > 15000) lost();
+}, 2000);
+
+/* ---------- раунд ---------- */
+let inRound = false, foeInfo = null, roundAt = 0;
+function myInfo(){
+  return {t:'info', v:APP_VERSION, det:detectorName, ms:Math.round(detMs), sees:!!targetAt(W/2, H/2)};
+}
+/* что происходит на телефоне противника */
+function foeLine(){
+  if(solo || !conn) return null;
+  if(!foeInfo) return Date.now() - roundAt > 6000 ? ['У противника СТАРАЯ версия: обновите его приложение', '#ff6a5e'] : null;
+  if(foeInfo.v !== APP_VERSION) return ['Версии разные: у вас ' + APP_VERSION + '.0, у противника ' + foeInfo.v + '.0', '#ff6a5e'];
+  if(foeInfo.det === 'НЕ РАБОТАЕТ') return ['У противника не работает распознавание людей', '#ff6a5e'];
+  return ['Противник: ' + (foeInfo.sees ? 'ЦЕЛИТСЯ В ВАС' : 'вас не видит в прицеле') + ' · ' + (foeInfo.ms/1000).toFixed(1) + ' с',
+          foeInfo.sees ? '#ff6a5e' : '#ddd'];
+}
+function newRound(){
+  switchAt = -1e9; shotFlash = marker = 0;
+  inRound = true; clearPause(); roundAt = Date.now();
+  meReady = foeReady = false;
+  meHp = foeHp = 100; ammo = {pistol:12, rifle:30}; reloadUntil = 0; effects = [];
+  aiming = firing = false; applyAim(); hud(); buzz(0);
+  ['menu','end'].forEach(i => $(i).classList.add('hidden'));
+  $('game').classList.remove('hidden'); $('endNote').textContent = '';
+  playing = false;
+  const r = ++countdownId;
+  let n = 3;
+  (function tick(){
+    if(r !== countdownId) return;
+    $('big').textContent = n > 0 ? n : 'БОЙ!';
+    if(n-- > 0) setTimeout(tick, 1000);
+    else { playing = true; setTimeout(() => { if(r === countdownId) $('big').textContent = ''; }, 600); }
+  })();
+}
+let countdownId = 0;
+let redTimer = 0;
+/* кнопка «Назад»: сначала главное меню, бой при этом продолжается */
+let paused = null;
+function clearPause(){ paused = null; ['resumeBtn','leaveBtn'].forEach(i => $(i).classList.add('hidden')); $('menu').classList.remove('paused'); }
+window.onBack = () => {
+  if(!$('invite').classList.contains('hidden')){ $('declineBtn').click(); return true; }
+  if(!$('settings').classList.contains('hidden')){ $('settings').classList.add('hidden'); return true; }
+  const from = ['game','end'].find(i => !$(i).classList.contains('hidden'));
+  if(!from) return false;
+  paused = from; firing = false;
+  $(from).classList.add('hidden'); $('menu').classList.remove('hidden');
+  $('resumeBtn').classList.remove('hidden'); $('leaveBtn').classList.remove('hidden');
+  $('menu').classList.add('paused');
+  lockMenu(true); status('');
+  return true;
+};
+function resume(){
+  if(!paused) return;
+  const to = paused; clearPause();
+  $('menu').classList.add('hidden'); $(to).classList.remove('hidden');
+}
+function takeHit(){
+  meHp = Math.max(0, meHp - DAMAGE); hud();
+  send({t:'hp', hp:meHp, round});
+  const red = $('red');
+  red.style.transition = 'none'; red.style.opacity = .75;
+  clearTimeout(redTimer);
+  redTimer = setTimeout(() => { red.style.transition = ''; red.style.opacity = 0; }, 180);
+  document.body.classList.remove('shake'); void document.body.offsetWidth; document.body.classList.add('shake');
+  buzz(250); noise(.3, .9, 300);
+  if(meHp <= 0) finish(false);
+}
+function finish(won){
+  inRound = false; clearPause(); $('menu').classList.add('hidden');
+  playing = false; firing = false; countdownId++;
+  $('big').textContent = '';
+  buzz(won ? [80,60,80] : 900);
+  $('endTitle').textContent = won ? 'ТЫ ПОБЕДИЛ' : 'ТЫ УБИТ';
+  $('endTitle').style.color = won ? '#35d05a' : '#ff3b30';
+  $('againBtn').disabled = false;
+  $('game').classList.add('hidden'); $('end').classList.remove('hidden');
+}
+function toMenu(msg){
+  inRound = false; clearPause();
+  playing = false; firing = false; solo = false; countdownId++;
+  resetNet(); lockMenu(false);
+  $('big').textContent = '';
+  $('game').classList.add('hidden'); $('end').classList.add('hidden'); $('menu').classList.remove('hidden');
+  status(msg || '');
+}
+function hud(){
+  $('meHp').textContent = meHp; $('meFill').style.width = meHp + '%';
+  $('foeHp').textContent = foeHp; $('foeFill').style.width = foeHp + '%';
+  const G = GUNS[gun];
+  $('gunBtn').textContent = G.name + ' · ' + (reloadUntil ? 'перезарядка' : ammo[gun] + '/' + G.mag) + ' ⇄';
+}
+
+/* ---------- стрельба ---------- */
+function shoot(now){
+  const G = GUNS[gun];
+  if(!playing || reloadUntil || now - switchAt < SWITCH_MS || now - lastShot < G.delay - 8) return;
+  lastShot = now - lastShot < G.delay + 50 ? lastShot + G.delay : now; ammo[gun]--; recoil = 1; shotFlash = 1;
+  gunshot(gun, 1);
+  send({t:'shot', gun});
+  // если цель захвачена, разброс не выходит за пределы фигуры: такой выстрел всегда попадает
+  const locked = targetAt(W/2, H/2);
+  const wide = G.spread * (aiming ? .25 : 1), spread = locked ? Math.min(wide, locked[2]*.3, locked[1] + locked[3] - H/2 - 1, H/2 - locked[1] - 1) : wide;
+  const a = Math.random()*Math.PI*2, r = Math.random()*spread;
+  const x = W/2 + Math.cos(a)*r, y = H/2 + Math.sin(a)*r;
+  const hit = targetAt(x, y);
+  effects.push({x, y, hit:!!hit, t:now, drops: hit ? splat() : null});
+  if(hit){
+    marker = 1; tone(.04, 1900, 1500, .07, .25);
+    if(solo){ foeHp = Math.max(0, foeHp - DAMAGE); if(foeHp === 0) setTimeout(() => playing && finish(true), 250); }
+    else send({t:'hit', round});
+  }
+  if(ammo[gun] === 0) startReload(now);
+  hud();
+}
+let reloadGun = null;
+function startReload(now = performance.now()){
+  if(!playing || reloadUntil || now - switchAt < SWITCH_MS || ammo[gun] === GUNS[gun].mag) return;
+  reloadGun = gun; reloadUntil = now + GUNS[gun].reload;
+  reloadSound(GUNS[gun].reload/1000);
+  hud();
+}
+function splat(){
+  const rnd = (a, b) => a + Math.random()*(b - a);
+  const blob = Array.from({length:18}, (_, i) => ({a: i*Math.PI/9, r: i%2 ? rnd(10,17) : rnd(19,36)}));
+  const drops = Array.from({length:16}, () => ({a: rnd(0, Math.PI*2), d: rnd(30,85), r: rnd(2,7)}));
+  return {blob, drops};
+}
+function drawSplat(e, age){
+  const grow = Math.min(1, age/90), {blob, drops} = e.drops;
+  g.save();
+  g.translate(e.x, e.y);
+  g.globalAlpha = age < 600 ? .95 : .95*Math.max(0, (900 - age)/300);
+  g.fillStyle = '#a80008';
+  g.beginPath();
+  blob.forEach((p, i) => {
+    const x = Math.cos(p.a)*p.r*grow, y = Math.sin(p.a)*p.r*grow;
+    i ? g.quadraticCurveTo(Math.cos(p.a - .17)*p.r*.7*grow, Math.sin(p.a - .17)*p.r*.7*grow, x, y) : g.moveTo(x, y);
+  });
+  g.closePath(); g.fill();
+  const fall = Math.max(0, age - 120)*.04;
+  drops.forEach(p => {
+    const x = Math.cos(p.a)*p.d*grow, y = Math.sin(p.a)*p.d*grow + fall;
+    g.beginPath(); g.arc(x, y, p.r, 0, Math.PI*2); g.fill();
+    g.lineWidth = p.r*.8; g.strokeStyle = '#a80008';
+    g.beginPath(); g.moveTo(x*.7, y*.7); g.lineTo(x, y); g.stroke();
+  });
+  g.fillStyle = '#e0121c';
+  g.beginPath(); g.arc(-3, -3, 9*grow, 0, Math.PI*2); g.fill();
+  g.restore();
+}
+function applyAim(){
+  video.style.transform = aiming ? 'scale(' + ZOOM + ')' : 'none';
+  $('aimBtn').classList.toggle('on', aiming);
+}
+
+/* ---------- рисование ---------- */
+function resize(){
+  W = innerWidth; H = innerHeight;
+  const d = Math.min(window.devicePixelRatio || 1, 1.5);
+  cv.width = W*d; cv.height = H*d; g.setTransform(d,0,0,d,0,0);
+}
+addEventListener('resize', resize); resize();
+
+/* ---------- анимации перезарядки и смены оружия ---------- */
+const SWITCH_MS = 460;
+let switchAt = -1e9, switchFrom = 'pistol', shotFlash = 0, marker = 0;
+const ease = t => t <= 0 ? 0 : t >= 1 ? 1 : t*t*(3 - 2*t);
+/* первая половина: старое оружие уходит вниз, вторая: новое поднимается */
+function switchPose(now){
+  const t = (now - switchAt)/SWITCH_MS;
+  if(t >= 1 || t < 0) return {gun:null, drop:0};
+  return t < .5 ? {gun:switchFrom, drop:ease(t*2)} : {gun:null, drop:1 - ease(t*2 - 1)};
+}
+/* наклон, выброс пустой батареи, вставка новой */
+function reloadPose(now){
+  if(!reloadUntil) return {dip:0, cell:null, glow:0};
+  const t = 1 - Math.max(0, reloadUntil - now)/GUNS[reloadGun].reload;
+  const y = reloadGun === 'rifle' ? -105 : -80;
+  let cell = null;
+  if(t > .12 && t < .42){ const p = (t - .12)/.3; cell = {x:-20 - p*90, y:y + p*p*170, turn:-p*2.6, full:false}; }
+  if(t > .42 && t < .72){ const p = ease((t - .42)/.3); cell = {x:-120 + p*100, y:y + 120 - p*120, turn:-.9*(1 - p), full:true}; }
+  return {dip: ease(t/.15) * (1 - ease((t - .84)/.16)), cell, glow: t > .72 && t < .92 ? 1 - (t - .72)/.2 : 0};
+}
+function drawCell(x, y, turn, full){
+  g.save(); g.translate(x, y); g.rotate(turn);
+  g.fillStyle = '#20364a'; g.fillRect(-17, -27, 34, 54);
+  g.fillStyle = '#9fb4c4'; g.fillRect(-17, -27, 34, 7);
+  g.fillStyle = full ? '#7beaff' : '#4a2a2a';
+  if(full){ g.shadowColor = '#36dfff'; g.shadowBlur = 14; }
+  g.fillRect(-9, -13, 18, 32); g.restore();
+}
+function drawGun(now){
+  // Стилизованный фантастический энерго-бластер: рисуется прямо на Canvas.
+  // recoil уже анимируется игровым циклом и управляет отдачей/вспышкой.
+  const sw = switchPose(now), rl = reloadPose(now);
+  const shown = sw.gun || gun, rifle = shown === 'rifle';
+  const len = rifle ? 310 : 273;                        // до конца ствола
+  const k = Math.min((H/2 - 22)/len*1.5, W/220);       // крупно, рукоять уходит за край экрана
+  const tilt = aiming ? 0 : -0.13;
+  const pulse = 0.5 + 0.5*Math.sin(performance.now()/95);
+  g.save();
+  g.translate(W/2 + (aiming ? 0 : 26 + Math.sin(0.13)*len*k), H/2 + 22 + len*k + recoil*19*k + (rl.dip*75 + sw.drop*330)*k);   // дуло сразу под центром
+  g.scale(k, k);
+  g.rotate(tilt + rl.dip*0.42 + sw.drop*0.5);
+
+  // Тень и нижняя рукоять
+  g.save();
+  g.shadowColor = '#000a'; g.shadowBlur = 12; g.shadowOffsetX = 5; g.shadowOffsetY = 7;
+  if(rifle){
+    const grip = g.createLinearGradient(-24,-100,35,0);
+    grip.addColorStop(0,'#273b50'); grip.addColorStop(.55,'#101d2b'); grip.addColorStop(1,'#40556b');
+    g.fillStyle = grip;
+    g.beginPath(); g.moveTo(-34,-106); g.lineTo(30,-110); g.lineTo(62,-5);
+    g.lineTo(35,8); g.lineTo(-8,-4); g.closePath(); g.fill();
+    // Корпус бластера
+    const body = g.createLinearGradient(-48,-215,52,-55);
+    body.addColorStop(0,'#91a7b9'); body.addColorStop(.18,'#344b60');
+    body.addColorStop(.55,'#172a3c'); body.addColorStop(1,'#526b80');
+    g.fillStyle = body;
+    g.beginPath(); g.moveTo(-42,-205); g.lineTo(34,-210); g.lineTo(55,-145);
+    g.lineTo(42,-75); g.lineTo(-34,-67); g.lineTo(-50,-130); g.closePath(); g.fill();
+    // Верхняя направляющая и энергетический ствол
+    g.fillStyle='#0b1724'; g.fillRect(-18,-255,37,75);
+    g.fillStyle='#526e83'; g.fillRect(-12,-249,25,66);
+    g.fillStyle='#152a3a'; g.fillRect(-10,-310,20,66);
+    g.fillStyle='#7beaff'; g.shadowColor='#36dfff'; g.shadowBlur=14;
+    g.fillRect(-5,-306,10,57); g.shadowBlur=0;
+    // Боковая энергетическая камера
+    const orb = g.createRadialGradient(0,-153,2,0,-153,28);
+    orb.addColorStop(0,'#eaffff'); orb.addColorStop(.25,'#6cf1ff');
+    orb.addColorStop(.7,'#1685c5'); orb.addColorStop(1,'#102b48');
+    g.fillStyle=orb; g.beginPath(); g.ellipse(0,-153,24,34,0,0,Math.PI*2); g.fill();
+    g.strokeStyle='#a5f8ff'; g.lineWidth=3; g.stroke();
+    // Передняя рукоять и прикладоподобный фантазийный стабилизатор
+    g.fillStyle='#1b2b3a';
+    g.beginPath(); g.moveTo(-42,-91); g.lineTo(-78,-58); g.lineTo(-62,-37); g.lineTo(-24,-71); g.closePath(); g.fill();
+    g.beginPath(); g.moveTo(40,-185); g.lineTo(85,-160); g.lineTo(78,-136); g.lineTo(44,-150); g.closePath(); g.fill();
+  } else {
+    const grip = g.createLinearGradient(-24,-70,25,0);
+    grip.addColorStop(0,'#536b80'); grip.addColorStop(.5,'#14283a'); grip.addColorStop(1,'#71899b');
+    g.fillStyle=grip;
+    g.beginPath(); g.moveTo(-22,-78); g.lineTo(22,-82); g.lineTo(34,-5);
+    g.lineTo(8,8); g.lineTo(-28,-4); g.closePath(); g.fill();
+    const body = g.createLinearGradient(-35,-185,38,-55);
+    body.addColorStop(0,'#9bb0c0'); body.addColorStop(.25,'#3b5368');
+    body.addColorStop(.7,'#172b3e'); body.addColorStop(1,'#637d91');
+    g.fillStyle=body;
+    g.beginPath(); g.moveTo(-34,-177); g.lineTo(28,-182); g.lineTo(40,-133);
+    g.lineTo(29,-69); g.lineTo(-25,-65); g.lineTo(-40,-117); g.closePath(); g.fill();
+    // Короткий светящийся излучатель
+    g.fillStyle='#101e2c'; g.fillRect(-14,-236,28,76);
+    g.fillStyle='#506b80'; g.fillRect(-9,-229,18,70);
+    g.fillStyle='#152b3c'; g.fillRect(-8,-273,16,50);
+    g.fillStyle='#7beaff'; g.shadowColor='#36dfff'; g.shadowBlur=14;
+    g.fillRect(-4,-270,8,43); g.shadowBlur=0;
+    const orb = g.createRadialGradient(0,-129,1,0,-129,23);
+    orb.addColorStop(0,'#efffff'); orb.addColorStop(.3,'#6cf1ff');
+    orb.addColorStop(.75,'#1685c5'); orb.addColorStop(1,'#102b48');
+    g.fillStyle=orb; g.beginPath(); g.arc(0,-129,22,0,Math.PI*2); g.fill();
+    g.strokeStyle='#b8faff'; g.lineWidth=3; g.stroke();
+    g.fillStyle='#1b2b3a';
+    g.beginPath(); g.moveTo(28,-110); g.lineTo(57,-76); g.lineTo(43,-59); g.lineTo(20,-83); g.closePath(); g.fill();
+  }
+  g.restore();
+
+  // Контрастные панели, болты и световые полосы
+  g.fillStyle='#9fb4c4';
+  g.fillRect(rifle ? -31 : -25, rifle ? -194 : -165, rifle ? 62 : 50, 5);
+  g.fillStyle='#162638';
+  g.fillRect(rifle ? -28 : -22, rifle ? -183 : -154, rifle ? 56 : 44, 8);
+  g.fillStyle='#7beaff'; g.shadowColor='#36dfff'; g.shadowBlur=9;
+  g.fillRect(rifle ? -25 : -19, rifle ? -181 : -152, rifle ? 50 : 38, 3);
+  g.shadowBlur=0;
+  for(let i=0;i<(rifle?4:3);i++){
+    g.fillStyle='#b8cbd7';
+    g.beginPath(); g.arc((i-(rifle?1.5:1))*13, rifle?-98:-91, 2.2, 0, Math.PI*2); g.fill();
+  }
+
+  // Кольцевой энергетический импульс и короткая вспышка при выстреле
+  if(recoil > .08){
+    const y = rifle ? -316 : -279;
+    g.save();
+    g.globalAlpha = Math.min(1,recoil*1.25);
+    g.strokeStyle='#a6f8ff'; g.lineWidth=5; g.shadowColor='#28dfff'; g.shadowBlur=20;
+    g.beginPath(); g.ellipse(0,y,12+recoil*13,18+recoil*17,0,0,Math.PI*2); g.stroke();
+    g.fillStyle='#eaffff'; g.beginPath(); g.arc(0,y,5+recoil*8,0,Math.PI*2); g.fill();
+    g.restore();
+  } else {
+    // Мягкое свечение ядра в режиме ожидания
+    g.globalAlpha=.35 + pulse*.25;
+    g.fillStyle='#65eaff'; g.shadowColor='#28dfff'; g.shadowBlur=14;
+    g.beginPath(); g.arc(0, rifle?-153:-129, 3+pulse*2, 0, Math.PI*2); g.fill();
+  }
+  if(shotFlash > .04){
+    const my = rifle ? -316 : -279;
+    const strength = shotFlash;
+    g.save(); g.globalAlpha = Math.min(1,strength*1.35);
+    const flash = g.createRadialGradient(0,my,2,0,my,48*strength);
+    flash.addColorStop(0,'#ffffff'); flash.addColorStop(.18,'#d9ffff');
+    flash.addColorStop(.48,'#63eaff'); flash.addColorStop(1,'#29aaff00');
+    g.fillStyle = flash; g.shadowColor='#6befff'; g.shadowBlur=30;
+    g.beginPath(); g.arc(0,my,48*strength,0,Math.PI*2); g.fill();
+    g.fillStyle='#efffff';
+    g.beginPath(); g.moveTo(-8,my); g.lineTo(-20,my-35*strength); g.lineTo(0,my-78*strength);
+    g.lineTo(9,my-26*strength); g.lineTo(30,my-8*strength); g.lineTo(7,my+8*strength); g.closePath(); g.fill();
+    g.restore();
+  }
+  if(rl.cell) drawCell(rl.cell.x, rl.cell.y, rl.cell.turn, rl.cell.full);
+  if(rl.glow){                                          // батарея встала на место
+    g.save(); g.globalAlpha = rl.glow; g.strokeStyle = '#a6f8ff'; g.lineWidth = 6; g.shadowColor = '#28dfff'; g.shadowBlur = 24;
+    g.beginPath(); g.arc(0, rifle ? -153 : -129, 30 + (1 - rl.glow)*45, 0, Math.PI*2); g.stroke(); g.restore();
+  }
+  g.restore();
+}
+function drawSight(){
+  const cx = W/2, cy = H/2, on = !!targetAt(cx, cy);
+  g.strokeStyle = on ? '#ff3b30' : '#fff'; g.lineWidth = 2;
+  const r = aiming ? 46 : GUNS[gun].spread;
+  g.beginPath(); g.arc(cx, cy, r, 0, Math.PI*2);
+  [[1,0],[-1,0],[0,1],[0,-1]].forEach(([x,y]) => { g.moveTo(cx + x*(r-10), cy + y*(r-10)); g.lineTo(cx + x*(r+10), cy + y*(r+10)); });
+  g.stroke();
+  g.fillStyle = '#ff3b30'; g.beginPath(); g.arc(cx, cy, 2.5, 0, Math.PI*2); g.fill();
+  const info = (on ? '● ЦЕЛЬ ЗАХВАЧЕНА' : 'цели нет') + (detMs ? ' · ' + (detMs/1000).toFixed(1) + ' с' : '');
+  g.font = '700 15px system-ui'; g.textAlign = 'center'; g.lineWidth = 4;
+  g.strokeStyle = '#000b'; g.strokeText(info, cx, 108); g.fillStyle = on ? '#ff6a5e' : '#fff'; g.fillText(info, cx, 108);
+}
+function drawHints(now){
+  const cx = W/2, cy = H/2;
+  if(reloadUntil){
+    const t = 1 - Math.max(0, reloadUntil - now)/GUNS[reloadGun].reload;
+    g.lineWidth = 5; g.strokeStyle = '#7beaff';
+    g.beginPath(); g.arc(cx, cy, 68, -Math.PI/2, -Math.PI/2 + t*Math.PI*2); g.stroke();
+  }
+  const low = !reloadUntil && ammo[gun] <= Math.ceil(GUNS[gun].mag*.25);
+  if(reloadUntil || low){
+    g.font = '900 16px system-ui'; g.textAlign = 'center'; g.lineWidth = 4; g.strokeStyle = '#000b';
+    const text = reloadUntil ? 'ПЕРЕЗАРЯДКА' : 'МАЛО ПАТРОНОВ';
+    g.strokeText(text, W*.2, cy); g.fillStyle = reloadUntil ? '#a6f8ff' : '#ff8a5e'; g.fillText(text, W*.2, cy);
+  }
+  const foe = foeLine();
+  if(foe){
+    g.font = '700 14px system-ui'; g.textAlign = 'center'; g.lineWidth = 4; g.strokeStyle = '#000c';
+    g.strokeText(foe[0], cx, 128); g.fillStyle = foe[1]; g.fillText(foe[0], cx, 128);
+  }
+  if(marker > .05){
+    g.save(); g.globalAlpha = Math.min(1, marker*1.4); g.strokeStyle = '#fff'; g.lineWidth = 4;
+    g.beginPath();
+    [[1,1],[1,-1],[-1,1],[-1,-1]].forEach(([x,y]) => { g.moveTo(cx + x*9, cy + y*9); g.lineTo(cx + x*21, cy + y*21); });
+    g.stroke(); g.restore();
+  }
+}
+setInterval(() => { if(inRound && !solo) send(myInfo()); }, 500);
+function frame(now){
+  g.clearRect(0,0,W,H);
+  if(reloadUntil && now >= reloadUntil){ ammo[reloadGun] = GUNS[reloadGun].mag; reloadUntil = 0; hud(); }
+  shotFlash *= .72; marker *= .84;
+  if(!$('game').classList.contains('hidden')){
+    if(performance.now() - seenAt < maxAge()){
+      g.strokeStyle = '#ffd54a99'; g.lineWidth = 2;
+      people.map(toScreen).forEach(([x,y,w,h]) => g.strokeRect(x,y,w,h));
+    }
+    effects = effects.filter(e => now - e.t < (e.hit ? 900 : 350));
+    effects.forEach(e => {
+      const age = Math.max(0, now - e.t);
+      if(e.hit){
+        drawSplat(e, age);
+        if(age < 400){ g.fillStyle = '#fff'; g.font = '900 24px system-ui'; g.textAlign = 'center'; g.fillText('ПОПАДАНИЕ −' + DAMAGE + '%', W*.78, H*.4); }
+      } else {
+        const p = age/350;
+        g.globalAlpha = 1 - p; g.fillStyle = '#ddd';
+        g.beginPath(); g.arc(e.x, e.y, 4 + p*8, 0, Math.PI*2); g.fill();
+        g.globalAlpha = 1;
+      }
+    });
+    drawSight(); drawGun(now); drawHints(now);
+  }
+  recoil *= 0.8;
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+setInterval(() => { if(playing && firing && GUNS[gun].auto) shoot(performance.now()); }, 20);
+
+/* ---------- кнопки ---------- */
+$('createBtn').onclick = () => start('host');
+$('resumeBtn').onclick = resume;
+$('leaveBtn').onclick = () => toMenu();
+$('joinBtn').onclick = () => start('join');
+$('soloBtn').onclick = () => start('solo');
+$('shareBtn').onclick = async () => {
+  const url = location.origin + location.pathname + '?room=' + $('code').value;
+  try{
+    if(navigator.share) await navigator.share({title:'AR Дуэль', url});
+    else { await navigator.clipboard.writeText(url); status('Ссылка скопирована'); }
+  }catch(e){ if(e.name !== 'AbortError') status(url); }
+};
+$('aimBtn').onpointerdown = e => { e.preventDefault(); aiming = !aiming; applyAim(); };
+$('fireBtn').onpointerdown = e => { e.preventDefault(); unlockAudio(); firing = true; shoot(performance.now()); };
+['pointerup','pointercancel','pointerleave'].forEach(n => $('fireBtn').addEventListener(n, () => firing = false));
+$('gunBtn').onclick = () => {
+  const now = performance.now();
+  if(reloadUntil || now - switchAt < SWITCH_MS) return;
+  unlockAudio(); switchFrom = gun; switchAt = now; gun = gun === 'pistol' ? 'rifle' : 'pistol';
+  firing = false; switchSound(); hud();
+};
+$('reloadBtn').onclick = () => { unlockAudio(); startReload(); };
+$('againBtn').onclick = () => {
+  unlockAudio();
+  if(solo) return newRound();
+  meReady = true; $('againBtn').disabled = true; $('endNote').textContent = 'Ждём противника…';
+  send({t:'again'}); tryStart();
+};
+$('exitBtn').onclick = () => toMenu();
+addEventListener('contextmenu', e => e.preventDefault());
+
+/* ---------- лобби по Wi-Fi (только приложение Android) ---------- */
+let lanOpen = false, invite = null, inviteTimer = 0;
+const lanConn = { get open(){ return lanOpen; }, send(m){ LAN.send(JSON.stringify(m)); } };
+function lanDrop(){
+  clearTimeout(inviteTimer); invite = null; lanOpen = false;
+  $('invite').classList.add('hidden'); $('cancelBtn').classList.add('hidden');
+  LAN.close();
+}
+function lanEnd(msg){ lanDrop(); lockMenu(false); status(msg); }
+function myName(){ return $('myName').value.trim() || 'Игрок'; }
+function showPlayers(list){
+  const box = $('players');
+  const key = JSON.stringify(list.map(p => [p.id, p.name, p.busy, p.ip, p.port]));
+  if(box.dataset.key === key) return;
+  box.dataset.key = key; box.textContent = '';
+  if(!list.length){ box.innerHTML = '<small>Никого не видно. Откройте игру на другом телефоне в этой же сети Wi-Fi</small>'; return; }
+  list.forEach(p => {
+    const row = document.createElement('div'), label = document.createElement('span'), b = document.createElement('button');
+    label.textContent = p.name + (p.busy ? ' · в игре' : ' · в сети');
+    b.textContent = 'Пригласить'; b.disabled = p.busy;
+    b.onclick = () => {
+      if(invite || conn || paused) return;
+      unlockAudio(); resetNet(); lockMenu(true);
+      invite = {out:true, name:p.name};
+      status('Отправляю приглашение: ' + p.name + '…');
+      $('cancelBtn').classList.remove('hidden');
+      inviteTimer = setTimeout(() => lanEnd('Нет ответа на приглашение'), 30000);
+      LAN.connect(p.ip, Number(p.port));
+    };
+    row.append(label, b); box.append(row);
+  });
+}
+async function lanPlay(host){
+  foeInfo = null;
+  clearPause();
+  clearTimeout(inviteTimer); invite = null;
+  $('invite').classList.add('hidden'); $('cancelBtn').classList.add('hidden');
+  playing = false; firing = false; solo = false; countdownId++; $('big').textContent = '';
+  $('game').classList.add('hidden'); $('end').classList.add('hidden'); $('menu').classList.remove('hidden');
+  lockMenu(true); isHost = host; conn = lanConn; meReady = false; lastPing = Date.now();
+  status('Соединено! Готовлю камеру…');
+  try{ await prepare(); }
+  catch(e){ return toMenu('Камера или распознавание не запустились: ' + e.message); }
+  if(conn !== lanConn) return;
+  meReady = true; status('Ждём противника…'); send({t:'ready'}); tryStart();
+}
+const UPDATE_TEXT = {checking:'Проверяю…', latest:'У вас последняя версия', ready:'Скачано. Подтвердите установку в окне Android',
+  error:'Не удалось обновить. Проверьте интернет и повторите'};
+function showUpdate(ev){
+  $('updateNote').textContent = ev.state === 'downloading' ? 'Скачиваю: ' + ev.pct + '%' : UPDATE_TEXT[ev.state] || '';
+  $('updateBtn').disabled = ev.state === 'checking' || ev.state === 'downloading';
+}
+window.lanEvent = ev => {
+  if(ev.e === 'update') return showUpdate(ev);
+  if(ev.e === 'peers'){ $('myIp').textContent = ev.me ? 'Ваш адрес в сети: ' + ev.me : 'Нет подключения к Wi-Fi'; return showPlayers(ev.list); }
+  if(ev.e === 'open'){
+    if(!invite || !invite.out) return LAN.close();
+    lanOpen = true; foeReady = false; LAN.send(JSON.stringify({t:'invite', name:myName()}));
+  }
+  else if(ev.e === 'incoming'){
+    if(conn || invite) return LAN.close();
+    if(peer) resetNet();
+    lanOpen = true; foeReady = false; invite = {out:false};
+    inviteTimer = setTimeout(() => lanEnd(''), 35000);
+  }
+  else if(ev.e === 'msg'){
+    let m; try{ m = JSON.parse(ev.d); }catch(e){ return; }
+    if(m.t === 'invite' && invite && !invite.out){
+      invite.name = String(m.name).slice(0, 20);
+      $('inviteText').textContent = invite.name + ' приглашает вас в бой';
+      $('invite').classList.remove('hidden'); buzz([200,100,200]); LAN.send(JSON.stringify({t:'got'}));
+    }
+    else if(m.t === 'got' && invite && invite.out) status('Приглашение доставлено: ' + invite.name + '. Ждём ответа…');
+    else if(m.t === 'accept' && invite && invite.out) lanPlay(true);
+    else if(m.t === 'decline' && invite) lanEnd('Приглашение отклонено');
+    else if(m.t === 'busy' && invite) lanEnd('Этот игрок сейчас занят');
+    else if(conn === lanConn) onMessage(m);
+  }
+  else if(ev.e === 'close'){
+    lanOpen = false;
+    if(conn === lanConn) lost();
+    else if(invite) lanEnd('Приглашение отменено');
+  }
+  else if(ev.e === 'fail') lanEnd('Не удалось связаться. Проверьте, что оба телефона в одной сети Wi-Fi');
+};
+if(!window.LAN) $('colL').classList.add('hidden');
+if(window.LAN){
+  $('lobby').classList.remove('hidden'); $('net').open = false;
+  try{ $('myName').value = localStorage.getItem('name') || ''; }catch(e){}
+  if(!$('myName').value) $('myName').value = 'Игрок ' + Math.floor(100 + Math.random()*900);
+  $('myName').onchange = () => { try{ localStorage.setItem('name', myName()); }catch(e){} LAN.setName(myName()); };
+  $('acceptBtn').onclick = () => { if(!invite) return; unlockAudio(); if(peer) resetNet(); LAN.send(JSON.stringify({t:'accept'})); lanPlay(false); };
+  $('declineBtn').onclick = () => { LAN.send(JSON.stringify({t:'decline'})); lanEnd(''); };
+  $('cancelBtn').onclick = () => lanEnd('Приглашение отменено');
+  $('setBtn').classList.remove('hidden'); $('ver').textContent = 'Версия ' + LAN.version();
+  $('setBtn').onclick = () => { $('updateNote').textContent = '';
+    $('ver').textContent = 'Версия ' + LAN.version() + ' · распознавание: ' + detectorName; $('settings').classList.remove('hidden'); };
+  $('backBtn').onclick = () => $('settings').classList.add('hidden');
+  $('updateBtn').onclick = () => { $('updateBtn').disabled = true; LAN.update(); };
+  LAN.start(myName());
+  prepare().then(() => { if(!invite && !conn) status(''); }, e => status(e.message));
+}
+
+const invited = new URLSearchParams(location.search).get('room');
+if(/^\d{4}$/.test(invited || '')){ $('code').value = invited; status('Вас пригласили. Нажмите «Войти по коду»'); }
+</script>
+<script src="talk.js"></script>
+</body>
+</html>

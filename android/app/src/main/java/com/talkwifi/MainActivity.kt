@@ -417,7 +417,7 @@ class MainActivity : ComponentActivity() {
     }
     // ---- маленькое окно поверх других программ ----
     private val canPip by lazy { Build.VERSION.SDK_INT >= 26 && packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE) }
-    private fun pipReady() = canPip && Core.state == "talk" && Core.remoteVideos.isNotEmpty() && !Core.busyUi && Core.rc.ses == null && Core.rc.ask == null
+    private fun pipReady() = canPip && Core.state == "talk" && Core.remoteVideos.isNotEmpty() && !Core.busyUi && Core.rc.ses == null && Core.rc.ask == null && Core.duel.live == null
     @androidx.annotation.RequiresApi(26)
     private fun pipParams(auto: Boolean): android.app.PictureInPictureParams { val a = Core.people().firstOrNull { Core.remoteVideos.containsKey("m:$it") }; val tall = a == null || Core.remoteScr["m:$a"] != true && Core.vtall
         return android.app.PictureInPictureParams.Builder().setAspectRatio(if (tall) android.util.Rational(9, 16) else android.util.Rational(16, 9)).apply { if (Build.VERSION.SDK_INT >= 31) { setAutoEnterEnabled(auto); setSeamlessResizeEnabled(false) } }.build() }
@@ -502,7 +502,7 @@ class MainActivity : ComponentActivity() {
         BackHandler(c.open != null) { c.open = null }
 
         val video = c.state == "talk" && (c.localVideo != null || c.remoteVideos.isNotEmpty())
-        if (canPip && Build.VERSION.SDK_INT >= 31) { val ready = video && c.remoteVideos.isNotEmpty() && !c.busyUi; val scr = c.remoteScr.values.any { it }; LaunchedEffect(ready, scr, c.vtall) { try { setPictureInPictureParams(pipParams(ready)) } catch (e: Exception) { } } }      // Android сам оставит окошко при жесте «домой»
+        if (canPip && Build.VERSION.SDK_INT >= 31) { val ready = video && c.remoteVideos.isNotEmpty() && !c.busyUi && c.duel.live == null; val scr = c.remoteScr.values.any { it }; LaunchedEffect(ready, scr, c.vtall) { try { setPictureInPictureParams(pipParams(ready)) } catch (e: Exception) { } } }      // Android сам оставит окошко при жесте «домой»
         LaunchedEffect(video) { callMin = false }
         BackHandler(video && !callMin) { callMin = true }
         // согласие на показ экрана спрашивает сам Android; ответ ждём здесь, а не в панели: она может спрятаться
@@ -856,7 +856,7 @@ val page = c.started && c.open == null                    // вкладки: в�
         c.callFail?.let { (nm, why) -> AlertDialog(onDismissRequest = { c.callFail = null }, title = { Text("📞 $nm") }, text = { Text(t[why]!!) }, confirmButton = { GButton({ c.callFail = null }) { Text("OK") } }) }
         c.added?.let { (nm, at) -> LaunchedEffect(at) { addDlg = false; android.widget.Toast.makeText(ctx, "✅ $nm — ${t["addedBoth"]}", android.widget.Toast.LENGTH_LONG).show(); c.added = null } }
         if (prof) ProfileDialog(t) { prof = false }
-        GoogleDialog(t); RcDialogs(t)
+        GoogleDialog(t); RcDialogs(t); DuelDialogs(t)
         c.verifyQ.firstOrNull()?.let { (vid, name, digits) ->
             AlertDialog(onDismissRequest = {}, title = { Text(t["vt"]!!) },
                 text = { Column { Text(name); if (vid in c.dups) Text(t["vdup"]!!, style = MaterialTheme.typography.bodySmall); Text(t["vq"]!!); Text(digits, style = MaterialTheme.typography.headlineLarge)
@@ -1044,7 +1044,11 @@ fun CallButtons(t: Map<String, String>, share: (() -> Unit)? = null) {
             if (!ctx.getSystemService(android.app.KeyguardManager::class.java).isKeyguardLocked && !c.locked) Tool(false, "👤＋ " + t["addp"]!!, Modifier.weight(1f)) { add = true }
         }
         val act = ctx as? MainActivity; val pipOk = act != null && share != null && c.remoteVideos.isNotEmpty() && Build.VERSION.SDK_INT >= 26 && ctx.packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)
-        if (share != null && c.canCam()) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { Tool(c.scrOn, "🖥 " + t[if (c.scrOn) "scrStop" else "scrShow"]!!, Modifier.weight(1.1f)) { share() }; if (pipOk) Tool(false, "📌 " + t["pip"]!!, Modifier.weight(1f)) { act!!.goPip() } }
+        // «Экран» вдвое уже прежней кнопки: рядом помещается «Игра» (только вдвоём)
+        if (share != null && c.canCam()) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { val duo = c.gcall == null; val small = PaddingValues(4.dp, 9.dp)
+            GButton({ share() }, Modifier.weight(if (duo) 0.55f else 1.1f).semantics { contentDescription = t[if (c.scrOn) "scrStop" else "scrShow"]!! }, kind = if (c.scrOn) GKind.Orange else GKind.Light, contentPadding = small) { Text("🖥 " + t[if (c.scrOn) "scr2off" else "scr2"], maxLines = 1, softWrap = false, fontSize = 13.sp) }
+            if (duo) GButton({ c.duel.invite() }, Modifier.weight(0.55f), enabled = c.duel.mate() != null, contentPadding = small) { Text("🎮 " + t["duel"], maxLines = 1, softWrap = false, fontSize = 13.sp) }
+            if (pipOk) Tool(false, "📌 " + t["pip"]!!, Modifier.weight(1f)) { act!!.goPip() } }
         if (share != null) RcTools(t)
     }
     if (add) {

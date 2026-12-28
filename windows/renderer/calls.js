@@ -310,6 +310,7 @@ async function onSignal(m) {
   if (m.pipe) { onPipe(m); return; }
   if (m.net) { if (call) call.peers.forEach(restart); return; }                       // сеть изменилась
   if (m.voice) { if (call && call.voice && call.vparts.has(m.addr)) call.voice.play(m.addr, m.data); return; }
+  if (m.duel) { if (m.duel.k === 'i') say('🎮 ' + nameOf(m.addr) + ': ' + t('duelPc')); return; }
   const o = m.obj || {}; const c = call;
   if (o.t === 'nd') { if (c && c.gid ? inCall(c, m.addr) || c.invited.has(m.addr) : c && c.addr === m.addr) lostDirect(c, m.addr, c.gid ? nameIn(c, m.addr) : c.name, c.vparts.has(m.addr) || c.state === 'ringing' ? 'gw' : 'nodirect'); return; }
   if ((o.t === 'gj' || o.t === 'offer') && skipNd(c, m.addr)) return;
