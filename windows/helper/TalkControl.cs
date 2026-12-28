@@ -43,9 +43,16 @@ static class TalkControl {
   // ---- установка с правами администратора ----
   static string said = "";
   static int Run(string f, string args) { using (Process p = Process.Start(new ProcessStartInfo(f, args) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true })) { said = p.StandardError.ReadToEnd().Trim(); p.WaitForExit(30000); return p.HasExited ? p.ExitCode : 1; } }
+  /** Папку и помощника может менять только администратор: иначе любая программа хозяина подменила бы его и получила права администратора. */
+  static void Lock() {
+    SecurityIdentifier adm = new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null); InheritanceFlags inh = InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit; DirectorySecurity d = new DirectorySecurity(); d.SetAccessRuleProtection(true, false); d.SetOwner(adm);
+    foreach (WellKnownSidType w in new WellKnownSidType[] { WellKnownSidType.BuiltinAdministratorsSid, WellKnownSidType.LocalSystemSid }) d.AddAccessRule(new FileSystemAccessRule(new SecurityIdentifier(w, null), FileSystemRights.FullControl, inh, PropagationFlags.None, AccessControlType.Allow));
+    d.AddAccessRule(new FileSystemAccessRule(new SecurityIdentifier(WellKnownSidType.BuiltinUsersSid, null), FileSystemRights.ReadAndExecute, inh, PropagationFlags.None, AccessControlType.Allow));
+    if (Directory.Exists(Dir)) { if ((new DirectoryInfo(Dir).Attributes & FileAttributes.ReparsePoint) != 0) Directory.Delete(Dir); else Directory.Delete(Dir, true); } Directory.CreateDirectory(Dir, d); Directory.SetAccessControl(Dir, d);
+  }
   static int Install(string sid, string till, string hash) {
     if (!admin) return 5; new SecurityIdentifier(sid); long t = long.Parse(till); if (t > Now() + 31 * 86400 || hash.Length != 64) return 2; foreach (char c in hash) if (!Uri.IsHexDigit(c)) return 2;
-    Run(Path.Combine(Environment.SystemDirectory, "schtasks.exe"), "/End /TN " + TASK); Thread.Sleep(300); Directory.CreateDirectory(Dir); string exe = Path.Combine(Dir, "TalkControl.exe"), self = Process.GetCurrentProcess().MainModule.FileName;
+    Run(Path.Combine(Environment.SystemDirectory, "schtasks.exe"), "/End /TN " + TASK); Thread.Sleep(300); Lock(); string exe = Path.Combine(Dir, "TalkControl.exe"), self = Process.GetCurrentProcess().MainModule.FileName;
     for (int i = 0; ; i++) try { File.Copy(self, exe, true); break; } catch (IOException) { if (i > 15) throw; Thread.Sleep(300); }
     File.WriteAllLines(Path.Combine(Dir, "grant.txt"), new string[] { sid, till, hash });
     string xml = "<?xml version=\"1.0\" encoding=\"UTF-16\"?><Task version=\"1.2\" xmlns=\"http://schemas.microsoft.com/windows/2004/02/mit/task\"><RegistrationInfo><Description>Talk Wi-Fi: remote help allowed by the owner of this PC. Removes itself when the time is over.</Description></RegistrationInfo>"
