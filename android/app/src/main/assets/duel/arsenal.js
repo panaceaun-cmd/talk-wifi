@@ -2,7 +2,7 @@
 /* Арсенал «AR Дуэли»: оружие с разными параметрами (arms.js), запас патронов, ручная перезарядка, оптика с зумом камеры, граната, звуки, виды прицела.
    Подменяет функции игры (index.html), сама игра владельца не меняется. Набор приходит от приглашающего: {w:{оружие:патроны, −1 — без счёта}, n:гранат, s:прицел, r:комната в метрах, 0 — без стен, h:жизнь в процентах, g:гранат к подствольнику, sh:щит}. */
 (() => {
-  const RULES = 24, HEAD = 100, PIERCE = {sniper:1, heavy:1, rocket:1}, EYE = 1.4, NR = .05, LIMIT = 7;                          // RULES — номер правил: у обоих должен совпадать
+  const RULES = 25, HEAD = 100, PIERCE = {sniper:1, heavy:1, rocket:1}, EYE = 1.4, NR = .05, LIMIT = 7;                          // RULES — номер правил: у обоих должен совпадать
   for(const k in GUNS) delete GUNS[k]; Object.assign(GUNS, window.ARMS);
   const DEF = {w:{pistol:48, rifle:120, sniper:15, heavy:10, flint:5}, n:3, s:'ring', r:6, h:100, g:0, sh:0};
   let cfg = DEF, res = {}, left = 0, css = 1, zoom = 4, nadeAt = -1e9, nades = [], booms = [], puffs = [], nadeId = 0, warnAt = -1e9, glLeft = 0, glAt = -1e9, shield = false, shieldAt = -1e9, swingAt = -1e9, tipAt = -1e9, tip = '', dryMe = false, dryFoe = false, settle = 0;
@@ -38,6 +38,7 @@
     #arms button{flex:1 1 0;min-width:0;max-width:84px;height:42px;padding:1px 2px;border-radius:9px;background:#000a;border:2px solid #fff3;display:flex;flex-direction:column;align-items:center;justify-content:space-between;touch-action:none}
     #arms button.on{border-color:#ffd54a;background:#3a3216d9}#arms button.no{opacity:.45}
     #arms img{width:100%;height:23px;object-fit:contain;pointer-events:none}#arms span{font-size:clamp(10px,1.5vw,12px);line-height:13px;font-weight:800;white-space:nowrap}
+    #arms.many{gap:2px}#arms.many button{padding:1px 0;border-width:1.5px}#arms.many span{font-size:clamp(8.5px,1.25vw,12px);letter-spacing:-.35px}
     #nadeBtn{left:calc(116px + env(safe-area-inset-left));bottom:calc(20px + env(safe-area-inset-bottom));width:74px;height:74px;border-radius:50%;padding:0;background:#182b1edd;border:2px solid #fff9;touch-action:none}
     #nadeBtn img{width:52px;height:56px;object-fit:contain;pointer-events:none;display:block;margin:auto}#nadeBtn b{position:absolute;right:-5px;top:-5px;min-width:24px;height:24px;border-radius:12px;background:#d9362b;font-size:15px;line-height:24px}
     #nadeBtn.no{opacity:.4}#nadeBtn:active{filter:brightness(1.6)}
@@ -54,7 +55,7 @@
   const gb = el('button', 'glBtn', 'hud hidden', $('game')), sb = el('button', 'shieldBtn', 'hud hidden', $('game')); gb.innerHTML = '<img src="i-gl.webp"><b></b>'; sb.innerHTML = '<img src="i-shield.webp">';
   const zb = el('div', 'zoomBar', 'hud hidden', $('game')); zb.innerHTML = '<i></i><u></u><b></b><u>0</u>';
   const cells = {}, torchBtn = document.createElement('button'); torchBtn.id = 'torchBtn'; torchBtn.innerHTML = '<img src="i-torch.webp"><span>СВЕТ</span>'; torchBtn.onpointerdown = e => { e.preventDefault(); if(A.camp) A.camp.torch(); }; const num = v => v === Infinity ? '∞' : v;
-  function build(){ bar.textContent = ''; if(cfg.t) bar.append(torchBtn); for(const k of A.kit){ const b = cells[k] = el('button', '', '', bar); b.innerHTML = `<img src="i-${k}.webp"><span></span>`; b.dataset.k = k; b.onpointerdown = e => { e.preventDefault(); pick(k); }; } }
+  function build(){ const many = A.kit.length + (cfg.t ? 1 : 0) > 9; bar.classList.toggle('many', many); document.documentElement.style.setProperty('--hp', many ? 'clamp(104px,16vw,200px)' : 'clamp(118px,21vw,200px)'); bar.textContent = ''; if(cfg.t) bar.append(torchBtn); for(const k of A.kit){ const b = cells[k] = el('button', '', '', bar); b.innerHTML = `<img src="i-${k}.webp"><span></span>`; b.dataset.k = k; b.onpointerdown = e => { e.preventDefault(); pick(k); }; } }
   function setKit(c){
     const w = {}; if(c && c.w) for(const k in ARMS) if(Number.isFinite(c.w[k])) w[k] = c.w[k] < 0 ? -1 : clamp(Math.round(c.w[k]), 1, 999);
     cfg = Object.keys(w).length ? {w, n:clamp(Math.round(+c.n) || 0, 0, 20), s:['ring','cross','dot','mil','chev'].includes(c.s) ? c.s : 'ring', r:clamp(+c.r || 0, 0, 30), h:clamp(Math.round(+c.h) || 100, 10, 1000000), g:w.rifle ? clamp(Math.round(+c.g) || 0, 0, 30) : 0, sh:c.sh ? 1 : 0, t:c.t ? 1 : 0} : DEF; A.ceil = cfg.r ? 2.6 : 0; meHp = foeHp = cfg.h; $('foeBar').firstChild.textContent = cfg.h > 9999 ? 'ВРАГ ' : 'ПРОТИВНИК ';
@@ -71,15 +72,15 @@
   A.setVib = on => { if(!on) buzz(0); vib = on; held = 0; try{ LAN.setVib ? LAN.setVib(on) : keep('vib', on ? '1' : '0'); }catch(e){} vibLook(); if(on) buzz(120); }; vibBtn.onclick = () => A.setVib(!vib);
 
   /* ---------- звуки ---------- */
-  const snd = {}, NAMES = ['pistol','rifle','sniper','heavy','flint','boom','bounce','roll','pin','throw','dry','bolt','magout','magin','rack','pour','ram','cock','revolver','bow','launch','bigboom','gl','swing','stab','clank','debris','plaster']; let bus = null, busOf = null, later = [];
+  const snd = {}, NAMES = ['pistol','rifle','sniper','heavy','flint','boom','bounce','roll','pin','throw','dry','bolt','magout','magin','rack','pour','ram','cock','revolver','bow','launch','bigboom','gl','swing','stab','clank','debris','plaster','ppsh','pkm','belt']; let bus = null, busOf = null, later = [];
   const unlock0 = unlockAudio, shot0 = gunshot;
   unlockAudio = () => { unlock0(); if(!ac || busOf === ac) return; busOf = ac; bus = ac.createDynamicsCompressor(); bus.threshold.value = -8; bus.ratio.value = 6; bus.attack.value = .001; bus.release.value = .15; bus.connect(ac.destination);
     NAMES.forEach(async n => { try{ snd[n] = await ac.decodeAudioData(await (await fetch('s-' + n + '.ogg')).arrayBuffer()); }catch(e){ console.warn('звук ' + n + ': ' + e); } }); };
   function play(n, vol = 1, delay = 0, rate = 1, pan = 0){ if(!ac || !snd[n]) return null; const s = ac.createBufferSource(), v = ac.createGain(); s.buffer = snd[n]; s.playbackRate.value = rate; v.gain.value = vol; s.connect(v); if(pan && ac.createStereoPanner){ const p = ac.createStereoPanner(); p.pan.value = pan; v.connect(p); p.connect(bus); } else v.connect(bus); s.start(ac.currentTime + delay); return s; }
   A.play = play; A.sounds = l => { for(const n of l) if(!NAMES.includes(n)) NAMES.push(n); };
-  gunshot = (k, vol, wait = 0) => { if(k === 'knife') return; if(!play(k === 'rocket' ? 'launch' : k, vol, wait, .97 + Math.random()*.06)) shot0(k === 'rifle' ? 'rifle' : 'pistol', vol); if(k === 'sniper' && vol >= 1) play('bolt', .7, .33); };
+  gunshot = (k, vol, wait = 0) => { if(k === 'knife') return; if(!play(k === 'rocket' ? 'launch' : k, vol, wait, .97 + Math.random()*.06)) shot0(GUNS[k] && GUNS[k].auto ? 'rifle' : 'pistol', vol); if(k === 'sniper' && vol >= 1) play('bolt', .7, .33); };
   const cut = () => { later.forEach(s => { try{ s && s.stop(); }catch(e){} }); later = []; };
-  reloadSound = sec => { cut(); const L = (n, at, v) => later.push(play(n, v, at*sec)); if(reloadGun === 'flint'){ L('pour', .08, .9); L('pour', .17, .6); for(let i = 0; i < 4; i++) L('ram', .4 + i*.105, .9); L('cock', .92, 1); } else if(reloadGun === 'revolver'){ for(let i = 0; i < 6; i++) L('cock', .15 + i*.11, .5); L('rack', .86, .9); } else if(reloadGun === 'bow'){ L('ram', .15, .8); L('cock', .72, 1); L('magin', .86, .6); } else if(reloadGun === 'rocket'){ L('ram', .2, 1); L('magin', .66, 1); L('rack', .82, 1); } else { L('magout', .1, .9); L('magin', .68, 1); L(reloadGun === 'sniper' ? 'bolt' : 'rack', reloadGun === 'sniper' ? .72 : .8, .9); } };
+  reloadSound = sec => { cut(); const L = (n, at, v) => later.push(play(n, v, at*sec)); if(reloadGun === 'flint'){ L('pour', .08, .9); L('pour', .17, .6); for(let i = 0; i < 4; i++) L('ram', .4 + i*.105, .9); L('cock', .92, 1); } else if(reloadGun === 'revolver'){ for(let i = 0; i < 6; i++) L('cock', .15 + i*.11, .5); L('rack', .86, .9); } else if(reloadGun === 'bow'){ L('ram', .15, .8); L('cock', .72, 1); L('magin', .86, .6); } else if(reloadGun === 'pkm'){ L('rack', .05, .8); L('magout', .16, 1); L('magin', .46, 1); L('belt', .58, .9); L('cock', .78, 1); L('rack', .88, 1); } else if(reloadGun === 'rocket'){ L('ram', .2, 1); L('magin', .66, 1); L('rack', .82, 1); } else { L('magout', .1, .9); L('magin', .68, 1); L(reloadGun === 'sniper' ? 'bolt' : 'rack', reloadGun === 'sniper' ? .72 : .8, .9); } };
   switchSound = () => { play('rack', .5, .2, 1.15); };
 
   /* ---------- зум камеры: сначала сама камера, остальное — увеличением кадра ---------- */
@@ -276,7 +277,7 @@
     const dmg = hit ? hurt(G, z) : 0; if(hit){ marker = 1; play('stab', 1, .1); buzz([70], 1, 220); effects.push({x:W/2, y:H/2, hit:true, dmg, z, t:now, drops:A.camp ? null : splat()}); A.dealt += dmg; if(A.camp) A.camp.hit(hit.foe, z, dmg, 'knife'); else if(!solo) fired(z); } else if(!A.camp && targetAt(W/2, H/2)) say('ПОДОЙДИТЕ БЛИЖЕ'); hud(); return true; }
   // нажатие срабатывает сразу; отпустили — досчитываем выстрелы ровно до этого мига
   $('fireBtn').onpointerdown = e => { e.preventDefault(); unlockAudio(); const now = performance.now(); firing = true; inPress = 0; shoot(now); };
-  const release = e => { if(!firing) return; const at = e && e.timeStamp > 0 && e.timeStamp <= performance.now() ? e.timeStamp : performance.now(); volley(at); firing = false; inPress = 0; flush(); if(gun === 'rifle') buzz(0, 1); }; A.release = release;
+  const release = e => { if(!firing) return; const at = e && e.timeStamp > 0 && e.timeStamp <= performance.now() ? e.timeStamp : performance.now(); volley(at); firing = false; inPress = 0; flush(); if(GUNS[gun].auto) buzz(0, 1); }; A.release = release;
   ['pointerup', 'pointercancel', 'pointerleave'].forEach(n => $('fireBtn').addEventListener(n, release, true));
   startReload = (now = performance.now()) => { if(!playing || reloadUntil || GUNS[gun].melee || shield && blocked(now) || now - switchAt < SWITCH_MS || now - lastShot < (gun === 'sniper' ? 1200 : 250) || ammo[gun] >= GUNS[gun].mag) return; if(!res[gun]){ play('dry', .7); return; } reloadGun = gun; reloadUntil = now + GUNS[gun].reload; reloadSound(GUNS[gun].reload/1000); hud(); };
   /* у обоих ничего не осталось — побеждает тот, у кого больше здоровья */

@@ -8,5 +8,7 @@ window.ARMS=
 "revolver":{"name":"РЕВОЛЬВЕР","en":"Cowboy revolver","dmg":50,"mag":6,"delay":420,"reload":4200,"spread":34,"auto":false,"def":36,"kick":1.5,"price":200},
 "bow":{"name":"АРБАЛЕТ","en":"Crossbow (silent)","dmg":90,"mag":1,"delay":300,"reload":2800,"spread":24,"auto":false,"silent":true,"def":15,"kick":0.4,"price":450},
 "rocket":{"name":"РАКЕТНИЦА","en":"Rocket launcher","dmg":200,"mag":1,"delay":600,"reload":5000,"spread":40,"auto":false,"shell":"rocket","def":4,"kick":2.4,"price":1200},
-"knife":{"name":"НОЖ","en":"Knife","dmg":60,"mag":1,"delay":520,"reload":0,"spread":26,"auto":false,"melee":1.9,"silent":true,"def":-1,"kick":0,"price":100}
+"knife":{"name":"НОЖ","en":"Knife","dmg":60,"mag":1,"delay":520,"reload":0,"spread":26,"auto":false,"melee":1.9,"silent":true,"def":-1,"kick":0,"price":100},
+"ppsh":{"name":"ППШ","en":"PPSh submachine gun","dmg":30,"mag":71,"delay":60,"reload":3600,"spread":62,"auto":true,"def":426,"kick":0.5,"price":2000},
+"pkm":{"name":"ПУЛЕМЁТ ПКМ","en":"PKM machine gun","dmg":60,"mag":100,"delay":90,"reload":7000,"spread":78,"auto":true,"def":600,"kick":0.8,"price":5000}
 }

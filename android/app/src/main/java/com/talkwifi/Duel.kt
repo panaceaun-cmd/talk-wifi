@@ -60,11 +60,11 @@ class Duel(private val c: Core) {
     /** Разговор закончился — игра тоже. */
     fun over() { setup = false; out = null; inp = null; if (live != null) gone("duEnd") }
     companion object {
-        const val RULES = 6
+        const val RULES = 7
         /** Оружие и обычный запас патронов; параметры — в assets/duel/arms.js. */
         val ARMS = linkedMapOf("pistol" to 48, "rifle" to 120, "sniper" to 15, "heavy" to 10, "flint" to 5)
         /** Открывается за опыт из «Прохождения»; цены — те же, что в arms.js и campaign.js. gl — гранаты к подствольнику, shield — щит, torch — фонарик (только в «Прохождении»). */
-        val PRICE = linkedMapOf("knife" to 100, "revolver" to 200, "shield" to 350, "bow" to 450, "gl" to 700, "torch" to 1000, "rocket" to 1200); val PAID = linkedMapOf("knife" to -1, "revolver" to 36, "bow" to 15, "rocket" to 4)
+        val PRICE = linkedMapOf("knife" to 100, "revolver" to 200, "shield" to 350, "bow" to 450, "gl" to 700, "torch" to 1000, "rocket" to 1200, "ppsh" to 2000, "pkm" to 5000); val PAID = linkedMapOf("knife" to -1, "revolver" to 36, "bow" to 15, "rocket" to 4, "ppsh" to 426, "pkm" to 600)
         val SIGHTS = listOf("ring", "cross", "dot", "mil", "chev"); val ROOMS = listOf(4, 6, 10, 0)
         /** Набор из сети или из памяти: только известное и в разумных пределах. */
         fun clean(o: JSONObject?): JSONObject {

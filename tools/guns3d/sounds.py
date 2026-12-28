@@ -27,7 +27,9 @@ def space(rt, n=14, first=0.012, last=0.11, dark=3200):  # отклик мест
     h = np.zeros(int(SR * rt * 1.1)); h[0] = 1
     for i in range(n): at = first * (last / first) ** (i / n) * R.uniform(0.85, 1.15); e = flt(np.concatenate([[1.0], np.zeros(120)]), None, dark * R.uniform(0.6, 1.5), 1); put(h, e, at, R.choice([-1, 1]) * 0.5 * (1 - i / n * 0.6))
     q = np.arange(len(h)) / SR; tail = flt(R.standard_normal(len(h)), 120, dark) * np.exp(-6.9 * q / rt) * np.minimum(1, q / 0.03); return h + tail * 0.022
+ONLY = sys.argv[1:]                                      # python3 sounds.py ppsh pkm — записать только эти
 def save(name, x, drive=1.0, peak=0.97, q=5):
+    if ONLY and name not in ONLY: return
     x = np.tanh(x / np.max(np.abs(x)) * drive); x = flt(x, 28); x = x / np.max(np.abs(x)) * peak; n = int(SR * 0.05); x[-n:] *= np.linspace(1, 0, n) ** 2
     k = np.nonzero(np.abs(x) > 0.0015)[0]; x = x[:k[-1] + 1]; p = subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-f', 'f32le', '-ar', str(SR), '-ac', '1', '-i', '-', '-c:a', 'libvorbis', '-q:a', str(q), OUT + 's-' + name + '.ogg'], input=x.astype('<f4').tobytes()); assert p.returncode == 0
     e = np.sqrt(np.convolve(x ** 2, np.ones(441) / 441, 'same')); c = np.fft.rfftfreq(len(x), 1 / SR); S = np.abs(np.fft.rfft(x)) ** 2; print(f'{name:8} {len(x) / SR:5.2f} с  {os.path.getsize(OUT + "s-" + name + ".ogg") // 1024:3} КБ  центр {int((c * S).sum() / S.sum())} Гц  до −30 дБ {np.nonzero(e > e.max() / 31.6)[0][-1] / SR:.2f} с')
@@ -85,3 +87,7 @@ b = np.zeros(int(SR * 0.45)); put(b, flt(nz(0.2), 250, 2600) * np.exp(-t(0.2) / 
 for i, f in enumerate([[150, 190, 110], [180, 150, 95]]): save(f'man{i + 1}', fftconvolve(voice(0.42, f, [(650, 780, 160, 1), (1150, 1250, 180, .8), (2500, 2500, 350, .3)], 0.2, 0.45, [0, 1, 0.6, 0]), space(0.35))[:int(SR * 0.6)], 1.3, 0.7, 3)
 b = np.zeros(int(SR * 0.9)); [put(b, flt(nz(0.05), 200, 1800) * np.exp(-t(0.05) / 0.01), R.random() * 0.7, R.uniform(0.2, 0.7)) for _ in range(34)]; put(b, rub(0.8, 120, 900), 0, 0.5); save('dig', b, 1.2, 0.6, 3)
 note = lambda f, d: (np.sin(2 * np.pi * f * t(d)) + 0.3 * np.sin(4 * np.pi * f * t(d))) * np.exp(-t(d) / (d * 0.3)) * np.minimum(1, t(d) / 0.004); save('coin', seq(0.5, (0, note(1318, 0.2), 0.7), (0.07, note(1976, 0.4), 0.7)), 1, 0.4, 3); save('win', seq(1.7, (0, note(523, 0.5), 0.6), (0.14, note(659, 0.5), 0.6), (0.28, note(784, 0.5), 0.6), (0.42, note(1047, 1.2), 0.8)), 1, 0.55, 4)
+# ---------- ППШ: частый сухой треск со стуком свободного затвора; ПКМ: тяжёлый раскатистый выстрел винтовочного патрона, звон ленты ----------
+save('ppsh', shot(0.8, 0.00055, 0.015, 10000, 1700, (185, 0.12), (0.55, 12, 0.009, 0.08, 4400), 0.8, [(0.026, click(1500), 0.5), (0.046, click(2300), 0.4)]), 1.8)
+save('pkm', shot(1.3, 0.0011, 0.028, 9500, 1300, (112, 0.22), (1.0, 16, 0.012, 0.16, 3200), 2.4, [(0.034, click(1100), 0.35), (0.07, metal([(3900, .12, 1), (5600, .08, .7)], 0.09, 0.8), 0.3)]), 2.0)
+save('belt', seq(1.1, *[(0.04 + i * 0.062 + R.random() * 0.015, metal([(R.uniform(2600, 3600), .12, 1), (R.uniform(4300, 5600), .08, .7)], 0.07, 1.2), R.uniform(0.35, 0.9)) for i in range(15)]), 1.2, 0.6, 4)
