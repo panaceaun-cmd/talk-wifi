@@ -480,7 +480,7 @@ function hudRoom() { const e = document.querySelector('#callLayer .hud.top'); if
 setInterval(() => { if (hud.on && Date.now() - hud.t >= hud.ms && hudMay()) { hud.on = false; hudDraw(); } }, 200);
 /** Во весь экран — вместе с панелью задач Windows. Esc возвращает окно. */
 function setFull(on) { if (hud.full === on) return; hud.full = on; cmd('full', { on }); }
-window.addEventListener('mousemove', (e) => { if (e.screenX === hud.x && e.screenY === hud.y) return; hud.x = e.screenX; hud.y = e.screenY; if (rcOn()) return; if (!(drag.size && drag.moved)) hudShow(); });      // браузер присылает «движение» и без движения мыши
+window.addEventListener('mousemove', (e) => { if (!call || (e.screenX === hud.x && e.screenY === hud.y)) return; hud.x = e.screenX; hud.y = e.screenY; if (rcOn()) return; if (!(drag.size && drag.moved)) hudShow(); });      // браузер присылает «движение» и без движения мыши
 window.addEventListener('keydown', (e) => { if (!call || rcOn()) return; hudShow(); if (e.code === 'Escape' && hud.full) { setFull(false); renderCall(); } });
 /* ---------- увеличить видео: лупа + и −, колесо мыши, два пальца на сенсорном экране; тянуть — передвигать ---------- */
 const ZMAX = 8, drag = new Map(); drag.moved = false;

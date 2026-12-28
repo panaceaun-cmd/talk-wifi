@@ -13,7 +13,7 @@ android {
     compileSdk = 36
     defaultConfig { applicationId = "com.talkwifi"; minSdk = 24; targetSdk = 36; versionCode = appVersionCode; versionName = appVersionName
         if (project.findProperty("allowShots") != "1") ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }      // в выпусках только процессоры телефонов; проверочная сборка — и для эмулятора
-        buildConfigField("boolean", "SHOTS", (project.findProperty("allowShots") == "1").toString())      // снимки экрана: только в проверочной сборке, в выпусках всегда запрещены
+        buildConfigField("boolean", "SHOTS", (project.findProperty("allowShots") == "1").toString())      // проверочная сборка: робот может дольше держать панель на экране
         buildConfigField("String", "UPDATE_REPO", "\"$repoSlug\"") }
     signingConfigs {
         create("release") {

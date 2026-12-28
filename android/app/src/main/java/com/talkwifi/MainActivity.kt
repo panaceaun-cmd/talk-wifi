@@ -408,10 +408,10 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
         enableEdgeToEdge()
-        if (!BuildConfig.SHOTS) window.setFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE, android.view.WindowManager.LayoutParams.FLAG_SECURE)   // запрет скриншотов
         if (!Core.started && Core.shouldAutostart()) Core.begin(Core.nick)             // ник уже введён раньше: сразу в сеть, без экрана входа
         if (BuildConfig.SHOTS) Core.hudMs = intent.getLongExtra("hud", 2000)                     // только в проверочной сборке: робот читает экран дольше 2 секунд
         setContent { val p = pal; LaunchedEffect(p.dark) { androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).let { it.isAppearanceLightStatusBars = !p.dark; it.isAppearanceLightNavigationBars = !p.dark } }
+            LaunchedEffect(Core.pinOn) { if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(!Core.pinOn) }      // скриншоты разрешены (просьба владельца); но с PIN-кодом в списке недавних программ переписка не видна
             LaunchedEffect(Core.videoTalk) { val f = android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON; if (Core.videoTalk) window.addFlags(f) else window.clearFlags(f) }      // видеоразговор: экран не гаснет в любом окне
             TalkTheme { if (Core.pip) PipView() else if (Core.locked) LockGate(this@MainActivity) else App() } }
     }
@@ -509,7 +509,6 @@ class MainActivity : ComponentActivity() {
         val askScr = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r -> c.busyUi = false; r.data?.let { if (r.resultCode == RESULT_OK) c.startScreen(it) } }
         val share: () -> Unit = { if (c.scrOn) c.stopScreen() else try { c.busyUi = true; c.busyOut = System.currentTimeMillis(); val mp = getSystemService(android.media.projection.MediaProjectionManager::class.java)
             askScr.launch(if (Build.VERSION.SDK_INT >= 34) mp.createScreenCaptureIntent(android.media.projection.MediaProjectionConfig.createConfigForDefaultDisplay()) else mp.createScreenCaptureIntent()) } catch (e: Exception) { c.busyUi = false; c.scrErr = true } }
-        LaunchedEffect(c.scrOn) { if (!BuildConfig.SHOTS) { val sec = android.view.WindowManager.LayoutParams.FLAG_SECURE; if (c.scrOn) window.clearFlags(sec) else window.setFlags(sec, sec) } }      // показываем экран — собеседник видит и эту программу
         // ---- видеоразговор: видео на весь экран, панели поверх него прячутся через 2 секунды; касание возвращает их ----
         if (video && !callMin) {
             var hud by remember { mutableStateOf(true) }; var poke by remember { mutableIntStateOf(0) }; val touch = remember { booleanArrayOf(false, false) }      // палец на экране; идёт жест

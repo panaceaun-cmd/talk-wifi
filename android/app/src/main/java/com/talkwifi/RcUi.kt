@@ -8,9 +8,11 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -27,6 +29,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.contentDescription
@@ -34,7 +37,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.round
 import androidx.compose.ui.unit.sp
 import org.json.JSONArray
 
@@ -46,7 +51,7 @@ internal val S3 = mapOf(
         "rcTill" to "В этот срок пароль больше не нужен. Но показ экрана Android каждый раз спрашивает у вас: нажмите «Начать».", "rcWait" to "ждём, пока введёт пароль", "rcSend" to "💬 Отправить пароль в чат", "rcSent" to "✅ Пароль отправлен в чат. У собеседника он введётся сам.", "rcSay" to "Скажите пароль голосом или отправьте в чат этого разговора: там он введётся сам.", "rcOld" to "Если у собеседника ничего не появилось, ему нужно обновить программу.", "rcTries" to "Осталось попыток",
         "rcInT" to "Вам предлагают доступ к устройству", "rcInQ" to "предлагает вам полный доступ к своему устройству. Введите пароль, который пришлёт хозяин устройства.", "rcInA" to "Если он отправит пароль в чат, пароль введётся сам.", "rcInP" to "Пароль от хозяина устройства", "rcIn" to "Подключиться", "rcNo" to "Отказаться", "rcChk" to "Проверяем пароль…", "rcE_bad" to "Неверный пароль.", "rcE_off" to "Собеседник не отвечает. Попробуйте ещё раз.",
         "rcEr_bad" to "Не получилось: собеседник должен быть у вас в контактах и на прямой связи.", "rcEr_ses" to "Пока вашим телефоном управляют, новый доступ открыть нельзя.", "rcEr_off" to "Собеседник не в сети.", "rcHas" to "У собеседника уже есть доступ до", "rcOn" to "Включить управление", "rcRev" to "Отозвать", "rcTo" to "до", "rcA" to "администратор", "rcCtlNow" to "управляет этим телефоном", "rcOff" to "⛔ Отключить", "rcMic" to "Микрофон",
-        "rcEnd" to "Закончить", "rcPan" to "☰ Панель", "rcMenu" to "⚙ Действия", "rcMon" to "🖥 Монитор", "rcKb" to "⌨", "rcZoom" to "🔍", "rcUac" to "Без прав администратора: когда Windows спросит подтверждение, «Да» должен нажать хозяин.", "rcTap" to "Касание — щелчок, долгое — правая кнопка, ведите пальцем — тянуть, два пальца — прокрутка.", "rcType" to "Печатайте: текст сразу уходит собеседнику",
+        "rcEnd" to "Закончить", "rcPan" to "☰ Панель", "rcMenu" to "⚙ Действия", "rcMon" to "🖥 Монитор", "rcKb" to "⌨", "rcZoom" to "🔍", "rcUac" to "Без прав администратора: когда Windows спросит подтверждение, «Да» должен нажать хозяин.", "rcTap" to "Касание — щелчок, долгое — правая кнопка, ведите пальцем — тянуть, два пальца — прокрутка. Меню можно перетащить пальцем. ▲ сворачивает его в мышку: тогда палец водит стрелку, а щёлкают левая и правая кнопки.", "rcL" to "ЛЕВ", "rcR" to "ПРАВ", "rcType" to "Печатайте: текст сразу уходит собеседнику",
         "a_apps" to "🗑 Удалить программы", "a_pick" to "📦 Запустить установщик…", "a_explorer" to "📁 Проводник", "a_settings" to "⚙ Параметры Windows", "a_taskmgr" to "📊 Диспетчер задач", "a_cmd" to "⌨ Командная строка", "a_devmgr" to "🔌 Диспетчер устройств", "a_win" to "⊞ Пуск", "a_tab" to "🔀 Alt+Tab", "a_reboot" to "🔁 Перезагрузить", "a_reset" to "♻ Переустановить Windows…", "a_back" to "◀ Назад", "a_home" to "● Домой", "a_recent" to "▢ Недавние", "a_shade" to "▽ Шторка",
         "rcRbQ" to "Перезагрузить компьютер собеседника? Несохранённое пропадёт. Когда он войдёт в Windows, программа запустится сама, и можно будет снова нажать «Управлять».", "rcRsQ" to "Откроется мастер Windows «Вернуть компьютер в исходное состояние». После переустановки Talk Wi-Fi на том компьютере не будет: первую настройку Windows и установку программы должен сделать человек рядом с ним. Открыть?",
         "rcAccT" to "Включите службу управления", "rcAccQ" to "Чтобы собеседник мог нажимать на вашем экране, включите в настройках Android службу «Talk Wi-Fi: управление этим телефоном». Она касается экрана за собеседника и только пока идёт управление; содержимое экрана не собирает и не передаёт. Когда доступа ни у кого не останется, она выключится сама.", "rcAcc1" to "Если пункт серый: откройте сведения о программе, нажмите ⋮ вверху справа и выберите «Разрешить ограниченные настройки».", "rcAccA" to "1. Сведения о программе", "rcAccB" to "2. Открыть спец. возможности", "rcAccOk" to "✅ Служба включена",
@@ -58,7 +63,7 @@ internal val S3 = mapOf(
         "rcTill" to "During this time no password is needed. Android still asks you about screen sharing every time: press Start.", "rcWait" to "waiting for the password", "rcSend" to "💬 Send password to chat", "rcSent" to "✅ Password sent to chat. It will be entered automatically.", "rcSay" to "Say the password or send it to the chat of this call: there it is entered automatically.", "rcOld" to "If nothing appeared on the other side, their app needs an update.", "rcTries" to "Attempts left",
         "rcInT" to "You are offered access to a device", "rcInQ" to "offers you full access to their device. Enter the password the owner sends you.", "rcInA" to "If they send it to the chat, it is entered automatically.", "rcInP" to "Password from the owner", "rcIn" to "Connect", "rcNo" to "Decline", "rcChk" to "Checking the password…", "rcE_bad" to "Wrong password.", "rcE_off" to "The other person is not answering. Try again.",
         "rcEr_bad" to "Did not work: the other person must be in your contacts and directly connected.", "rcEr_ses" to "You cannot open new access while your phone is being controlled.", "rcEr_off" to "The other person is offline.", "rcHas" to "They already have access until", "rcOn" to "Start control", "rcRev" to "Revoke", "rcTo" to "until", "rcA" to "administrator", "rcCtlNow" to "is controlling this phone", "rcOff" to "⛔ Disconnect", "rcMic" to "Mic",
-        "rcEnd" to "Finish", "rcPan" to "☰ Panel", "rcMenu" to "⚙ Actions", "rcMon" to "🖥 Monitor", "rcKb" to "⌨", "rcZoom" to "🔍", "rcUac" to "No administrator rights: when Windows asks for confirmation, the owner must press Yes.", "rcTap" to "Tap to click, hold for right click, drag with one finger, scroll with two.", "rcType" to "Type: the text goes to the other device at once",
+        "rcEnd" to "Finish", "rcPan" to "☰ Panel", "rcMenu" to "⚙ Actions", "rcMon" to "🖥 Monitor", "rcKb" to "⌨", "rcZoom" to "🔍", "rcUac" to "No administrator rights: when Windows asks for confirmation, the owner must press Yes.", "rcTap" to "Tap to click, hold for right click, drag with one finger, scroll with two. Drag the menu to move it. ▲ folds it into a mouse: then your finger moves the pointer and the left and right buttons click.", "rcL" to "L", "rcR" to "R", "rcType" to "Type: the text goes to the other device at once",
         "a_apps" to "🗑 Uninstall programs", "a_pick" to "📦 Run an installer…", "a_explorer" to "📁 File Explorer", "a_settings" to "⚙ Windows Settings", "a_taskmgr" to "📊 Task Manager", "a_cmd" to "⌨ Command Prompt", "a_devmgr" to "🔌 Device Manager", "a_win" to "⊞ Start", "a_tab" to "🔀 Alt+Tab", "a_reboot" to "🔁 Restart", "a_reset" to "♻ Reinstall Windows…", "a_back" to "◀ Back", "a_home" to "● Home", "a_recent" to "▢ Recents", "a_shade" to "▽ Shade",
         "rcRbQ" to "Restart the other computer? Unsaved work will be lost. When they sign in to Windows, the app starts by itself and you can press Control again.", "rcRsQ" to "The Windows \"Reset this PC\" wizard will open. After reinstalling, Talk Wi-Fi will be gone from that computer: someone next to it must do the first Windows setup and install the app. Open it?",
         "rcAccT" to "Turn on the control service", "rcAccQ" to "For the other person to tap on your screen, turn on \"Talk Wi-Fi: control of this phone\" in Android accessibility settings. It taps for them only while control is on; it does not collect or send what is on the screen. When nobody has access, it turns itself off.", "rcAcc1" to "If the item is grey: open app info, press ⋮ at the top right and choose Allow restricted settings.", "rcAccA" to "1. App info", "rcAccB" to "2. Open accessibility", "rcAccOk" to "✅ Service is on",
@@ -68,13 +73,13 @@ internal val S3 = mapOf(
 private fun ev(vararg x: Any) = JSONArray(x.toList())
 private fun till(ms: Long) = java.text.SimpleDateFormat("d MMM, HH:mm", if (Core.lang == "ru") java.util.Locale("ru") else java.util.Locale.ENGLISH).format(java.util.Date(ms))
 /** Состояние экрана управления. */
-object RcView { var panel by mutableStateOf(false); var zoom by mutableStateOf(false); var kb by mutableStateOf(false); var menu by mutableStateOf(false); var bar by mutableStateOf(true); var give by mutableStateOf<String?>(null); fun reset() { panel = false; zoom = false; kb = false; menu = false; bar = true } }
+object RcView { var panel by mutableStateOf(false); var zoom by mutableStateOf(false); var kb by mutableStateOf(false); var menu by mutableStateOf(false); var bar by mutableStateOf(true); var pos by mutableStateOf(Offset.Zero); var give by mutableStateOf<String?>(null); fun reset() { panel = false; zoom = false; kb = false; menu = false; bar = true; pos = Offset.Zero } }
 
 /** Касания поверх экрана собеседника. at переводит точку окна в точку его экрана (0…1) с учётом увеличения. */
 @Composable
-fun RcTouch(ph: Boolean, at: (Offset) -> Offset?) {
+fun RcTouch(ph: Boolean, hover: Boolean, at: (Offset) -> Offset?) {
     val rc = Core.rc; val hap = LocalHapticFeedback.current; val f by rememberUpdatedState(at)
-    Box(Modifier.fillMaxSize().semantics { contentDescription = "rc-touch" }.pointerInput(ph) {
+    Box(Modifier.fillMaxSize().semantics { contentDescription = "rc-touch" }.pointerInput(ph, hover) {      // hover — меню свёрнуто в мышку: палец водит стрелку, ничего не нажимая, кнопки мыши — на экране
         awaitEachGesture {
             val d = awaitFirstDown(requireUnconsumed = false); d.consume(); val p0 = f(d.position); val t0 = d.uptimeMillis; val slop = viewConfiguration.touchSlop; var last = p0
             if (ph) {
@@ -89,38 +94,54 @@ fun RcTouch(ph: Boolean, at: (Offset) -> Offset?) {
                 if (e == null) { mode = 3; if (p0 != null) { hap.performHapticFeedback(HapticFeedbackType.LongPress); rc.input(ev("m", p0.x.toDouble(), p0.y.toDouble()), ev("d", 2), ev("u", 2)) }; continue }
                 val n = e.changes.count { it.pressed }; e.changes.forEach { it.consume() }; val pan = e.calculatePan(); moved += pan
                 if (mode == 0 && n >= 2) { mode = 2; p0?.let { rc.input(ev("m", it.x.toDouble(), it.y.toDouble())) } }
-                if (mode == 0 && moved.getDistance() > slop && p0 != null) { mode = 1; rc.input(ev("m", p0.x.toDouble(), p0.y.toDouble()), ev("d", 0)) }
+                if (mode == 0 && moved.getDistance() > slop && p0 != null) { mode = 1; if (hover) rc.input(ev("m", p0.x.toDouble(), p0.y.toDouble())) else rc.input(ev("m", p0.x.toDouble(), p0.y.toDouble()), ev("d", 0)) }
                 val pos = e.changes.firstOrNull { it.id == d.id }?.let { f(it.position) }
                 if (mode == 1 && pos != null) { last = pos; rc.input(ev("m", pos.x.toDouble(), pos.y.toDouble())) }
                 if (mode == 2) { y += pan.y / density * 3; if (kotlin.math.abs(y) >= 30) { rc.input(ev("w", y.toInt())); y = 0f } }
-                if (n == 0) { if (mode == 1) rc.input(ev("u", 0)) else if (mode == 0 && p0 != null) rc.input(ev("m", p0.x.toDouble(), p0.y.toDouble()), ev("d", 0), ev("u", 0)); break }
+                if (n == 0) { if (mode == 1) { if (!hover) rc.input(ev("u", 0)) } else if (mode == 0 && p0 != null) rc.input(ev("m", p0.x.toDouble(), p0.y.toDouble()), ev("d", 0), ev("u", 0)); break }
             }
         }
     })
 }
 private fun key(vararg k: Int) { val l = k.map { ev("k", it, 1) } + k.reversed().map { ev("k", it, 0) }; Core.rc.input(*l.toTypedArray()) }
 
-/** Полоса управления сверху; ▲ сворачивает её. */
+/** Меню управления: перетаскивается пальцем за любое место; ▲ сворачивает его в мышку с левой и правой кнопками. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun BoxScope.RcBar(t: Map<String, String>) {
     val c = Core; val x = c.rcOn() ?: return; val v = RcView; var sure by remember { mutableStateOf("") }; val pc = x.d == "pc"
     @Composable fun B(s: String, on: Boolean = false, kind: GKind = GKind.Light, f: () -> Unit) = GButton(f, kind = if (on) GKind.Orange else kind, contentPadding = PaddingValues(9.dp, 6.dp)) { Text(s, fontSize = 12.sp, maxLines = 1, softWrap = false) }
     fun act(a: String) { v.menu = false; when (a) { "win" -> key(91); "tab" -> key(164, 9); "reboot", "reset" -> sure = a; else -> c.rc.input(ev("a", a)) } }
-    Column(Modifier.align(Alignment.TopCenter).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)), horizontalAlignment = Alignment.CenterHorizontally) {
-        if (!v.bar) B("🖱 ▼") { v.bar = true } else Column(Modifier.clip(RoundedCornerShape(bottomStart = 14.dp, bottomEnd = 14.dp)).background(Color(0xEB0B1B2B)).padding(6.dp)) {
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+    var area by remember { mutableStateOf(IntSize.Zero) }; var me by remember { mutableStateOf(IntSize.Zero) }
+    fun fit(p: Offset) = Offset(p.x.coerceIn(-maxOf(0, area.width - me.width) / 2f, maxOf(0, area.width - me.width) / 2f), p.y.coerceIn(0f, maxOf(0, area.height - me.height).toFloat()))      // за край экрана не уезжает, в том числе после поворота
+    Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).onSizeChanged { area = it }) { Column(Modifier.align(Alignment.TopCenter).offset { fit(v.pos).round() }.onSizeChanged { me = it }.pointerInput(Unit) { detectDragGestures(onDragStart = { v.pos = fit(v.pos) }) { e, d -> e.consume(); v.pos = fit(v.pos + d) } }, horizontalAlignment = Alignment.CenterHorizontally) {
+        if (!v.bar) RcMouse(t, pc) { v.bar = true } else Column(Modifier.clip(RoundedCornerShape(14.dp)).background(Color(0xEB0B1B2B)).padding(6.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 B(t["rcEnd"]!!, kind = GKind.Red) { c.rc.leave() }; B(t["rcMenu"]!!, v.menu) { v.menu = !v.menu }; B(t["rcKb"]!!, v.kb) { v.kb = !v.kb }; B(t["rcZoom"]!!, v.zoom) { v.zoom = !v.zoom }; if (x.n > 1) B(t["rcMon"]!!) { c.rc.mon() }; B(t["rcPan"]!!, v.panel) { v.panel = !v.panel }; B("▲") { v.bar = false; v.menu = false }
             }
-            Text("🖱 " + c.nameOf(x.addr) + " · " + t["rcTo"] + " " + till(x.till) + (if (x.adm) " · " + t["rcA"] else ""), color = Color.White, fontSize = 11.sp, maxLines = 1)
+            Text("✥ " + c.nameOf(x.addr) + " · " + t["rcTo"] + " " + till(x.till) + (if (x.adm) " · " + t["rcA"] else ""), color = Color.White, fontSize = 11.sp, maxLines = 1)
             if (v.menu) Column(Modifier.heightIn(max = 330.dp).verticalScroll(rememberScrollState())) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) { (if (pc) listOf("apps", "pick", "explorer", "settings", "taskmgr", "cmd", "devmgr", "win", "tab", "reboot") + (if (x.adm) listOf("reset") else emptyList()) else listOf("back", "home", "recent", "shade")).forEach { a -> B(t["a_$a"]!!) { act(a) } } }
                 if (pc) Text(t["rcTap"]!! + (if (!x.adm) "\n" + t["rcUac"] else ""), Modifier.padding(4.dp), color = Color(0xFFD5E6F5), fontSize = 11.sp, lineHeight = 14.sp)
             }
         }
-    }
+    } }
     if (v.kb) RcKeys(t, pc)
     if (sure.isNotEmpty()) AlertDialog(onDismissRequest = { sure = "" }, title = { Text(t["a_$sure"]!!) }, text = { Text(t[if (sure == "reset") "rcRsQ" else "rcRbQ"]!!) }, confirmButton = { GButton({ c.rc.input(ev("a", sure)); sure = "" }, kind = GKind.Red) { Text(t["yes"]!!) } }, dismissButton = { GButton({ sure = "" }, kind = GKind.Light) { Text(t["cancel"]!!) } })
+}
+/** Свёрнутое меню — мышка: левая и правая кнопки по бокам, посередине значок (касание разворачивает меню, протягивание двигает). Кнопки можно держать: второй палец тогда тянет. */
+@Composable
+private fun RcMouse(t: Map<String, String>, pc: Boolean, open: () -> Unit) {
+    val rc = Core.rc; val hap = LocalHapticFeedback.current
+    @Composable fun Key(n: Int, l: String, id: String, shape: RoundedCornerShape) { var on by remember { mutableStateOf(false) }
+        DisposableEffect(Unit) { onDispose { if (on) rc.input(ev("u", n)) } }                          // меню развернули или управление кончилось с зажатой кнопкой
+        Box(Modifier.size(58.dp, 62.dp).clip(shape).background(if (on) Color(0xFFF28C00) else Color(0xFFE8F2FB)).border(2.dp, Color(0xFF7DB4E0), shape).semantics { contentDescription = id }.pointerInput(n) {
+            awaitEachGesture { awaitFirstDown().consume(); on = true; hap.performHapticFeedback(HapticFeedbackType.LongPress); rc.input(ev("d", n)); try { while (true) { val e = awaitPointerEvent(); e.changes.forEach { it.consume() }; if (e.changes.none { it.pressed }) break } } finally { on = false; rc.input(ev("u", n)) } } }, contentAlignment = Alignment.Center) { Text(l, color = Color(0xFF0B1B2B), fontSize = 15.sp, fontWeight = FontWeight.Bold) } }
+    Row(Modifier.clip(RoundedCornerShape(20.dp)).background(Color(0xD90B1B2B)).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (pc) Key(0, t["rcL"]!!, "rc-left", RoundedCornerShape(topStart = 17.dp, bottomStart = 17.dp, topEnd = 4.dp, bottomEnd = 4.dp))
+        Column(Modifier.size(54.dp, 62.dp).clickable(onClick = open).semantics { contentDescription = "rc-mouse" }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) { Text("🖱", fontSize = 24.sp); Text("▼", color = Color.White, fontSize = 11.sp, lineHeight = 12.sp) }
+        if (pc) Key(2, t["rcR"]!!, "rc-right", RoundedCornerShape(topStart = 4.dp, bottomStart = 4.dp, topEnd = 17.dp, bottomEnd = 17.dp))
+    }
 }
 /** Клавиатура: сравниваем поле с тем, что уже отправлено, и досылаем разницу — так работают и подсказки, и ввод жестом. */
 @Composable

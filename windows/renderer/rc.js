@@ -96,12 +96,19 @@ async function rcPaste() { const x = await cmd('rcClip'); if (x) rcSend(['t', St
 function rcAct(a) {
   rcst.menu = false; if (a === 'win') { rcSend(['k', 91, 1]); rcSend(['k', 91, 0], true); } else if (a === 'tab') { for (const y of [[164, 1], [9, 1], [9, 0], [164, 0]]) rcSend(['k', ...y]); rcFlush(); } else if (a === 'paste') rcPaste(); else if (a === 'reboot' || a === 'reset') { ui.rcAsk = a; render(); } else rcSend(['a', a], true); renderCall();
 }
+/** Меню управления перетаскивается мышью: rcst.pos — место левого верхнего угла; за край окна не уезжает. */
+const rcPos = () => (rcst.pos ? `left:${rcst.pos[0]}px;top:${rcst.pos[1]}px;transform:none;border-radius:14px` : '');
+let rcDrag = null;
+function rcFit() { const el = document.getElementById('rcbar'); if (!el || !rcst.pos) return; const w = Math.max(0, innerWidth - el.offsetWidth), z = Math.max(0, innerHeight - el.offsetHeight); rcst.pos = [Math.max(0, Math.min(w, rcst.pos[0])), Math.max(0, Math.min(z, rcst.pos[1]))]; el.style.cssText = rcPos(); }
+window.addEventListener('mousedown', (e) => { const el = e.target.closest && e.target.closest('#rcbar'); if (!el || e.button || e.target.closest('#rcmenu')) return; const r = el.getBoundingClientRect(); rcDrag = { x: e.clientX, y: e.clientY, l: r.left, t: r.top, on: false }; });
+window.addEventListener('mousemove', (e) => { const d = rcDrag; if (!d) return; if (!(e.buttons & 1)) { rcDrag = null; return; } const x = e.clientX - d.x, y = e.clientY - d.y; if (!d.on && Math.hypot(x, y) < 6) return; d.on = true; rcst.pos = [d.l + x, d.t + y]; rcFit(); });
+window.addEventListener('click', (e) => { const d = rcDrag; rcDrag = null; if (d && d.on) stopEv(e); }, true); window.addEventListener('resize', rcFit);
 /** Полоска управления сверху посередине; ▲ сворачивает её, чтобы не закрывала экран. */
 function rcBar() {
-  const x = rcOn(); if (!x) { rcst.hud = false; return null; } if (!rcst.bar) return h('div', { class: 'rcbar mini', id: 'rcbar' }, btn('🖱 ▼', 'light', () => { rcst.bar = true; renderCall(); }, { cls: 'small' }));
+  const x = rcOn(); if (!x) { rcst.hud = false; return null; } if (rcst.pos) requestAnimationFrame(rcFit); if (!rcst.bar) return h('div', { class: 'rcbar mini', id: 'rcbar', style: rcPos() }, btn('🖱 ▼', 'light', () => { rcst.bar = true; renderCall(); }, { cls: 'small' }));
   const l = x.d === 'ph' ? ['back', 'home', 'recent', 'shade', 'paste'] : ['apps', 'pick', 'explorer', 'settings', 'taskmgr', 'cmd', 'devmgr', 'win', 'tab', 'paste', 'reboot', ...(x.adm ? ['reset'] : [])];
-  return h('div', { class: 'rcbar', id: 'rcbar' }, h('b', null, '🖱 ' + call.name + ' · ' + t('rcTo') + ' ' + rcTime(x.till) + (x.adm ? ' · ' + t('rcA') : '')), x.d === 'ph' ? l.slice(0, 3).map((a) => btn(t('a_' + a), 'light', () => rcAct(a), { cls: 'small' })) : null,
-    h('div', { style: 'position:relative' }, btn('⚙ ' + t('rcMenu') + ' ▾', 'light', () => { rcst.menu = !rcst.menu; renderCall(); }, { cls: 'small' }), rcst.menu ? h('div', { class: 'menu', id: 'rcmenu' }, l.map((a) => btn(t('a_' + a), 'light', () => rcAct(a))), x.d === 'pc' && !x.adm ? h('p', { class: 'note' }, t('rcUac')) : null) : null),
+  return h('div', { class: 'rcbar', id: 'rcbar', style: rcPos() }, h('b', null, '✥ ' + call.name + ' · ' + t('rcTo') + ' ' + rcTime(x.till) + (x.adm ? ' · ' + t('rcA') : '')), x.d === 'ph' ? l.slice(0, 3).map((a) => btn(t('a_' + a), 'light', () => rcAct(a), { cls: 'small' })) : null,
+    h('div', { style: 'position:relative' }, btn('⚙ ' + t('rcMenu') + ' ▾', 'light', () => { rcst.menu = !rcst.menu; renderCall(); }, { cls: 'small' }), rcst.menu ? h('div', { class: 'menu', id: 'rcmenu', style: rcst.pos ? (rcst.pos[1] > innerHeight / 2 ? 'top:auto;bottom:100%;' : '') + (rcst.pos[0] > innerWidth / 2 ? 'left:auto;right:0;' : '') : '' }, l.map((a) => btn(t('a_' + a), 'light', () => rcAct(a))), x.d === 'pc' && !x.adm ? h('p', { class: 'note' }, t('rcUac')) : null) : null),
     x.n > 1 ? btn('🖥 ' + t('rcMon'), 'light', () => cmd('rcMon'), { cls: 'small' }) : null, btn('☰ ' + t('rcPan'), rcst.hud ? 'orange' : 'light', () => { rcst.hud = !rcst.hud; hud.on = rcst.hud; renderCall(); }, { cls: 'small' }), btn(t('rcEnd'), 'red', () => cmd('rcLeave'), { cls: 'small' }), btn('▲', 'light', () => { rcst.bar = false; rcst.menu = false; renderCall(); }, { cls: 'small' }));
 }
 /** Подключиться к устройству, доступ к которому нам открыли: в разговоре — сразу, иначе через звонок, который там примется сам. */

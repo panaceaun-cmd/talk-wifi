@@ -168,6 +168,6 @@ input.grow, textarea.grow { flex: 1; }
 html:has(#callLayer .call) { overflow: hidden; }
 
 /* управление устройством собеседника */
-.rcbar { position: absolute; top: 0; left: 50%; transform: translateX(-50%); z-index: 5; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; padding: 5px 10px; max-width: 96vw; background: rgba(11,27,43,.92); color: #fff; border-radius: 0 0 14px 14px; font-size: 13px; } .rcbar.mini { opacity: .55; padding: 0 4px 4px; } .rcbar.mini:hover { opacity: 1; } .rcbar .menu { left: 0; right: auto; max-height: 80vh; overflow: auto; min-width: 230px; } .rcbar .menu .note { max-width: 260px; }
+.rcbar { cursor: move; user-select: none; position: absolute; top: 0; left: 50%; transform: translateX(-50%); z-index: 5; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; padding: 5px 10px; max-width: 96vw; background: rgba(11,27,43,.92); color: #fff; border-radius: 0 0 14px 14px; font-size: 13px; } .rcbar.mini { opacity: .55; padding: 0 4px 4px; } .rcbar.mini:hover { opacity: 1; } .rcbar .menu { left: 0; right: auto; max-height: 80vh; overflow: auto; min-width: 230px; } .rcbar .menu .note { max-width: 260px; }
 #callLayer .call.video.ctl.idle { cursor: default; } #callLayer .call.video.ctl .hud.top { display: none; } #callLayer .call.video.ctl #localVideo { display: none; } #callLayer .call.video.ctl .q.me { display: none; }
 .rcwarn { padding: 8px 12px; border-radius: 10px; background: #fff3cd; color: #5c3b00; border: 2px solid #f2b705; }
