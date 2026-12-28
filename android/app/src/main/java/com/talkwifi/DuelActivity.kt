@@ -4,14 +4,13 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.content.pm.PackageManager
 import android.graphics.Color
-import android.hardware.camera2.CameraCharacteristics
-import android.hardware.camera2.CameraManager
 import android.os.Build
 import android.os.Bundle
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.view.WindowManager
 import android.webkit.*
+import android.widget.FrameLayout
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.enableEdgeToEdge
@@ -24,7 +23,7 @@ import org.json.JSONObject
 
 /** Экран игры «AR Дуэль»: страница лежит внутри программы (assets/duel) и в интернет не ходит. Камера нужна только самой игре, картинка никуда не передаётся. */
 class DuelActivity : ComponentActivity() {
-    private val host = "appassets.androidplatform.net"; private var web: WebView? = null
+    private val host = "appassets.androidplatform.net"; private var web: WebView? = null; private var eye: DuelCam? = null; private var camUsed = false
     private val cam = registerForActivityResult(ActivityResultContracts.RequestPermission()) { load() }
     private fun load() { web?.loadUrl("https://$host/index.html" + if (BuildConfig.SHOTS) "?soft=1" else "") }
     private fun event(o: JSONObject) { web?.evaluateJavascript("window.lanEvent&&lanEvent($o)", null) }
@@ -40,10 +39,12 @@ class DuelActivity : ComponentActivity() {
         @JavascriptInterface fun ready() { runOnUiThread { Core.duel.ready { if (it.optString("e") == "gone") it.put("why", S[Core.lang]?.get(it.optString("why")) ?: ""); event(it) } } }
         @JavascriptInterface fun send(line: String) { runOnUiThread { Core.duel.send(line) } }
         @JavascriptInterface fun exit() { runOnUiThread { Core.duel.quit(); finish() } }
-        /** Самое большое приближение задней камеры, какое умеет телефон. */
-        @JavascriptInterface fun maxZoom(): Double = try {
-            val m = getSystemService(CAMERA_SERVICE) as CameraManager; m.cameraIdList.maxOfOrNull { id -> val c = m.getCameraCharacteristics(id); if (c[CameraCharacteristics.LENS_FACING] != CameraCharacteristics.LENS_FACING_BACK) 1f else maxOf(if (Build.VERSION.SDK_INT >= 30) c[CameraCharacteristics.CONTROL_ZOOM_RATIO_RANGE]?.upper ?: 1f else 1f, c[CameraCharacteristics.SCALER_AVAILABLE_MAX_DIGITAL_ZOOM] ?: 1f) }?.toDouble() ?: 1.0
-        } catch (e: Exception) { 1.0 }
+        /* Камера телефона с настоящим зумом: см. DuelCam. */
+        @JavascriptInterface fun cam() { runOnUiThread { camUsed = true; eye?.start() } }
+        @JavascriptInterface fun camState(): Int = eye?.state ?: -1
+        @JavascriptInterface fun camOff() { runOnUiThread { camUsed = false; eye?.stop() } }
+        @JavascriptInterface fun maxZoom(): Double = (eye?.max ?: 1f).toDouble()
+        @JavascriptInterface fun setZoom(z: Double): Double = (eye?.zoom(z.toFloat()) ?: 1f).toDouble()
         @JavascriptInterface fun micOff(): Boolean = Core.muted
         @JavascriptInterface fun mic(): Boolean { val off = !Core.muted; runOnUiThread { if (Core.muted != off) Core.toggleMute() }; return off }
         @JavascriptInterface fun vibrate(p: String) { runOnUiThread { buzz(p) } }
@@ -59,13 +60,14 @@ class DuelActivity : ComponentActivity() {
         enableEdgeToEdge(); window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); if (Build.VERSION.SDK_INT >= 28) window.attributes = window.attributes.apply { layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES }
         val w = try { WebView(this) } catch (e: Exception) { Core.duel.note = "duWeb"; Core.duel.quit(); finish(); return }; web = w
         if (BuildConfig.SHOTS) WebView.setWebContentsDebuggingEnabled(true)                     // только проверочная сборка: робот заглядывает внутрь игры
-        w.setBackgroundColor(Color.BLACK); w.settings.apply { javaScriptEnabled = true; domStorageEnabled = true; mediaPlaybackRequiresUserGesture = false; allowFileAccess = false; allowContentAccess = false }
+        w.setBackgroundColor(Color.TRANSPARENT); val e = DuelCam(this); eye = e; w.settings.apply { javaScriptEnabled = true; domStorageEnabled = true; mediaPlaybackRequiresUserGesture = false; allowFileAccess = false; allowContentAccess = false }
         w.addJavascriptInterface(Bridge(), "LAN")
         w.webViewClient = object : WebViewClient() {
             private fun none() = WebResourceResponse("text/plain", "utf-8", 404, "Not Found", emptyMap(), "".byteInputStream())
             override fun shouldInterceptRequest(v: WebView, r: WebResourceRequest): WebResourceResponse? {
                 if (r.url.scheme == "blob" || r.url.scheme == "data") return null; if (r.url.host != host) return none()                    // игре интернет не нужен
                 val n = r.url.path?.drop(1).orEmpty().ifEmpty { "index.html" }; if (n.contains("..")) return none()
+                if (n == "frame") return try { fun q(k: String) = r.url.getQueryParameter(k)!!.toFloat(); val b = eye?.square(q("x"), q("y"), q("s").coerceAtLeast(8f)); if (b == null) none() else WebResourceResponse("image/jpeg", null, 200, "OK", mapOf("Cache-Control" to "no-store"), b.inputStream()) } catch (e: Exception) { none() }
                 val mime = when (n.substringAfterLast('.')) { "js" -> "text/javascript"; "json" -> "application/json"; "wasm" -> "application/wasm"; "html" -> "text/html"; "webp" -> "image/webp"; "ogg" -> "audio/ogg"; else -> "application/octet-stream" }
                 return try { WebResourceResponse(mime, "utf-8", assets.open("duel/$n")) } catch (e: Exception) { none() }
             }
@@ -73,11 +75,13 @@ class DuelActivity : ComponentActivity() {
             override fun onRenderProcessGone(v: WebView, d: RenderProcessGoneDetail): Boolean { web = null; Core.duel.note = "duWeb"; Core.duel.quit(); finish(); return true }      // не хватило памяти: игра закрылась, разговор продолжается
         }
         w.webChromeClient = object : WebChromeClient() { override fun onPermissionRequest(r: PermissionRequest) { if (r.origin.host == host && PermissionRequest.RESOURCE_VIDEO_CAPTURE in r.resources) r.grant(arrayOf(PermissionRequest.RESOURCE_VIDEO_CAPTURE)) else r.deny() } }
-        setContentView(w); hideBars()
+        setContentView(FrameLayout(this).apply { setBackgroundColor(Color.BLACK); addView(e.view, FrameLayout.LayoutParams(-1, -1)); addView(w, FrameLayout.LayoutParams(-1, -1)) }); hideBars()
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) { override fun handleOnBackPressed() { val x = web; if (x == null) finish() else x.evaluateJavascript("window.onBack?onBack():false") { if (it != "true") { Core.duel.quit(); finish() } } } })
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) load() else cam.launch(Manifest.permission.CAMERA)
     }
     private fun hideBars() { WindowCompat.getInsetsController(window, window.decorView).apply { systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE; hide(WindowInsetsCompat.Type.systemBars()) } }
     override fun onWindowFocusChanged(f: Boolean) { super.onWindowFocusChanged(f); if (f) hideBars() }
-    override fun onDestroy() { web?.destroy(); web = null; if (isFinishing) Core.duel.quit(); super.onDestroy() }
+    override fun onStart() { super.onStart(); if (camUsed) eye?.start() }
+    override fun onStop() { eye?.stop(); super.onStop() }
+    override fun onDestroy() { eye?.stop(); eye = null; web?.destroy(); web = null; if (isFinishing) Core.duel.quit(); super.onDestroy() }
 }

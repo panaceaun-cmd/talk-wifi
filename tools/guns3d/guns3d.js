@@ -85,7 +85,7 @@ function plug() {
   try { v = new View(cv); } catch (e) { off(e.message || e); return; } cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); off('графика сброшена'); }); window.guns3d = 'on'; window.guns3dView = v; const arms = window.ARSENAL; if (arms) v.prep(arms.kit); else v.prep(['pistol', 'rifle']);
   drawGun = (now) => {
     const p = switchPose(now), t = reloadUntil ? Math.max(0, Math.min(1, 1 - (reloadUntil - now) / GUNS[reloadGun].reload)) : -1; seen = now; if (cv.style.display) { cv.style.display = ''; was = 0; } v.size(W, H, d);
-    try { v.frame({ now, gun, shown: p.gun || gun, drop: p.drop, reload: t, aiming, ammo: ammo[p.gun || gun], shotAt: lastShot, arms: window.ARSENAL, scoped: window.ARSENAL && ARSENAL.scoped, video: video.readyState > 1 ? video : null }); } catch (e) { off(e.message || e); return; }
+    try { v.frame({ now, gun, shown: p.gun || gun, drop: p.drop, reload: t, aiming, ammo: ammo[p.gun || gun], shotAt: lastShot, arms: window.ARSENAL, scoped: window.ARSENAL && ARSENAL.scoped, video: window.EYE ? window.CAMERA_STILL || null : video.readyState > 1 ? video : null }); } catch (e) { off(e.message || e); return; }
     // телефон не успевает: сначала меньше точек, потом прежний рисунок
     if (was && !window.GUNS3D_SOFT) { slow = now - was > 45 ? slow + 1 : Math.max(0, slow - 0.5); if (slow > 45) { slow = 0; if (d > 0.7) d = Math.max(0.6, d * 0.7); else off('телефон не успевает'); } } was = now;
   };

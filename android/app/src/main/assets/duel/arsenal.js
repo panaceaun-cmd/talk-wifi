@@ -50,14 +50,12 @@
   switchSound = () => { play('rack', .5, .2, 1.15); };
 
   /* ---------- зум камеры: сначала сама камера, остальное — увеличением кадра ---------- */
-  const hw = {track:null, base:1, max:1, now:1, busy:false, want:1};
-  function probe(){ const t = window.CAMERA_TRACK; if(!t || t === hw.seen) return; hw.seen = t; hw.track = null; hw.max = hw.now = 1; const c = t.getCapabilities ? t.getCapabilities() : {}, s = t.getSettings ? t.getSettings() : {}; if(c.zoom && c.zoom.max > c.zoom.min){ hw.track = t; hw.base = s.zoom > 0 ? s.zoom : Math.max(1, c.zoom.min); hw.max = Math.max(1, c.zoom.max/hw.base); } }
-  let told = 0; try{ told = LAN.maxZoom ? +LAN.maxZoom() || 0 : 0; }catch(e){}
-  function maxZoom(){ probe(); return clamp(Math.max(hw.max, told, 4), 4, 200); }
-  function pushHw(z){ hw.want = clamp(z, 1, hw.max); if(!hw.track || hw.busy || Math.abs(hw.want - hw.now) < .02) return; hw.busy = true; const go = hw.want; hw.track.applyConstraints({advanced:[{zoom:go*hw.base}]}).then(() => { hw.now = go; }, e => { console.warn('зум камеры: ' + e); hw.track = null; hw.max = 1; }).then(() => { hw.busy = false; look(); if(Math.abs(hw.want - hw.now) >= .02) pushHw(hw.want); }); }
+  const hw = {max:1, now:1};
+  function maxZoom(){ if(window.EYE) hw.max = clamp(+LAN.maxZoom() || 1, 1, 200); return hw.max >= 2 ? hw.max : 8; }
+  function pushHw(z){ if(!window.EYE) return; try{ hw.now = +LAN.setZoom(clamp(z, 1, maxZoom())) || 1; }catch(e){ hw.now = 1; } }
   const optic = () => !!GUNS[gun].optic, total = () => aiming ? (optic() ? zoom : ZOOM) : 1;
   function look(){ css = Math.max(1, total()/hw.now); video.style.transform = css > 1.001 ? 'scale(' + css + ')' : 'none'; }
-  applyAim = () => { pushHw(aiming && optic() ? zoom : 1); look(); $('aimBtn').classList.toggle('on', aiming); zb.classList.toggle('hidden', !(aiming && optic())); zoomLook(); };
+  applyAim = () => { pushHw(total()); look(); $('aimBtn').classList.toggle('on', aiming); zb.classList.toggle('hidden', !(aiming && optic())); zoomLook(); };
   function setZoom(z){ zoom = clamp(z, 1, maxZoom()); if(aiming && optic()){ pushHw(zoom); look(); } zoomLook(); } A.setZoom = setZoom;
   function zoomLook(){ const M = maxZoom(), p = Math.log(zoom)/Math.log(M), u = zb.querySelectorAll('u'), b = zb.querySelector('b'); u[0].textContent = '×' + Math.round(M); b.textContent = '×' + (zoom < 10 ? zoom.toFixed(1) : Math.round(zoom)); b.style.top = `calc(28px + (100% - 56px)*${1 - p})`; }
   const slide = e => { e.preventDefault(); const r = zb.getBoundingClientRect(); setZoom(Math.pow(maxZoom(), clamp(1 - (e.clientY - r.top - 28)/(r.height - 56), 0, 1))); };
@@ -67,6 +65,10 @@
   cv.addEventListener('pointerdown', e => { touch.set(e.pointerId, [e.clientX, e.clientY]); pinch = 0; }); ['pointerup','pointercancel'].forEach(n => addEventListener(n, e => { touch.delete(e.pointerId); pinch = 0; }));
   addEventListener('pointermove', e => { if(!touch.has(e.pointerId)) return; touch.set(e.pointerId, [e.clientX, e.clientY]); if(touch.size !== 2 || !aiming || !optic()) return; const [a, b] = [...touch.values()], d = hyp(a[0] - b[0], a[1] - b[1]); if(pinch) setZoom(zoom*Math.pow(d/pinch, 1.6)); pinch = d; });
   toScreen = ([x, y, w, h]) => { const s = Math.max(W/video.videoWidth, H/video.videoHeight)*css, ox = (W - video.videoWidth*s)/2, oy = (H - video.videoHeight*s)/2; return [ox + x*s, oy + y*s, w*s, h*s]; };
+  /* кадр для поиска человека: из камеры программы или из видео страницы */
+  const centre0 = detectCentre; detectCentre = async side => { if(!window.EYE) return centre0(side);
+    const x0 = (video.videoWidth - side)/2, y0 = (video.videoHeight - side)/2, a = await fetch(`frame?x=${x0.toFixed(1)}&y=${y0.toFixed(1)}&s=${side.toFixed(1)}&t=${performance.now()|0}`); if(!a.ok) throw new Error('нет кадра камеры');
+    const b = await createImageBitmap(await a.blob()); cropCanvas.getContext('2d').drawImage(b, 0, 0, 300, 300); b.close(); window.CAMERA_STILL = cropCanvas; const k = side/300; return (await limit(model.detect(cropCanvas, 6, .4), 15000)).filter(o => o.class === 'person').map(o => [x0 + o.bbox[0]*k, y0 + o.bbox[1]*k, o.bbox[2]*k, o.bbox[3]*k]); };
   detectLoop = async () => {
     try{ if(video.videoWidth && (!seenAt || !$('game').classList.contains('hidden'))){
       const started = performance.now(), side = Math.min(video.videoWidth, video.videoHeight)/css; let found = await detectCentre(side/nearScale);
@@ -195,7 +197,7 @@
     else if(m.t === 'dry'){ lastPing = Date.now(); if(m.round === round){ dryFoe = true; both(); } }
     else msg0(m);
   };
-  myInfo = () => ({t:'info', v:RULES, det:detectorName, ms:Math.round(detMs), sees:!!targetAt(W/2, H/2), z:[hw.max, maxZoom()], sn:!!sensor, g3:String(window.guns3d), au:ac ? Object.keys(snd).length : -1});
+  myInfo = () => ({t:'info', v:RULES, det:detectorName, ms:Math.round(detMs), sees:!!targetAt(W/2, H/2), z:[hw.max, maxZoom()], eye:window.EYE, sn:!!sensor, g3:String(window.guns3d), au:ac ? Object.keys(snd).length : -1});
   foeLine = () => { if(solo || !conn) return null; if(!foeInfo ? Date.now() - roundAt > 6000 : foeInfo.v !== RULES) return ['Разные версии игры: обновите Talk Wi-Fi на обоих телефонах', '#ff6a5e']; if(!foeInfo) return null; if(foeInfo.det === 'НЕ РАБОТАЕТ') return ['У противника не работает распознавание людей', '#ff6a5e']; return ['Противник: ' + (foeInfo.sees ? 'ЦЕЛИТСЯ В ВАС' : 'вас не видит в прицеле') + ' · ' + (foeInfo.ms/1000).toFixed(1) + ' с', foeInfo.sees ? '#ff6a5e' : '#ddd']; };
 
   /* ---------- прицелы и подсказки ---------- */

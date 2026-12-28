@@ -1,10 +1,19 @@
 'use strict';
-/* До запуска игры: просим у камеры управление зумом; телефон его не даёт — берём камеру как обычно. */
+/* До запуска игры: камеру даёт программа (DuelCam.kt) — с настоящим зумом телефона, картинка лежит под страницей.
+   Не вышло — берём камеру как обычная страница, приближение тогда увеличением кадра. */
+window.EYE = false;
 if(navigator.mediaDevices && navigator.mediaDevices.getUserMedia){
   const md = navigator.mediaDevices, gum = md.getUserMedia.bind(md);
   md.getUserMedia = async c => {
-    const v = c && c.video && typeof c.video === 'object' ? c.video : null; let s;
-    try{ s = await gum(v ? {...c, video:{...v, zoom:true}} : c); }catch(e){ if(!v) throw e; s = await gum(c); }
-    window.CAMERA_TRACK = s.getVideoTracks()[0] || null; return s;
+    if(window.LAN && LAN.cam && LAN.camState() >= 0){
+      LAN.cam(); for(let i = 0; i < 80 && LAN.camState() === 0; i++) await new Promise(r => setTimeout(r, 100));
+      if(LAN.camState() === 1){
+        const v = document.getElementById('cam'), own = (k, d) => Object.defineProperty(v, k, {configurable:true, ...d});
+        own('videoHeight', {get:() => 720}); own('videoWidth', {get:() => Math.round(720*innerWidth/innerHeight)}); own('readyState', {get:() => 4}); own('srcObject', {get:() => null, set(){}}); own('play', {value:async () => {}});
+        v.style.visibility = 'hidden'; document.documentElement.style.background = document.body.style.background = 'transparent'; window.EYE = true; return {getVideoTracks:() => []};
+      }
+      LAN.camOff();
+    }
+    return gum(c);
   };
 }
