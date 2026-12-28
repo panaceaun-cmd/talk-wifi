@@ -54,6 +54,8 @@ try:
         time.sleep(25)
     v = re.findall(r'versionName=\S+', sh(f'dumpsys package {P}')); print('версия:', v)
     if FROM: ok('ОБНОВИЛОСЬ КНОПКОЙ', v and v[0] != 'versionName=' + FROM); ok('после обновления работает само', svc())
+    sh('am start -W -n com.talkwifi/.MainActivity'); time.sleep(5); w = sh('dumpsys window windows'); w = w[w.find('com.talkwifi/com.talkwifi.MainActivity'):][:3000]; png = subprocess.run(['adb', 'exec-out', 'screencap', '-p'], capture_output=True, timeout=60).stdout      # запрещённый экран снимается сплошным чёрным: файл крошечный
+    ok('СКРИНШОТ РАЗРЕШЁН', bool(w) and 'SECURE' not in w and len(png) > 15000, '%d байт' % len(png))
     crash = [l for l in sh('logcat -d -b crash').splitlines() if 'talkwifi' in l.lower() or 'Exception' in l]; ok('нет падений', not crash, crash[:12])
     adb('reboot'); time.sleep(20); adb('wait-for-device'); 
     for _ in range(60):
