@@ -514,7 +514,7 @@ class MainActivity : ComponentActivity() {
         if (video && !callMin) {
             var hud by remember { mutableStateOf(true) }; var poke by remember { mutableIntStateOf(0) }; val touch = remember { booleanArrayOf(false, false) }      // палец на экране; идёт жест
             val voiced = remember { getSystemService(android.view.accessibility.AccessibilityManager::class.java)?.isTouchExplorationEnabled == true }          // экран читают вслух — ничего не прячем
-            val rcOn = c.rcOn() != null; LaunchedEffect(rcOn, RcView.panel) { if (rcOn) hud = RcView.panel }
+            val rcOn = c.rcOn() != null; LaunchedEffect(rcOn, RcView.panel) { hud = !rcOn || RcView.panel }
             val may = !rcOn && c.remoteVideos.isNotEmpty() && !c.scrOn && !c.busyUi && c.asks.isEmpty() && c.verifyQ.isEmpty() && !voiced
             LaunchedEffect(hud, poke, may) { if (hud && may) { do delay(c.hudMs) while (touch[0]); hud = false } }
             LaunchedEffect(may, rcOn) { if (!may && !rcOn) hud = true }
