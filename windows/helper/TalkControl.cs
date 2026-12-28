@@ -35,13 +35,14 @@ static class TalkControl {
       if (a.Length == 1 && a[0] == "--remove") { Remove(); return 0; }
       if (a.Length == 1 && a[0] == "--serve") return Serve();
       Say(Console.Out, "hi " + (admin ? "1" : "0")); Read(Console.In, Console.Out); return 0;
-    } catch (Exception e) { Console.Error.WriteLine(e.Message); return 1; } finally { Free(); }
+    } catch (Exception e) { Console.Error.WriteLine(e.Message); try { File.WriteAllText(Path.Combine(Path.GetTempPath(), "TalkControl-error.txt"), e.ToString()); } catch { } return 1; } finally { Free(); }
   }
   static void Say(TextWriter w, string s) { lock (gate) { try { w.WriteLine(s); w.Flush(); } catch { } } }
   static double Now() { return (DateTime.UtcNow - Epoch).TotalSeconds; }
 
   // ---- установка с правами администратора ----
-  static int Run(string f, string args) { using (Process p = Process.Start(new ProcessStartInfo(f, args) { UseShellExecute = false, CreateNoWindow = true })) { p.WaitForExit(30000); return p.HasExited ? p.ExitCode : 1; } }
+  static string said = "";
+  static int Run(string f, string args) { using (Process p = Process.Start(new ProcessStartInfo(f, args) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true })) { said = p.StandardError.ReadToEnd().Trim(); p.WaitForExit(30000); return p.HasExited ? p.ExitCode : 1; } }
   static int Install(string sid, string till, string hash) {
     if (!admin) return 5; new SecurityIdentifier(sid); long t = long.Parse(till); if (t > Now() + 31 * 86400 || hash.Length != 64) return 2; foreach (char c in hash) if (!Uri.IsHexDigit(c)) return 2;
     Run("schtasks.exe", "/End /TN " + TASK); Thread.Sleep(300); Directory.CreateDirectory(Dir); string exe = Path.Combine(Dir, "TalkControl.exe"), self = Process.GetCurrentProcess().MainModule.FileName;
@@ -51,7 +52,7 @@ static class TalkControl {
       + "<Principals><Principal id=\"A\"><UserId>" + sid + "</UserId><LogonType>InteractiveToken</LogonType><RunLevel>HighestAvailable</RunLevel></Principal></Principals>"
       + "<Settings><MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy><DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries><StopIfGoingOnBatteries>false</StopIfGoingOnBatteries><AllowStartOnDemand>true</AllowStartOnDemand><ExecutionTimeLimit>PT0S</ExecutionTimeLimit><Priority>4</Priority></Settings>"
       + "<Actions Context=\"A\"><Exec><Command>" + System.Security.SecurityElement.Escape(exe) + "</Command><Arguments>--serve</Arguments></Exec></Actions></Task>";
-    string tmp = Path.Combine(Dir, "task.xml"); File.WriteAllText(tmp, xml, Encoding.Unicode); int r = Run("schtasks.exe", "/Create /F /TN " + TASK + " /XML \"" + tmp + "\""); File.Delete(tmp); return r;
+    string tmp = Path.Combine(Dir, "task.xml"); File.WriteAllText(tmp, xml, Encoding.Unicode); int r = Run("schtasks.exe", "/Create /F /TN " + TASK + " /XML \"" + tmp + "\""); File.Delete(tmp); if (r != 0) throw new Exception("schtasks " + r + ": " + said); return 0;
   }
   static void Remove() {
     if (!admin) return; Run("schtasks.exe", "/Delete /F /TN " + TASK); try { File.Delete(Path.Combine(Dir, "grant.txt")); } catch { }

@@ -36,7 +36,7 @@ class Control {
     if (process.platform !== 'win32') return ''; const who = await run('whoami.exe', ['/user', '/fo', 'csv', '/nh']), sid = (/S-1-[\d-]+/.exec(who.out) || [])[0]; if (!sid || !fs.existsSync(this.exe)) return '';
     const secret = crypto.randomBytes(24).toString('hex'), hash = crypto.createHash('sha256').update(secret).digest('hex');
     const r = await run('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', `$ErrorActionPreference='Stop'; try { $p = Start-Process -FilePath ${q(this.exe)} -Verb RunAs -WindowStyle Hidden -Wait -PassThru -ArgumentList '--install','${sid}','${Math.floor(till / 1000)}','${hash}'; exit $p.ExitCode } catch { exit 99 }`], 180000);
-    return r.code === 0 ? secret : '';
+    this.code = r.code; return r.code === 0 ? secret : '';
   }
   /** Убрать помощника раньше срока. Прав администратора уже не нужно: он удаляет себя сам. */
   async remove(secret) { if (!secret || process.platform !== 'win32') return; const c = new Control(this.exe); c.gen = 1; if (await c._pipe(secret, 1)) { c.w.write('bye\n'); c.w.end(); } }

@@ -9,7 +9,7 @@ HERE="$(cd "$(dirname "$0")" && pwd)"; K="$HERE/../app/src/main/java/com/talkwif
 [ -d ap ] || { git clone -q --depth 1 --filter=blob:none --sparse https://github.com/Sable/android-platforms ap; git -C ap sparse-checkout set android-37; }
 rm -rf kt2 classes; mkdir kt2 classes; JAR=ap/android-37/android.jar
 javac -nowarn -d classes -cp $JAR $(find "$HERE/android-src" json/src/main/java -name '*.java')
-for f in Vq Fetch Wan Tun Phone Place Pipe Net LanLink Core Call Files Mesh Sealed Secure Ident Store Updater AudioRoute; do cp "$K/$f.kt" kt2/; done
+for f in Vq Fetch Wan Tun Phone Place Pipe Net LanLink Core Call Files Mesh Sealed Secure Ident Store Updater AudioRoute Remote; do cp "$K/$f.kt" kt2/; done
 python3 -I - "$K" <<'P'
 import sys,re
 K=sys.argv[1]
@@ -38,7 +38,7 @@ import org.json.JSONArray
 object Notifs { val log = java.util.concurrent.CopyOnWriteArrayList<String>(); fun init(c: Any) {}; fun s(k: String) = k; fun shadeHidden(a: Any) = true; fun message(a: Any, i: Int, t: String, x: String) = "$t: $x"; fun simple(a: Any, t: String, x: String) = "$t: $x"; fun ring(a: Any, t: String, x: String) = "RING $t"; fun post(c: Any, i: Int, n: String) { log.add(n) }; fun cancel(c: Any, i: Int) {} }
 class TalkService { fun refresh() {}; fun locks() {}; companion object { var instance: TalkService? = null } }
 fun <T> onUi(f: () -> T): T { val r = java.util.concurrent.CompletableFuture<T>(); Core.ui { try { r.complete(f()) } catch (e: Throwable) { r.completeExceptionally(e) } }; return r.get() }
-@Volatile var trR = ""
+@Volatile var trR = ""; val handsLog = java.util.concurrent.CopyOnWriteArrayList<String>(); @Volatile var handsOn = false
 fun main() {
   Core.init(android.app.Application()); val c = Core; System.getProperty("tw.wan").let { if (it == null) c.setInet(false) else Wan.servers = it.split(",") }; Files.ASK = 1500
   while (true) { val l = readLine() ?: break; val j = JSONObject(l); val o = JSONObject()
@@ -53,6 +53,18 @@ fun main() {
       "fetch" -> { Fetch.READ = 1500; Fetch.GIVEUP = j.optLong("give", 60000); val f = Fetch(java.io.File(j.getString("d")), j.getString("u"), j.optString("h").ifEmpty { null }, j.optString("i").ifEmpty { null }?.let { java.io.File(it) }, { true }) { a, b, w -> if (b > 0) System.out.println("P ${a * 100 / b} $w") }
           Thread { try { val r = f.run(); System.out.println("F ok ${r.length()} ${f.fetched} ${f.reused}") } catch (e: Exception) { System.out.println("F err ${e.message}") } }.start(); "ok" }
       "scr" -> { val u = Class.forName("sun.misc.Unsafe").getDeclaredField("theUnsafe").apply { isAccessible = true }.get(null) as sun.misc.Unsafe; c.startScreen(u.allocateInstance(android.content.Intent::class.java) as android.content.Intent); c.scrOn.toString() }
+      "rc" -> JSONObject().put("out", c.rc.offer?.addr ?: "").put("in", c.rc.inp?.let { it.addr + ":" + it.d + ":" + it.hours + ":" + it.err + ":" + it.left } ?: "").put("g", JSONObject(c.rc.grants.mapValues { it.value.till })).put("a", JSONObject(c.rc.access.mapValues { it.value.d })).put("ses", c.rc.ses ?: "").put("ctl", c.rc.ctl?.let { it.addr + ":" + it.d + ":" + it.n } ?: "").put("ask", c.rc.ask ?: "").put("note", c.rc.note).put("hands", handsLog.joinToString("|")).put("on", handsOn).toString()
+      "hands" -> { c.rc.hands = object : Hands { override fun begin(addr: String) { handsOn = true }; override fun input(l: JSONArray) { handsLog.add(l.toString()) }; override fun end() { handsOn = false }; override fun off() { c.rc.hands = null } }; "ok" }
+      "rcOffer" -> c.rc.propose(j.getString("a"), j.getString("p"), j.optInt("h", 24))
+      "rcChat" -> { c.rc.sendPass(); "ok" }
+      "rcEnter" -> { c.rc.enter(j.getString("p")); "ok" }
+      "rcScreen" -> { val u = Class.forName("sun.misc.Unsafe").getDeclaredField("theUnsafe").apply { isAccessible = true }.get(null) as sun.misc.Unsafe; c.rcScreen(u.allocateInstance(android.content.Intent::class.java) as android.content.Intent); c.scrOn.toString() }
+      "rcInput" -> { val a = j.getJSONArray("e"); c.rc.input(*(0 until a.length()).map { a.getJSONArray(it) }.toTypedArray()).toString() }
+      "rcStop" -> { c.rc.stop(true); "ok" }
+      "rcRevoke" -> { c.rc.revoke(j.getString("a")); "ok" }
+      "rcStart" -> { c.rcStart(j.getString("a")); "ok" }
+      "rcLeave" -> { c.rc.leave(); "ok" }
+      "rcReload" -> { val x = Remote(c); x.load(c.rc.dump()); x.dump() }
       "scrOff" -> { c.stopScreen(); c.scrOn.toString() }
       "rscr" -> c.remoteScr.size.toString()
       "qr" -> { c.qrShow(true); c.qrText() }

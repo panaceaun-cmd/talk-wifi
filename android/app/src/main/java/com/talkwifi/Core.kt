@@ -110,6 +110,20 @@ object Core {
     val remoteVideos = mutableStateMapOf<String, VideoTrack>()
     val remoteScr = mutableStateMapOf<String, Boolean>()       // собеседник показывает не камеру, а свой экран
     var scrOn by mutableStateOf(false); var scrErr by mutableStateOf(false); private var scr: ScreenShare? = null       // мой экран виден собеседнику
+    // ---- управление устройством: правила в Remote.kt ----
+    val rc = Remote(this); private var ringRc = false
+    internal fun rcSay(a: String, j: JSONObject) = sendToAddr(a, j)
+    internal fun rcSave() { prefs.edit().putString("rc", rc.dump()).apply() }
+    /** Прямой путь для мыши и касаний: рядом или канал через интернет. Через сервер и чужие устройства они не идут. */
+    internal fun rcWay(a: String): String? = fhost.way(a, false)
+    internal fun rcChunk(a: String, w: String, j: JSONObject) = fhost.chunk(a, w, j)
+    internal fun rcNote(a: String, k: String) { Notifs.post(app, 10, Notifs.simple(app, contacts[a]?.name ?: "Talk Wi-Fi", Notifs.s(k))) }
+    /** Подключиться к устройству, доступ к которому нам открыли. */
+    fun rcStart(a: String) { if (!rc.direct(a)) { rc.note = "rcfar"; return }; if (state == "talk" && gcall == null && peer == "m:$a") rc.go(a) else if (state == "idle") targetFor(a)?.let { ring(it, "v", true) } }
+    /** Согласие Android на показ экрана получено: показываем и включаем управление. */
+    fun rcScreen(data: android.content.Intent) { val a = rc.ask ?: return; rc.ask = null; if (scr == null) startScreen(data); if (scrOn) rc.session(a, true) }
+    /** Видео собеседника для маленького окна на моём экране. */
+    fun rcVideo(a: String): VideoTrack? = remoteVideos["m:$a"]
     var busyUi by mutableStateOf(false)                        // открыт список или системный вопрос: панель разговора не прятать
     var hudMs = 2000L
     val groups = mutableStateMapOf<String, Group>()
@@ -230,7 +244,7 @@ object Core {
         if (prefs.getString("ver", "") != BuildConfig.VERSION_NAME) { prefs.edit().putString("ver", BuildConfig.VERSION_NAME).remove("updgo").apply(); Updater.clean(a) }
         openGoogle?.let { google = it(a) }
         nick = prefs.getString("n", "") ?: ""; myAv = prefs.getString("av", "") ?: ""
-        relayOn = prefs.getBoolean("relay", true); receipts = prefs.getBoolean("rcp", true); theme = prefs.getString("theme", null) ?: "sky"; gOk = prefs.getBoolean("gok", false); trTo = prefs.getString("trto", null) ?: ""; myLang = prefs.getString("mylang", null) ?: ""; loadPin()
+        relayOn = prefs.getBoolean("relay", true); receipts = prefs.getBoolean("rcp", true); theme = prefs.getString("theme", null) ?: "sky"; gOk = prefs.getBoolean("gok", false); trTo = prefs.getString("trto", null) ?: ""; myLang = prefs.getString("mylang", null) ?: ""; loadPin(); rc.load(prefs.getString("rc", null))
         awakeOn = prefs.getBoolean("awake", true)
         inetOn = prefs.getBoolean("inet", true)
         myPhone = prefs.getString("phone", "") ?: ""
@@ -689,7 +703,7 @@ object Core {
         m.onJson = { addr, j -> ui { try { handle("m:$addr", j) } catch (e: Exception) { } } }
         m.onAudio = { addr, b -> onAudio(addr, b) }
         m.onChange = { tick++ }
-        m.onTick = { tun?.tick(); profTick(); qrTell(false); lookup(false); autoDial(); relayKb = m.relayedBytes / 1024; retryWipes(); pumpOutbox(); pipes.toMap().forEach { (a, p) -> if (p.pipe?.open == true && files?.busy(a) != true && now() - p.used > 120000) pipeEnd(a) } }
+        m.onTick = { tun?.tick(); profTick(); qrTell(false); lookup(false); autoDial(); relayKb = m.relayedBytes / 1024; retryWipes(); pumpOutbox(); rc.tick(); pipes.toMap().forEach { (a, p) -> if (p.pipe?.open == true && files?.busy(a) != true && now() - p.used > 120000) pipeEnd(a) } }
         n.onAuthed = { id, pub -> ui {
             val a = Ident.addr(pub); val e = n.encPubs[id]
             contacts[a]?.let { c -> if (e != null && c.ek != e) { contacts[a] = c.copy(ek = e); persist(); wan?.sync() } }   // обновить ключ шифрования знакомого устройства
@@ -904,7 +918,7 @@ object Core {
         return p
     }
     private val NEAR = setOf("fl", "gi", "gs", "gp", "gr", "gv")
-    private val FILE = setOf("fy", "fn", "fa", "fc", "fe", "fd", "fx")
+    private val FILE = setOf("fy", "fn", "fa", "fc", "fe", "fd", "fx", "rc")
     fun shutdown() {
         endCall(true); files?.let { savedFiles = it.save(); it.stop() }; tun?.stop(); tun = null; vpipes.values.toList().forEach { it.close() }; vpipes.clear(); pipes.keys.toList().forEach { pipeEnd(it) }; stopWan(); mesh?.stop(); net?.stop(); net = null; mesh = null; files = null; started = false; verifyQ.clear(); gws.clear(); gwSubs.clear(); tick++
         prefs.edit().putBoolean("auto", false).apply()
@@ -943,7 +957,7 @@ object Core {
                 addMsg(o, true, x, ex = ex)
             }
             o.startsWith("c:") -> {
-                val a = o.removePrefix("c:"); val j = JSONObject().put("t", "chat").put("x", x).ex()
+                val a = o.removePrefix("c:"); val j = JSONObject().put("t", "chat").put("x", x).ex(); rc.mark(a, x)?.let { j.put("rk", it) }
                 deliver(a, j)?.let { mid -> addMsg(o, true, x, mid, ex = ex) }
             }
             else -> { n.send(o, JSONObject().put("t", "chat").put("x", x).ex()); addMsg(keyFor(o) ?: return, true, x, ex = ex) }
@@ -1057,7 +1071,7 @@ object Core {
         speaker = mm != "a" && !AudioRoute.headset(app); AudioRoute.enter(app, speaker); TalkService.instance?.refresh()
     }
     fun endCall(notify: Boolean) {
-        val n = net
+        val n = net; rc.over()
         calls.values.forEach { it.quiet() }
         if (notify && n != null) {
             val g = gcall
@@ -1085,6 +1099,7 @@ object Core {
     }
     /** Идущий разговор становится групповым: соединения не рвутся, меняется только «комната». */
     private fun toGroup(gid: String) {
+        rc.over()                                                 // управление бывает только вдвоём
         val g = groups[gid] ?: return; val old = gcall
         gcall = gid; myTs = SecureRandom().nextLong(); peer = null; had = true
         if (old != null) { gj.remove(old); if (groups[old]?.tmp == true) groups.remove(old) }
@@ -1169,11 +1184,11 @@ object Core {
         memberAddrs(g).forEach { if (reach(it) >= 0) sendToAddr(it, msg) }
         if (!relay) link(gid)
     }
-    fun ring(id0: String, m0: String) {
+    fun ring(id0: String, m0: String, ctl: Boolean = false) {
         val id = cid(id0); val a = id.removePrefix("m:"); callRelay = isFar(a); val m = if (callRelay && m0 == "v") "a" else m0
         peer = id; mode = m; state = "ringing"; peerBusy = false; lost.clear(); main.removeCallbacks(callLoop); main.postDelayed(callLoop, 1000)
         curRec = CallRec(keyFor(id) ?: titleFor(id), titleFor(id), "out", m, now())
-        csend(id, JSONObject().put("t", "ring").put("m", m).apply { if (!callRelay) put("w", 1) })
+        csend(id, JSONObject().put("t", "ring").put("m", m).apply { if (!callRelay) put("w", 1); if (ctl) put("rc", 1) })
         val at = curRec!!.t
         main.postDelayed({ if (state == "ringing" && peer == id && curRec?.t == at) endCall(true) }, 50000)     // не отвечают
     }
@@ -1192,7 +1207,7 @@ object Core {
         if (gid != null) joinGroup(gid, ringMode, ringRelay)
         else {
             csend(id, JSONObject().put("t", "yes")); peer = id
-            callRelay = ringRelay; startMedia(ringMode, callRelay)
+            callRelay = ringRelay; startMedia(ringMode, callRelay); if (ringRc && !callRelay) rc.ask = id.removePrefix("m:"); ringRc = false      // собеседник подключается по открытому доступу
             if (callRelay) { newCall(id, false, true); val a = id.removePrefix("m:"); if (isGw(a)) sayFar(a) }
         }
     }
@@ -1234,7 +1249,7 @@ object Core {
         if (!speaker && !AudioRoute.headset(app)) toggleSpeaker()
     }
     fun stopScreen() {
-        val s = scr ?: return; scr = null; scrOn = false; calls.values.forEach { it.setCam(outTrack()) }; tellCam(); s.stop(); if (sndHas) calls.values.forEach { it.voiceRate(null) }; sndHas = false; micSet(); TalkService.instance?.refresh()
+        val s = scr ?: return; scr = null; scrOn = false; if (rc.ses != null) rc.stop(false); calls.values.forEach { it.setCam(outTrack()) }; tellCam(); s.stop(); if (sndHas) calls.values.forEach { it.voiceRate(null) }; sndHas = false; micSet(); TalkService.instance?.refresh()
     }
     fun ptt(on: Boolean) { talking = on; micSet(); voice?.muted = !on }
     fun toggleMute() { muted = !muted; micSet(); voice?.muted = muted }
@@ -1310,9 +1325,9 @@ object Core {
                 val gid = m.optString("g").takeIf { it.isNotEmpty() }
                 var title: String? = null; var text = ""
                 if (gid == null) {
-                    ringMode = mm; ringFrom = cid; peer = cid; ringGid = null; ringRelay = id.startsWith("m:") && (!m.has("w") || (a != null && isFar(a))); title = titleFor(id)
+                    ringRc = m.has("rc") && a != null && rc.auto(a); ringMode = if (ringRc) "a" else mm; ringFrom = cid; peer = cid; ringGid = null; ringRelay = id.startsWith("m:") && (!m.has("w") || (a != null && isFar(a))); title = titleFor(id)
                     curRec = CallRec(keyFor(id) ?: title, title, "miss", mm, now())
-                    text = Notifs.s(when (mm) { "w" -> "inw"; "v" -> "inv"; else -> "in" })
+                    text = Notifs.s(if (ringRc) "rcin" else when (mm) { "w" -> "inw"; "v" -> "inv"; else -> "in" })
                 } else {
                     val g = groups[gid]; val rl = m.optBoolean("r")
                     if (g != null && a != null && g.members.any { it.addr == a } && (rl || g.tmp || m.has("w") || !id.startsWith("m:"))) {
@@ -1365,7 +1380,8 @@ object Core {
             "gl" -> { val gid = m.getString("gid"); gj[gid]?.remove(cid)
                 if (ringGid == gid && ringFrom == cid && groups[gid]?.tmp == true) missRing()
                 else if (gcall == gid) { if (a != null) { vparts.remove(a); voice?.drop(a) }; dropCall(cid); alone() } }
-            "chat" -> keyFor(id)?.let { if (a != null) quietTy(it, a); addMsg(it, false, m.getString("x").take(2000), ex = extra(m, a ?: "")) }
+            "chat" -> keyFor(id)?.let { if (a != null) quietTy(it, a); addMsg(it, false, m.getString("x").take(2000), ex = extra(m, a ?: "")); if (a != null) rc.onChat(a, m.optJSONObject("rk")) }
+            "rc" -> if (a != null) rc.on(a, m)
             "rd" -> if (a != null) onRead(a, m)
             "ty" -> if (a != null) onTyping(a, m)
             "tq", "tr" -> if (a != null) onTr(a, m)
