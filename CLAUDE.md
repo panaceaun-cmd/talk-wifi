@@ -30,6 +30,7 @@
 
 ## Сообщения, перевод, темы, PIN, окошко, звук экрана, экран в видеоразговоре
 - Windows: `renderer/msgs.js`, `controller.js`; Android: `ChatUi.kt`, `VoiceMsg.kt`, `GoogleTr.kt`, `ScreenSound.kt`, `Core.kt`. Протокол — раздел 8а. Проверки: `windows/test/chat_test.js`, `windows/test/e2e_msgs.js`, `android/jvmtest/chat.js`, эмулятор — `[msgs]` (`.github/device/msgs.js`).
+- Игра «AR Дуэль» (проект владельца, исходник — его `index.html`, здесь не править: класть новую версию через `tools/duel.py`): протокол — раздел 8в. Проверки: `android/jvmtest/duel.js`, `windows/test/duel_web.js`, эмулятор — `[rc]`. Ключ подписи AR Duel и пароль из его `build.sh` в репозиторий не класть.
 - Управление устройством: протокол — раздел 8б (там же список файлов). Проверки: `windows/test/rc_test.js`, `windows/test/e2e_rc.js`, `android/jvmtest/rc.js`, эмулятор — `[rc]`, настоящая Windows с помощником — `[ctl]`. Правило: просить доступ нельзя, предлагает только хозяин; ввод — только напрямую; UAC не обходить.
 - Перевод только средствами Google на телефоне (решение владельца), без ключей. Распознавание записи — Android 13+; компьютер и старый телефон просят телефон собеседника.
 - Видеоразговор: экран не гаснет сам (`Core.screen`, Windows — `prevent-display-sleep`), гаснет только при накрытии датчика (просьба владельца 26.12.2026).
