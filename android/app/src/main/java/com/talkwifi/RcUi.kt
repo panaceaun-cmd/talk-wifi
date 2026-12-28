@@ -29,6 +29,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -112,9 +113,11 @@ fun BoxScope.RcBar(t: Map<String, String>) {
     val c = Core; val x = c.rcOn() ?: return; val v = RcView; var sure by remember { mutableStateOf("") }; val pc = x.d == "pc"
     @Composable fun B(s: String, on: Boolean = false, kind: GKind = GKind.Light, f: () -> Unit) = GButton(f, kind = if (on) GKind.Orange else kind, contentPadding = PaddingValues(9.dp, 6.dp)) { Text(s, fontSize = 12.sp, maxLines = 1, softWrap = false) }
     fun act(a: String) { v.menu = false; when (a) { "win" -> key(91); "tab" -> key(164, 9); "reboot", "reset" -> sure = a; else -> c.rc.input(ev("a", a)) } }
-    var area by remember { mutableStateOf(IntSize.Zero) }; var me by remember { mutableStateOf(IntSize.Zero) }
+    var area by remember { mutableStateOf(IntSize.Zero) }; var me by remember { mutableStateOf(IntSize.Zero) }; val at = remember { arrayOfNulls<androidx.compose.ui.layout.LayoutCoordinates>(1) }
     fun fit(p: Offset) = Offset(p.x.coerceIn(-maxOf(0, area.width - me.width) / 2f, maxOf(0, area.width - me.width) / 2f), p.y.coerceIn(0f, maxOf(0, area.height - me.height).toFloat()))      // за край экрана не уезжает, в том числе после поворота
-    Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(bottom = if (v.kb) 112.dp else 0.dp).onSizeChanged { area = it }) { Column(Modifier.align(Alignment.TopCenter).offset { fit(v.pos).round() }.onSizeChanged { me = it }.pointerInput(Unit) { detectDragGestures(onDragStart = { v.pos = fit(v.pos) }) { e, d -> e.consume(); v.pos = fit(v.pos + d) } }, horizontalAlignment = Alignment.CenterHorizontally) {
+    Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(bottom = if (v.kb) 112.dp else 0.dp).onSizeChanged { area = it }) { Column(Modifier.align(Alignment.TopCenter).offset { fit(v.pos).round() }.onSizeChanged { me = it }.onGloballyPositioned { at[0] = it }.pointerInput(Unit) {      // считаем от экрана, а не от самого меню: оно ведь едет вместе с пальцем
+            var from = Offset.Zero; var was = Offset.Zero; fun abs(p: Offset) = at[0]?.takeIf { it.isAttached }?.localToRoot(p) ?: p
+            detectDragGestures(onDragStart = { from = abs(it); was = fit(v.pos) }) { e, _ -> e.consume(); v.pos = fit(was + abs(e.position) - from) } }, horizontalAlignment = Alignment.CenterHorizontally) {
         if (!v.bar) RcMouse(t, pc) { v.bar = true } else Column(Modifier.clip(RoundedCornerShape(14.dp)).background(Color(0xEB0B1B2B)).padding(6.dp)) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 B(t["rcEnd"]!!, kind = GKind.Red) { c.rc.leave() }; B(t["rcMenu"]!!, v.menu) { v.menu = !v.menu }; B(t["rcKb"]!!, v.kb) { v.kb = !v.kb }; B(t["rcZoom"]!!, v.zoom) { v.zoom = !v.zoom }; if (x.n > 1) B(t["rcMon"]!!) { c.rc.mon() }; B(t["rcPan"]!!, v.panel) { v.panel = !v.panel }; B("▲") { v.bar = false; v.menu = false }
