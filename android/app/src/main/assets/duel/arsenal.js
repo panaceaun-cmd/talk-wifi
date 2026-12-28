@@ -64,16 +64,17 @@
   const touch = new Map(); let pinch = 0;
   cv.addEventListener('pointerdown', e => { touch.set(e.pointerId, [e.clientX, e.clientY]); pinch = 0; }); ['pointerup','pointercancel'].forEach(n => addEventListener(n, e => { touch.delete(e.pointerId); pinch = 0; }));
   addEventListener('pointermove', e => { if(!touch.has(e.pointerId)) return; touch.set(e.pointerId, [e.clientX, e.clientY]); if(touch.size !== 2 || !aiming || !optic()) return; const [a, b] = [...touch.values()], d = hyp(a[0] - b[0], a[1] - b[1]); if(pinch) setZoom(zoom*Math.pow(d/pinch, 1.6)); pinch = d; });
-  toScreen = ([x, y, w, h]) => { const s = Math.max(W/video.videoWidth, H/video.videoHeight)*css, ox = (W - video.videoWidth*s)/2, oy = (H - video.videoHeight*s)/2; return [ox + x*s, oy + y*s, w*s, h*s]; };
+  let hwSeen = 1;                                                             // при каком зуме камеры найдены люди
+  toScreen = ([x, y, w, h]) => { const s = Math.max(W/video.videoWidth, H/video.videoHeight)*css*hw.now/hwSeen, ox = (W - video.videoWidth*s)/2, oy = (H - video.videoHeight*s)/2; return [ox + x*s, oy + y*s, w*s, h*s]; };
   /* кадр для поиска человека: из камеры программы или из видео страницы */
   const centre0 = detectCentre; detectCentre = async side => { if(!window.EYE) return centre0(side);
     const x0 = (video.videoWidth - side)/2, y0 = (video.videoHeight - side)/2, a = await fetch(`frame?x=${x0.toFixed(1)}&y=${y0.toFixed(1)}&s=${side.toFixed(1)}&t=${performance.now()|0}`); if(!a.ok) throw new Error('нет кадра камеры');
     const b = await createImageBitmap(await a.blob()); cropCanvas.getContext('2d').drawImage(b, 0, 0, 300, 300); b.close(); window.CAMERA_STILL = cropCanvas; const k = side/300; return (await limit(model.detect(cropCanvas, 6, .4), 15000)).filter(o => o.class === 'person').map(o => [x0 + o.bbox[0]*k, y0 + o.bbox[1]*k, o.bbox[2]*k, o.bbox[3]*k]); };
   detectLoop = async () => {
     try{ if(video.videoWidth && (!seenAt || !$('game').classList.contains('hidden'))){
-      const started = performance.now(), side = Math.min(video.videoWidth, video.videoHeight)/css; let found = await detectCentre(side/nearScale);
+      const started = performance.now(), z0 = hw.now, side = Math.min(video.videoWidth, video.videoHeight)/css; let found = await detectCentre(side/nearScale);
       if(!found.some(underCentre)){ const other = nearScale === 1 ? 2.4 : 1, more = await detectCentre(side/other); if(more.some(underCentre)) nearScale = other; found = found.concat(more); }
-      people = found; seenAt = performance.now(); detMs = seenAt - started; detectFails = 0; track(); } }
+      people = found; hwSeen = z0; seenAt = performance.now(); detMs = seenAt - started; detectFails = 0; track(); } }
     catch(e){ console.warn(e); if(++detectFails >= 3 && detectorMode < DETECTORS.length - 1){ detectFails = 0; detectorName = 'переключаюсь'; try{ model = await loadDetector(detectorMode + 1); }catch(err){ console.warn(err); } } }
     setTimeout(detectLoop, 60);
   };
