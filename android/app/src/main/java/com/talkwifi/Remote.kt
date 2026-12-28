@@ -70,6 +70,10 @@ class Remote(private val c: Core) {
         say(a, "s") { put("on", 0); if (hold) put("e", "own") }; c.stopScreen()
     }
 
+    /** Хозяин не согласился показать экран. */
+    fun refuse() { val a = ask ?: return; ask = null; say(a, "s") { put("on", 0).put("e", "own") } }
+    fun noHands(a: String) { ask = null; say(a, "s") { put("on", 0).put("e", "acc") } }
+
     // ---- тот, кому открыли доступ ----
     fun enter(p: String) { val i = inp ?: return; if (i.wait > 0 || p.isBlank()) return; inp = i.copy(wait = now(), err = ""); if (!say(i.addr, "p") { put("id", i.id).put("p", p.trim().take(64)) }) inp = i.copy(wait = 0, err = "off") }
     fun decline() { val i = inp ?: return; inp = null; say(i.addr, "x") { put("id", i.id) } }

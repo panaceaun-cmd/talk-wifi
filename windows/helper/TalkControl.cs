@@ -48,7 +48,8 @@ static class TalkControl {
     SecurityIdentifier adm = new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null); InheritanceFlags inh = InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit; DirectorySecurity d = new DirectorySecurity(); d.SetAccessRuleProtection(true, false); d.SetOwner(adm);
     foreach (WellKnownSidType w in new WellKnownSidType[] { WellKnownSidType.BuiltinAdministratorsSid, WellKnownSidType.LocalSystemSid }) d.AddAccessRule(new FileSystemAccessRule(new SecurityIdentifier(w, null), FileSystemRights.FullControl, inh, PropagationFlags.None, AccessControlType.Allow));
     d.AddAccessRule(new FileSystemAccessRule(new SecurityIdentifier(WellKnownSidType.BuiltinUsersSid, null), FileSystemRights.ReadAndExecute, inh, PropagationFlags.None, AccessControlType.Allow));
-    if (Directory.Exists(Dir)) { if ((new DirectoryInfo(Dir).Attributes & FileAttributes.ReparsePoint) != 0) Directory.Delete(Dir); else Directory.Delete(Dir, true); } Directory.CreateDirectory(Dir, d); Directory.SetAccessControl(Dir, d);
+    for (int i = 0; Directory.Exists(Dir); i++) try { if ((new DirectoryInfo(Dir).Attributes & FileAttributes.ReparsePoint) != 0) Directory.Delete(Dir); else Directory.Delete(Dir, true); } catch (Exception) { if (i > 15) throw; Thread.Sleep(300); }
+    Directory.CreateDirectory(Dir, d); Directory.SetAccessControl(Dir, d);
   }
   static int Install(string sid, string till, string hash) {
     if (!admin) return 5; new SecurityIdentifier(sid); long t = long.Parse(till); if (t > Now() + 31 * 86400 || hash.Length != 64) return 2; foreach (char c in hash) if (!Uri.IsHexDigit(c)) return 2;

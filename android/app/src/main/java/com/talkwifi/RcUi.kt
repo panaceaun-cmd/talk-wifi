@@ -1,0 +1,203 @@
+package com.talkwifi
+
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import org.json.JSONArray
+
+/* Управление устройством: окна «открыть доступ» и «введите пароль», касания поверх экрана собеседника, клавиатура. Правила — в Remote.kt. */
+internal val S3 = mapOf(
+    "ru" to mapOf("rcGive" to "Дать управление", "rcCtl" to "Управлять", "rcT" to "Полный доступ к этому телефону", "rcQ" to "Вы точно хотите открыть полный доступ к своему устройству? Придумайте пароль, который должен ввести собеседник, или нажмите «Отмена».", "rcWho" to "Доступ получит",
+        "rcWarn" to "⚠ Он сможет делать на этом телефоне почти всё то же, что и вы: открывать программы, переписку и банк. Давайте доступ только тому, кого знаете лично. Сотрудники банка, полиции и «техподдержки» о таком не просят никогда.",
+        "rcPass" to "Придумайте пароль (от 4 знаков)", "rcRnd" to "🎲 Случайный", "rcFor" to "Доступ на:", "rch1" to "1 час", "rch3" to "3 часа", "rch12" to "12 часов", "rch24" to "1 сутки", "rch72" to "3 суток", "rch168" to "7 суток", "rcOpen" to "Открыть доступ",
+        "rcTill" to "В этот срок пароль больше не нужен. Но показ экрана Android каждый раз спрашивает у вас: нажмите «Начать».", "rcWait" to "ждём, пока введёт пароль", "rcSend" to "💬 Отправить пароль в чат", "rcSent" to "✅ Пароль отправлен в чат. У собеседника он введётся сам.", "rcSay" to "Скажите пароль голосом или отправьте в чат этого разговора: там он введётся сам.", "rcOld" to "Если у собеседника ничего не появилось, ему нужно обновить программу.", "rcTries" to "Осталось попыток",
+        "rcInT" to "Вам предлагают доступ к устройству", "rcInQ" to "предлагает вам полный доступ к своему устройству. Введите пароль, который пришлёт хозяин устройства.", "rcInA" to "Если он отправит пароль в чат, пароль введётся сам.", "rcInP" to "Пароль от хозяина устройства", "rcIn" to "Подключиться", "rcNo" to "Отказаться", "rcChk" to "Проверяем пароль…", "rcE_bad" to "Неверный пароль.", "rcE_off" to "Собеседник не отвечает. Попробуйте ещё раз.",
+        "rcEr_bad" to "Не получилось: собеседник должен быть у вас в контактах и на прямой связи.", "rcEr_ses" to "Пока вашим телефоном управляют, новый доступ открыть нельзя.", "rcEr_off" to "Собеседник не в сети.", "rcHas" to "У собеседника уже есть доступ до", "rcOn" to "Включить управление", "rcRev" to "Отозвать", "rcTo" to "до", "rcA" to "администратор", "rcCtlNow" to "управляет этим телефоном", "rcOff" to "⛔ Отключить", "rcMic" to "Микрофон",
+        "rcEnd" to "Закончить", "rcPan" to "☰ Панель", "rcMenu" to "⚙ Действия", "rcMon" to "🖥 Монитор", "rcKb" to "⌨", "rcZoom" to "🔍", "rcUac" to "Без прав администратора: когда Windows спросит подтверждение, «Да» должен нажать хозяин.", "rcTap" to "Касание — щелчок, долгое — правая кнопка, ведите пальцем — тянуть, два пальца — прокрутка.", "rcType" to "Печатайте: текст сразу уходит собеседнику",
+        "a_apps" to "🗑 Удалить программы", "a_pick" to "📦 Запустить установщик…", "a_explorer" to "📁 Проводник", "a_settings" to "⚙ Параметры Windows", "a_taskmgr" to "📊 Диспетчер задач", "a_cmd" to "⌨ Командная строка", "a_devmgr" to "🔌 Диспетчер устройств", "a_win" to "⊞ Пуск", "a_tab" to "🔀 Alt+Tab", "a_reboot" to "🔁 Перезагрузить", "a_reset" to "♻ Переустановить Windows…", "a_back" to "◀ Назад", "a_home" to "● Домой", "a_recent" to "▢ Недавние", "a_shade" to "▽ Шторка",
+        "rcRbQ" to "Перезагрузить компьютер собеседника? Несохранённое пропадёт. Когда он войдёт в Windows, программа запустится сама, и можно будет снова нажать «Управлять».", "rcRsQ" to "Откроется мастер Windows «Вернуть компьютер в исходное состояние». После переустановки Talk Wi-Fi на том компьютере не будет: первую настройку Windows и установку программы должен сделать человек рядом с ним. Открыть?",
+        "rcAccT" to "Включите службу управления", "rcAccQ" to "Чтобы собеседник мог нажимать на вашем экране, включите в настройках Android службу «Talk Wi-Fi: управление этим телефоном». Она касается экрана за собеседника и только пока идёт управление; содержимое экрана не собирает и не передаёт. Когда доступа ни у кого не останется, она выключится сама.", "rcAcc1" to "Если пункт серый: откройте сведения о программе, нажмите ⋮ вверху справа и выберите «Разрешить ограниченные настройки».", "rcAccA" to "1. Сведения о программе", "rcAccB" to "2. Открыть спец. возможности", "rcAccOk" to "✅ Служба включена",
+        "rcown" to "Хозяин отключил управление.", "rcctl" to "На компьютере собеседника не запустился помощник управления. Возможно, его заблокировал антивирус.", "rcacc" to "На телефоне собеседника не включена служба управления.", "rcend" to "Предложение доступа отменено.", "rcno" to "Собеседник отказался от доступа.", "rcfive" to "5 неверных паролей: предложение отменено.", "rcfar" to "Управлять можно только при прямой связи.",
+        "rcList" to "Доступ к устройствам", "rcMine" to "Моим телефоном могут управлять", "rcNone" to "Никто. Открыть доступ можно только во время разговора кнопкой «Дать управление».", "rcTheirs" to "Мне открыли доступ", "rcForget" to "Убрать"),
+    "en" to mapOf("rcGive" to "Give control", "rcCtl" to "Control", "rcT" to "Full access to this phone", "rcQ" to "Do you really want to open full access to your device? Make up a password for the other person to enter, or press Cancel.", "rcWho" to "Access goes to",
+        "rcWarn" to "⚠ They will be able to do almost everything you can on this phone: open apps, chats and banking. Give access only to someone you know personally. Banks, police and \"tech support\" never ask for this.",
+        "rcPass" to "Make up a password (4+ characters)", "rcRnd" to "🎲 Random", "rcFor" to "Access for:", "rch1" to "1 hour", "rch3" to "3 hours", "rch12" to "12 hours", "rch24" to "1 day", "rch72" to "3 days", "rch168" to "7 days", "rcOpen" to "Open access",
+        "rcTill" to "During this time no password is needed. Android still asks you about screen sharing every time: press Start.", "rcWait" to "waiting for the password", "rcSend" to "💬 Send password to chat", "rcSent" to "✅ Password sent to chat. It will be entered automatically.", "rcSay" to "Say the password or send it to the chat of this call: there it is entered automatically.", "rcOld" to "If nothing appeared on the other side, their app needs an update.", "rcTries" to "Attempts left",
+        "rcInT" to "You are offered access to a device", "rcInQ" to "offers you full access to their device. Enter the password the owner sends you.", "rcInA" to "If they send it to the chat, it is entered automatically.", "rcInP" to "Password from the owner", "rcIn" to "Connect", "rcNo" to "Decline", "rcChk" to "Checking the password…", "rcE_bad" to "Wrong password.", "rcE_off" to "The other person is not answering. Try again.",
+        "rcEr_bad" to "Did not work: the other person must be in your contacts and directly connected.", "rcEr_ses" to "You cannot open new access while your phone is being controlled.", "rcEr_off" to "The other person is offline.", "rcHas" to "They already have access until", "rcOn" to "Start control", "rcRev" to "Revoke", "rcTo" to "until", "rcA" to "administrator", "rcCtlNow" to "is controlling this phone", "rcOff" to "⛔ Disconnect", "rcMic" to "Mic",
+        "rcEnd" to "Finish", "rcPan" to "☰ Panel", "rcMenu" to "⚙ Actions", "rcMon" to "🖥 Monitor", "rcKb" to "⌨", "rcZoom" to "🔍", "rcUac" to "No administrator rights: when Windows asks for confirmation, the owner must press Yes.", "rcTap" to "Tap to click, hold for right click, drag with one finger, scroll with two.", "rcType" to "Type: the text goes to the other device at once",
+        "a_apps" to "🗑 Uninstall programs", "a_pick" to "📦 Run an installer…", "a_explorer" to "📁 File Explorer", "a_settings" to "⚙ Windows Settings", "a_taskmgr" to "📊 Task Manager", "a_cmd" to "⌨ Command Prompt", "a_devmgr" to "🔌 Device Manager", "a_win" to "⊞ Start", "a_tab" to "🔀 Alt+Tab", "a_reboot" to "🔁 Restart", "a_reset" to "♻ Reinstall Windows…", "a_back" to "◀ Back", "a_home" to "● Home", "a_recent" to "▢ Recents", "a_shade" to "▽ Shade",
+        "rcRbQ" to "Restart the other computer? Unsaved work will be lost. When they sign in to Windows, the app starts by itself and you can press Control again.", "rcRsQ" to "The Windows \"Reset this PC\" wizard will open. After reinstalling, Talk Wi-Fi will be gone from that computer: someone next to it must do the first Windows setup and install the app. Open it?",
+        "rcAccT" to "Turn on the control service", "rcAccQ" to "For the other person to tap on your screen, turn on \"Talk Wi-Fi: control of this phone\" in Android accessibility settings. It taps for them only while control is on; it does not collect or send what is on the screen. When nobody has access, it turns itself off.", "rcAcc1" to "If the item is grey: open app info, press ⋮ at the top right and choose Allow restricted settings.", "rcAccA" to "1. App info", "rcAccB" to "2. Open accessibility", "rcAccOk" to "✅ Service is on",
+        "rcown" to "The owner turned control off.", "rcctl" to "The control helper did not start on the other computer. An antivirus may have blocked it.", "rcacc" to "The control service is not turned on on the other phone.", "rcend" to "The access offer was cancelled.", "rcno" to "The other person declined access.", "rcfive" to "5 wrong passwords: the offer is cancelled.", "rcfar" to "Control needs a direct connection.",
+        "rcList" to "Device access", "rcMine" to "Who can control my phone", "rcNone" to "Nobody. Access can only be opened during a call with the Give control button.", "rcTheirs" to "Devices opened to me", "rcForget" to "Remove"))
+
+private fun ev(vararg x: Any) = JSONArray(x.toList())
+private fun till(ms: Long) = java.text.SimpleDateFormat("d MMM, HH:mm", if (Core.lang == "ru") java.util.Locale("ru") else java.util.Locale.ENGLISH).format(java.util.Date(ms))
+/** Состояние экрана управления. */
+object RcView { var panel by mutableStateOf(false); var zoom by mutableStateOf(false); var kb by mutableStateOf(false); var menu by mutableStateOf(false); var bar by mutableStateOf(true); var give by mutableStateOf<String?>(null); fun reset() { panel = false; zoom = false; kb = false; menu = false; bar = true } }
+
+/** Касания поверх экрана собеседника. at переводит точку окна в точку его экрана (0…1) с учётом увеличения. */
+@Composable
+fun RcTouch(ph: Boolean, at: (Offset) -> Offset?) {
+    val rc = Core.rc; val hap = LocalHapticFeedback.current; val f by rememberUpdatedState(at)
+    Box(Modifier.fillMaxSize().semantics { contentDescription = "rc-touch" }.pointerInput(ph) {
+        awaitEachGesture {
+            val d = awaitFirstDown(requireUnconsumed = false); d.consume(); val p0 = f(d.position); val t0 = d.uptimeMillis; val slop = viewConfiguration.touchSlop; var last = p0
+            if (ph) {
+                val path = ArrayList<JSONArray>(); fun add(p: Offset?, t: Long) { if (p != null && path.size < 400) path.add(JSONArray(listOf(p.x.toDouble(), p.y.toDouble(), t))) }; add(p0, 0)
+                while (true) { val e = awaitPointerEvent(); val c = e.changes.firstOrNull { it.id == d.id } ?: break; e.changes.forEach { it.consume() }; if (c.position != c.previousPosition) add(f(c.position), c.uptimeMillis - t0); if (!c.pressed) { last = f(c.position) ?: last; add(last, maxOf(1, c.uptimeMillis - t0)); break } }
+                if (p0 != null && path.isNotEmpty()) rc.input(ev("p", JSONArray(path.toList()))); return@awaitEachGesture
+            }
+            var mode = 0; var y = 0f; var moved = Offset.Zero                         // 0 ждём, 1 тянем, 2 прокрутка, 3 правая кнопка уже нажата
+            while (true) {
+                val left = if (mode == 0) 480 - (android.os.SystemClock.uptimeMillis() - t0) else Long.MAX_VALUE
+                val e = if (mode == 0) (if (left <= 0) null else withTimeoutOrNull(left) { awaitPointerEvent() }) else awaitPointerEvent()
+                if (e == null) { mode = 3; if (p0 != null) { hap.performHapticFeedback(HapticFeedbackType.LongPress); rc.input(ev("m", p0.x.toDouble(), p0.y.toDouble()), ev("d", 2), ev("u", 2)) }; continue }
+                val n = e.changes.count { it.pressed }; e.changes.forEach { it.consume() }; val pan = e.calculatePan(); moved += pan
+                if (mode == 0 && n >= 2) { mode = 2; p0?.let { rc.input(ev("m", it.x.toDouble(), it.y.toDouble())) } }
+                if (mode == 0 && moved.getDistance() > slop && p0 != null) { mode = 1; rc.input(ev("m", p0.x.toDouble(), p0.y.toDouble()), ev("d", 0)) }
+                val pos = e.changes.firstOrNull { it.id == d.id }?.let { f(it.position) }
+                if (mode == 1 && pos != null) { last = pos; rc.input(ev("m", pos.x.toDouble(), pos.y.toDouble())) }
+                if (mode == 2) { y += pan.y / density * 3; if (kotlin.math.abs(y) >= 30) { rc.input(ev("w", y.toInt())); y = 0f } }
+                if (n == 0) { if (mode == 1) rc.input(ev("u", 0)) else if (mode == 0 && p0 != null) rc.input(ev("m", p0.x.toDouble(), p0.y.toDouble()), ev("d", 0), ev("u", 0)); break }
+            }
+        }
+    })
+}
+private fun key(vararg k: Int) { val l = k.map { ev("k", it, 1) } + k.reversed().map { ev("k", it, 0) }; Core.rc.input(*l.toTypedArray()) }
+
+/** Полоса управления сверху; ▲ сворачивает её. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun BoxScope.RcBar(t: Map<String, String>) {
+    val c = Core; val x = c.rcOn() ?: return; val v = RcView; var sure by remember { mutableStateOf("") }; val pc = x.d == "pc"
+    @Composable fun B(s: String, on: Boolean = false, kind: GKind = GKind.Light, f: () -> Unit) = GButton(f, kind = if (on) GKind.Orange else kind, contentPadding = PaddingValues(9.dp, 6.dp)) { Text(s, fontSize = 12.sp, maxLines = 1, softWrap = false) }
+    fun act(a: String) { v.menu = false; when (a) { "win" -> key(91); "tab" -> key(164, 9); "reboot", "reset" -> sure = a; else -> c.rc.input(ev("a", a)) } }
+    Column(Modifier.align(Alignment.TopCenter).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)), horizontalAlignment = Alignment.CenterHorizontally) {
+        if (!v.bar) B("🖱 ▼") { v.bar = true } else Column(Modifier.clip(RoundedCornerShape(bottomStart = 14.dp, bottomEnd = 14.dp)).background(Color(0xEB0B1B2B)).padding(6.dp)) {
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+                B(t["rcEnd"]!!, kind = GKind.Red) { c.rc.leave() }; B(t["rcMenu"]!!, v.menu) { v.menu = !v.menu }; B(t["rcKb"]!!, v.kb) { v.kb = !v.kb }; B(t["rcZoom"]!!, v.zoom) { v.zoom = !v.zoom }; if (x.n > 1) B(t["rcMon"]!!) { c.rc.mon() }; B(t["rcPan"]!!, v.panel) { v.panel = !v.panel }; B("▲") { v.bar = false; v.menu = false }
+            }
+            Text("🖱 " + c.nameOf(x.addr) + " · " + t["rcTo"] + " " + till(x.till) + (if (x.adm) " · " + t["rcA"] else ""), color = Color.White, fontSize = 11.sp, maxLines = 1)
+            if (v.menu) Column(Modifier.heightIn(max = 330.dp).verticalScroll(rememberScrollState())) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) { (if (pc) listOf("apps", "pick", "explorer", "settings", "taskmgr", "cmd", "devmgr", "win", "tab", "reboot") + (if (x.adm) listOf("reset") else emptyList()) else listOf("back", "home", "recent", "shade")).forEach { a -> B(t["a_$a"]!!) { act(a) } } }
+                if (pc) Text(t["rcTap"]!! + (if (!x.adm) "\n" + t["rcUac"] else ""), Modifier.padding(4.dp), color = Color(0xFFD5E6F5), fontSize = 11.sp, lineHeight = 14.sp)
+            }
+        }
+    }
+    if (v.kb) RcKeys(t, pc)
+    if (sure.isNotEmpty()) AlertDialog(onDismissRequest = { sure = "" }, title = { Text(t["a_$sure"]!!) }, text = { Text(t[if (sure == "reset") "rcRsQ" else "rcRbQ"]!!) }, confirmButton = { GButton({ c.rc.input(ev("a", sure)); sure = "" }, kind = GKind.Red) { Text(t["yes"]!!) } }, dismissButton = { GButton({ sure = "" }, kind = GKind.Light) { Text(t["cancel"]!!) } })
+}
+/** Клавиатура: сравниваем поле с тем, что уже отправлено, и досылаем разницу — так работают и подсказки, и ввод жестом. */
+@Composable
+private fun BoxScope.RcKeys(t: Map<String, String>, pc: Boolean) {
+    val rc = Core.rc; var s by remember { mutableStateOf("") }
+    fun del(n: Int) { repeat(n) { if (pc) key(8) else rc.input(ev("a", "del")) } }; fun enter() { if (pc) key(13) else rc.input(ev("a", "enter")); s = "" }
+    @Composable fun K(l: String, f: () -> Unit) = GButton(f, kind = GKind.Light, contentPadding = PaddingValues(10.dp, 6.dp)) { Text(l, fontSize = 12.sp, maxLines = 1, softWrap = false) }
+    Column(Modifier.align(Alignment.BottomCenter).imePadding().fillMaxWidth().background(MaterialTheme.colorScheme.background).padding(6.dp)) {
+        Row(Modifier.horizontalScroll(rememberScrollState()).padding(bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            K("⌫") { if (s.isNotEmpty()) s = s.dropLast(1); del(1) }; K("Enter") { enter() }
+            if (pc) { K("Esc") { key(27) }; K("Tab") { key(9) }; K("Del") { key(46) }; K("←") { key(37) }; K("↑") { key(38) }; K("↓") { key(40) }; K("→") { key(39) }; K("Ctrl+A") { key(162, 65) }; K("Ctrl+C") { key(162, 67) }; K("Ctrl+V") { key(162, 86) }; K("Ctrl+Z") { key(162, 90) }; K("Alt+F4") { key(164, 115) }; K("F5") { key(116) } }
+        }
+        OutlinedTextField(s, { x -> val y = x.replace("\n", ""); val n = s.commonPrefixWith(y).length; del(s.length - n); if (y.length > n) rc.input(ev("t", y.substring(n))); s = y; if (x.contains('\n')) enter() }, Modifier.fillMaxWidth().semantics { contentDescription = "rc-keys" }, placeholder = { Text(t["rcType"]!!, fontSize = 12.sp) }, singleLine = true,
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, imeAction = ImeAction.Send), keyboardActions = KeyboardActions(onSend = { enter() }))
+    }
+}
+
+/** Кнопки в разговоре: «Дать управление» и, если нам открыли доступ, «Управлять». */
+@Composable
+fun RcTools(t: Map<String, String>) {
+    val c = Core; val a = c.peer?.removePrefix("m:") ?: return; if (c.gcall != null || c.state != "talk" || c.contacts[a]?.implicit != false || !c.canCam()) return
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (c.rc.may(a) != null && c.rc.ctl == null && !c.scrOn) GButton({ c.rcStart(a) }, Modifier.weight(1f), contentPadding = PaddingValues(8.dp, 9.dp)) { Text("🖱 " + t["rcCtl"], maxLines = 1, fontSize = 13.sp) }
+        if (c.rc.ses == null && c.rc.ctl == null) GButton({ RcView.give = a }, Modifier.weight(1f), kind = GKind.Light, contentPadding = PaddingValues(8.dp, 9.dp)) { Text("🖱 " + t["rcGive"], maxLines = 1, fontSize = 13.sp) }
+    }
+}
+/** В переписке: подключиться к устройству, доступ к которому открыт. */
+@Composable
+fun RcChatButton(t: Map<String, String>, a: String) { val c = Core; val x = c.rc.may(a) ?: return; GButton({ c.rcStart(a) }, Modifier.fillMaxWidth().padding(vertical = 3.dp), enabled = c.state == "idle" && c.canTalk(a)) { Text("🖱 " + t["rcCtl"] + " · " + t["rcTo"] + " " + till(x.till)) } }
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun RcDialogs(t: Map<String, String>) {
+    val c = Core; val rc = c.rc; val ctx = LocalContext.current
+    LaunchedEffect(rc.note) { if (rc.note.isNotEmpty()) { t[rc.note]?.let { toast(ctx, it) }; rc.note = "" } }
+    LaunchedEffect(c.rcOn() == null) { RcView.reset() }; LaunchedEffect(c.state) { if (c.state != "talk") RcView.give = null }
+    val hold = RcView.give != null || rc.inp != null || rc.offer != null; LaunchedEffect(hold) { c.busyUi = hold }
+    // доступ открыт — Android спрашивает хозяина о показе экрана (каждый раз; обойти это нельзя и не нужно)
+    val go = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r -> c.busyUi = false; val d = r.data; if (r.resultCode == android.app.Activity.RESULT_OK && d != null) { c.rcScreen(d); if (rc.ses != null) (ctx as? android.app.Activity)?.moveTaskToBack(true) } else rc.refuse() }
+    val askNow = rc.ask != null && c.appVisible && c.canCam()
+    LaunchedEffect(rc.ask, askNow, c.resumeTick) { val a = rc.ask ?: return@LaunchedEffect; if (!askNow) { if (!c.appVisible) c.rcNote(a, "rcask"); return@LaunchedEffect }; if (rc.hands == null) { rc.noHands(a); RcView.give = a; return@LaunchedEffect }
+        if (c.scrOn) { rc.session(a, true); return@LaunchedEffect }
+        try { c.busyUi = true; c.busyOut = System.currentTimeMillis(); val mp = ctx.getSystemService(android.media.projection.MediaProjectionManager::class.java); go.launch(if (Build.VERSION.SDK_INT >= 34) mp.createScreenCaptureIntent(android.media.projection.MediaProjectionConfig.createConfigForDefaultDisplay()) else mp.createScreenCaptureIntent()) } catch (e: Exception) { c.busyUi = false; rc.refuse() } }
+
+    rc.inp?.let { i -> var p by remember(i.id) { mutableStateOf("") }
+        AlertDialog(onDismissRequest = {}, modifier = Modifier.imePadding(), title = { Text("🖱 " + t["rcInT"]) }, text = { Column(Modifier.verticalScroll(rememberScrollState())) {
+            Text(c.nameOf(i.addr) + " " + t["rcInQ"]); Text(t["rcFor"] + " " + t["rch${i.hours}"] + ". " + t["rcInA"], Modifier.padding(vertical = 6.dp), style = MaterialTheme.typography.bodySmall)
+            OutlinedTextField(p, { p = it.take(64) }, enabled = i.wait == 0L, singleLine = true, label = { Text(t["rcInP"]!!) }, modifier = Modifier.fillMaxWidth().semantics { contentDescription = "rc-pass" }, keyboardActions = KeyboardActions(onDone = { rc.enter(p); p = "" }))
+            if (i.wait > 0) Text("⏳ " + t["rcChk"]) else if (i.err.isNotEmpty()) Text(t["rcE_" + i.err] + (if (i.err == "bad") " " + t["rcTries"] + ": " + i.left else ""), color = MaterialTheme.colorScheme.error)
+        } }, confirmButton = { GButton({ rc.enter(p); p = "" }, enabled = i.wait == 0L && p.isNotBlank()) { Text(t["rcIn"]!!) } }, dismissButton = { GButton({ rc.decline() }, kind = GKind.Light) { Text(t["rcNo"]!!) } })
+    }
+    rc.offer?.let { o ->
+        AlertDialog(onDismissRequest = {}, title = { Text("🖱 " + c.nameOf(o.addr) + ": " + t["rcWait"]) }, text = { Column { Text(t[if (o.sent) "rcSent" else "rcSay"]!!); if (o.n > 0) Text(t["rcTries"] + ": " + (Remote.TRIES - o.n), color = MaterialTheme.colorScheme.error); Text(t["rcOld"]!!, Modifier.padding(top = 6.dp), style = MaterialTheme.typography.bodySmall) } },
+            confirmButton = { if (!o.sent) GButton({ rc.sendPass() }) { Text(t["rcSend"]!!) } }, dismissButton = { GButton({ rc.cancel() }, kind = GKind.Light) { Text(t["cancel"]!!) } })
+        return
+    }
+    val a = RcView.give ?: return; val shut = { RcView.give = null }
+    if (!rc.handsOn) {
+        AlertDialog(onDismissRequest = shut, title = { Text("🖱 " + t["rcAccT"]) }, text = { Column(Modifier.verticalScroll(rememberScrollState())) { Text(t["rcAccQ"]!!); if (Build.VERSION.SDK_INT >= 33) { Text(t["rcAcc1"]!!, Modifier.padding(vertical = 8.dp), style = MaterialTheme.typography.bodySmall)
+            GButton({ c.busyOut = System.currentTimeMillis(); try { ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + ctx.packageName))) } catch (e: Exception) { } }, Modifier.fillMaxWidth(), kind = GKind.Light) { Text(t["rcAccA"]!!) } } } },
+            confirmButton = { GButton({ c.busyOut = System.currentTimeMillis(); try { ctx.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) } catch (e: Exception) { } }) { Text(t["rcAccB"]!!) } }, dismissButton = { GButton(shut, kind = GKind.Light) { Text(t["cancel"]!!) } }); return
+    }
+    rc.grant(a)?.let { g -> AlertDialog(onDismissRequest = shut, title = { Text("🖱 " + c.nameOf(a)) }, text = { Text(t["rcHas"] + " " + till(g.till)) }, confirmButton = { GButton({ shut(); rc.ask = a }) { Text(t["rcOn"]!!) } }, dismissButton = { GButton({ rc.revoke(a); shut() }, kind = GKind.Red) { Text(t["rcRev"]!!) } }); return }
+    var p by remember(a) { mutableStateOf("") }; var h by remember(a) { mutableIntStateOf(24) }; var err by remember(a) { mutableStateOf("") }
+    AlertDialog(onDismissRequest = shut, modifier = Modifier.imePadding(), title = { Text("🖱 " + t["rcT"]) }, text = { Column(Modifier.verticalScroll(rememberScrollState())) {
+        Text(t["rcQ"]!!, fontWeight = FontWeight.Bold); Text(t["rcWho"] + ": " + c.nameOf(a), Modifier.padding(vertical = 4.dp))
+        Text(t["rcWarn"]!!, Modifier.clip(RoundedCornerShape(10.dp)).background(Color(0xFFFFF3CD)).border(2.dp, Color(0xFFF2B705), RoundedCornerShape(10.dp)).padding(8.dp), color = Color(0xFF5C3B00), fontSize = 13.sp, lineHeight = 17.sp)
+        OutlinedTextField(p, { p = it.take(64) }, singleLine = true, label = { Text(t["rcPass"]!!) }, modifier = Modifier.fillMaxWidth().padding(top = 6.dp).semantics { contentDescription = "rc-new" }); GButton({ p = (100000 + java.security.SecureRandom().nextInt(900000)).toString() }, Modifier.padding(top = 4.dp), kind = GKind.Light, contentPadding = PaddingValues(10.dp, 6.dp)) { Text(t["rcRnd"]!!) }
+        Text(t["rcFor"]!!, Modifier.padding(top = 6.dp)); FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) { Remote.HOURS.forEach { n -> FilterChip(h == n, { h = n }, { Text(t["rch$n"]!!) }) } }
+        Text(t["rcTill"]!!, style = MaterialTheme.typography.bodySmall); if (err.isNotEmpty()) Text(t["rcEr_$err"] ?: err, color = MaterialTheme.colorScheme.error)
+    } }, confirmButton = { GButton({ err = rc.propose(a, p, h); if (err.isEmpty()) shut() }, enabled = p.trim().length >= 4) { Text(t["rcOpen"]!!) } }, dismissButton = { GButton(shut, kind = GKind.Light) { Text(t["cancel"]!!) } })
+}
+/** «Ещё»: кому открыт доступ и кто открыл нам. */
+@Composable
+fun RcCard(t: Map<String, String>) { val c = Core; c.tick; Column(Modifier.fillMaxWidth().panel().padding(12.dp)) {
+    @Composable fun R(s: String, b: String, k: GKind, f: () -> Unit) = Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) { Text(s, Modifier.weight(1f)); GButton(f, kind = k, contentPadding = PaddingValues(10.dp, 6.dp)) { Text(b, fontSize = 13.sp) } }
+    Text("🖱 " + t["rcList"], style = MaterialTheme.typography.titleSmall); val g = c.rc.grants.keys.toList().mapNotNull { a -> c.rc.grant(a)?.let { a to it } }
+    Text(t["rcMine"]!!, Modifier.padding(top = 4.dp), fontWeight = FontWeight.Bold); if (g.isEmpty()) Text(t["rcNone"]!!, style = MaterialTheme.typography.bodySmall); g.forEach { (a, x) -> R(c.nameOf(a) + " · " + t["rcTo"] + " " + till(x.till), t["rcRev"]!!, GKind.Red) { c.rc.revoke(a) } }
+    val l = c.rc.access.keys.toList().mapNotNull { a -> c.rc.may(a)?.let { a to it } }; if (l.isNotEmpty()) Text(t["rcTheirs"]!!, Modifier.padding(top = 4.dp), fontWeight = FontWeight.Bold); l.forEach { (a, _) -> R(c.nameOf(a), t["rcForget"]!!, GKind.Light) { c.rc.forget(a) }; RcChatButton(t, a) }
+} }

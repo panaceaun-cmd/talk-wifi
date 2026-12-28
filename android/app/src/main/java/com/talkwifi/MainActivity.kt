@@ -69,7 +69,7 @@ import org.webrtc.RendererCommon
 import org.webrtc.SurfaceViewRenderer
 import org.webrtc.VideoTrack
 
-internal val S: Map<String, Map<String, String>> by lazy { S1.mapValues { (l, m) -> m + S2[l]!! } }
+internal val S: Map<String, Map<String, String>> by lazy { S1.mapValues { (l, m) -> m + S2[l]!! + S3[l]!! } }
 private val S1 = mapOf(
     "ru" to mapOf(
         "scrShow" to "Показать экран", "scrStop" to "Не показывать экран", "scrNow" to "Собеседник видит ваш экран. Откройте то, что хотите показать.", "scrBad" to "Не удалось показать экран. Попробуйте ещё раз.",
@@ -417,7 +417,7 @@ class MainActivity : ComponentActivity() {
     }
     // ---- маленькое окно поверх других программ ----
     private val canPip by lazy { Build.VERSION.SDK_INT >= 26 && packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE) }
-    private fun pipReady() = canPip && Core.state == "talk" && Core.remoteVideos.isNotEmpty() && !Core.busyUi
+    private fun pipReady() = canPip && Core.state == "talk" && Core.remoteVideos.isNotEmpty() && !Core.busyUi && Core.rc.ses == null && Core.rc.ask == null
     @androidx.annotation.RequiresApi(26)
     private fun pipParams(auto: Boolean): android.app.PictureInPictureParams { val a = Core.people().firstOrNull { Core.remoteVideos.containsKey("m:$it") }; val tall = a == null || Core.remoteScr["m:$a"] != true && Core.vtall
         return android.app.PictureInPictureParams.Builder().setAspectRatio(if (tall) android.util.Rational(9, 16) else android.util.Rational(16, 9)).apply { if (Build.VERSION.SDK_INT >= 31) { setAutoEnterEnabled(auto); setSeamlessResizeEnabled(false) } }.build() }
@@ -514,26 +514,28 @@ class MainActivity : ComponentActivity() {
         if (video && !callMin) {
             var hud by remember { mutableStateOf(true) }; var poke by remember { mutableIntStateOf(0) }; val touch = remember { booleanArrayOf(false, false) }      // палец на экране; идёт жест
             val voiced = remember { getSystemService(android.view.accessibility.AccessibilityManager::class.java)?.isTouchExplorationEnabled == true }          // экран читают вслух — ничего не прячем
-            val may = c.remoteVideos.isNotEmpty() && !c.scrOn && !c.busyUi && c.asks.isEmpty() && c.verifyQ.isEmpty() && !voiced
+            val rcOn = c.rcOn() != null; LaunchedEffect(rcOn, RcView.panel) { if (rcOn) hud = RcView.panel }
+            val may = !rcOn && c.remoteVideos.isNotEmpty() && !c.scrOn && !c.busyUi && c.asks.isEmpty() && c.verifyQ.isEmpty() && !voiced
             LaunchedEffect(hud, poke, may) { if (hud && may) { do delay(c.hudMs) while (touch[0]); hud = false } }
-            LaunchedEffect(may) { if (!may) hud = true }
+            LaunchedEffect(may, rcOn) { if (!may && !rcOn) hud = true }
             val bars = remember { androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).apply { systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE } }
             LaunchedEffect(hud) { val x = androidx.core.view.WindowInsetsCompat.Type.systemBars(); if (hud) bars.show(x) else bars.hide(x) }
             DisposableEffect(Unit) { onDispose { bars.show(androidx.core.view.WindowInsetsCompat.Type.systemBars()) } }
             Box(Modifier.fillMaxSize().background(Color.Black).pointerInput(Unit) {
                 awaitPointerEventScope { while (true) {
                     val d = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial).changes.any { it.pressed }
-                    if (d && !touch[0]) touch[1] = false; if (!d && touch[0] && !touch[1]) hud = true; touch[0] = d; if (hud) poke++
+                    if (d && !touch[0]) touch[1] = false; if (!d && touch[0] && !touch[1] && c.rcOn() == null) hud = true; touch[0] = d; if (hud) poke++
                 } }
             }) {
                 var topH by remember { mutableIntStateOf(0) }; val dens = androidx.compose.ui.platform.LocalDensity.current
                 VideoGrid(hud, with(dens) { topH.toDp() }) { touch[1] = true; if (may) hud = false }
                 Column(Modifier.fillMaxWidth().align(Alignment.TopCenter)) {
                     Box(Modifier.fillMaxWidth().onSizeChanged { topH = it.height }) { if (hud) Box(Modifier.background(Color(0xD90B1B2B)).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))) { LinkBar(t, true) } }
-                    if (!c.scrOn) c.localVideo?.let { lv -> key(lv) { VideoView(lv, true, true, Modifier.align(Alignment.End).padding(8.dp).size(84.dp, 112.dp)) } }
+                    if (!c.scrOn && !rcOn) c.localVideo?.let { lv -> key(lv) { VideoView(lv, true, true, Modifier.align(Alignment.End).padding(8.dp).size(84.dp, 112.dp)) } }
                 }
                 if (hud) Column(Modifier.fillMaxWidth().align(Alignment.BottomCenter).background(MaterialTheme.colorScheme.background.copy(alpha = 0.88f)).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)).padding(horizontal = 10.dp, vertical = 6.dp).verticalScroll(rememberScrollState())) {
                     if (c.remoteVideos.keys.any { c.remoteScr[it] != true }) ColorBar(t); CallPanel(t, true, true, share) { callMin = true } }
+                RcBar(t)
             }
         }
         else Column(Modifier.safeDrawingPadding().fillMaxSize()) {
@@ -722,6 +724,7 @@ val page = c.started && c.open == null                    // вкладки: в�
                                     }
                                     Text(t["awakeinfo"]!!, style = MaterialTheme.typography.bodySmall)
                                 } }
+                                item { RcCard(t) }
                                 item { LookCard(t) }
                                 item { LockCard(t) }
                                 item { ChatCard(t) }
@@ -802,6 +805,7 @@ val page = c.started && c.open == null                    // вкладки: в�
                             if (isG && g != null) c.ringGroup(g, m) else if (isC) c.targetFor(addr ?: "")?.let { c.ring(it, m) } else c.ring(id, m)
                         }, 40.dp, online && c.state == "idle")
                     }
+                    if (isC && addr != null) RcChatButton(t, addr)
                     LazyColumn(Modifier.weight(1f), state = ls) {
                         val all = msgs.toList()
                         items(all.size) { i -> val msg = all[i]
@@ -853,7 +857,7 @@ val page = c.started && c.open == null                    // вкладки: в�
         c.callFail?.let { (nm, why) -> AlertDialog(onDismissRequest = { c.callFail = null }, title = { Text("📞 $nm") }, text = { Text(t[why]!!) }, confirmButton = { GButton({ c.callFail = null }) { Text("OK") } }) }
         c.added?.let { (nm, at) -> LaunchedEffect(at) { addDlg = false; android.widget.Toast.makeText(ctx, "✅ $nm — ${t["addedBoth"]}", android.widget.Toast.LENGTH_LONG).show(); c.added = null } }
         if (prof) ProfileDialog(t) { prof = false }
-        GoogleDialog(t)
+        GoogleDialog(t); RcDialogs(t)
         c.verifyQ.firstOrNull()?.let { (vid, name, digits) ->
             AlertDialog(onDismissRequest = {}, title = { Text(t["vt"]!!) },
                 text = { Column { Text(name); if (vid in c.dups) Text(t["vdup"]!!, style = MaterialTheme.typography.bodySmall); Text(t["vq"]!!); Text(digits, style = MaterialTheme.typography.headlineLarge)
@@ -1042,6 +1046,7 @@ fun CallButtons(t: Map<String, String>, share: (() -> Unit)? = null) {
         }
         val act = ctx as? MainActivity; val pipOk = act != null && share != null && c.remoteVideos.isNotEmpty() && Build.VERSION.SDK_INT >= 26 && ctx.packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)
         if (share != null && c.canCam()) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { Tool(c.scrOn, "🖥 " + t[if (c.scrOn) "scrStop" else "scrShow"]!!, Modifier.weight(1.1f)) { share() }; if (pipOk) Tool(false, "📌 " + t["pip"]!!, Modifier.weight(1f)) { act!!.goPip() } }
+        if (share != null) RcTools(t)
     }
     if (add) {
         @Suppress("UNUSED_VARIABLE") val tk = c.tick

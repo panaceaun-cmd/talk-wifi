@@ -122,6 +122,8 @@ object Core {
     fun rcStart(a: String) { if (!rc.direct(a)) { rc.note = "rcfar"; return }; if (state == "talk" && gcall == null && peer == "m:$a") rc.go(a) else if (state == "idle") targetFor(a)?.let { ring(it, "v", true) } }
     /** Согласие Android на показ экрана получено: показываем и включаем управление. */
     fun rcScreen(data: android.content.Intent) { val a = rc.ask ?: return; rc.ask = null; if (scr == null) startScreen(data); if (scrOn) rc.session(a, true) }
+    /** Мы сейчас управляем устройством собеседника: его экран виден, касания уходят ему. */
+    fun rcOn(): RcCtl? = rc.ctl?.takeIf { state == "talk" && gcall == null && peer == "m:${it.addr}" && remoteScr["m:${it.addr}"] == true && remoteVideos.containsKey("m:${it.addr}") }
     /** Видео собеседника для маленького окна на моём экране. */
     fun rcVideo(a: String): VideoTrack? = remoteVideos["m:$a"]
     var busyUi by mutableStateOf(false)                        // открыт список или системный вопрос: панель разговора не прятать

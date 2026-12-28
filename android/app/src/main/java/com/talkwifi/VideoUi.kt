@@ -107,6 +107,7 @@ fun RemoteVideo(track: VideoTrack, scr: Boolean, many: Boolean, hud: Boolean, to
                 }
             }
         })
+        Core.rcOn()?.let { x -> if (scr && !many && !RcView.zoom) RcTouch(x.d == "ph") { p -> if (z.box.width == 0 || z.fw == 0) null else Offset(((p.x / z.box.width - 0.5f) / s + ox) * z.cx + 0.5f, ((p.y / z.box.height - 0.5f) / s + oy) * z.cy + 0.5f).takeIf { it.x in 0f..1f && it.y in 0f..1f } } }
         if (hud && z.s > 0f && z.fit > 0f) Text("🔍 ${(s / z.fit * 100).roundToInt()}% ✖", Modifier.align(Alignment.TopStart).padding(start = 10.dp, top = top + 8.dp).clip(CircleShape).background(Color(0xCC14304A)).clickable { z.reset() }.padding(horizontal = 12.dp, vertical = 6.dp), color = Color.White, fontSize = 14.sp)
     }
 }

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ctl_name">Talk Wi-Fi: control of this phone</string>
+    <string name="ctl_sum">Only for people you gave access to</string>
+    <string name="ctl_desc">Lets a person you gave access to in Talk Wi-Fi tap and type on this phone during a call. It works only while the red window says who is in control; press Disconnect there to stop. The service does not collect or send what is on the screen, and it turns itself off when nobody has access.</string>
+</resources>

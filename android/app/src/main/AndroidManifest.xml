@@ -66,5 +66,10 @@
         </provider>
         <service android:name=".TalkService" android:exported="false"
             android:foregroundServiceType="connectedDevice|microphone|camera|mediaProjection"/>
+        <!-- управление телефоном: включает только хозяин в настройках, работает только во время управления -->
+        <service android:name=".ControlService" android:label="@string/ctl_name" android:exported="true" android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter><action android:name="android.accessibilityservice.AccessibilityService"/></intent-filter>
+            <meta-data android:name="android.accessibilityservice" android:resource="@xml/control"/>
+        </service>
     </application>
 </manifest>
