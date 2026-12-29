@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ru">
+<html lang="ru" class="boot">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
@@ -66,6 +66,8 @@ details>*:not(summary){margin:4px auto;display:block}
 .shake{animation:sh .3s}
 @keyframes sh{25%{transform:translate(-12px,6px)}50%{transform:translate(10px,-8px)}75%{transform:translate(-6px,-4px)}}
 </style>
+<style>html.boot .screen,html.boot #game{display:none!important}html.boot body::after{content:"Загружаю игру…";position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#0e1217;color:#cfd6dd;font:700 20px system-ui,sans-serif}</style>
+<script>setTimeout(function(){document.documentElement.classList.remove("boot")},9000)</script>
 </head>
 <body>
 <video id="cam" autoplay playsinline muted></video>
@@ -1012,6 +1014,7 @@ if(/^\d{4}$/.test(invited || '')){ $('code').value = invited; status('Вас п�
 </script>
 <script src="arms.js"></script>
 <script src="poses.js"></script>
+<script src="reel.js"></script>
 <script src="foes.js"></script>
 <script src="spider.js"></script>
 <script src="beasts.js"></script>

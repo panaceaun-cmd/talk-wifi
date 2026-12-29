@@ -304,6 +304,7 @@ function endCall(notify) {
 function setTalking(on) { if (!call || call.mode !== 'w' || call.talking === on) return; call.talking = on; applyMic(call); const b = document.getElementById('ptt'); if (b) { b.textContent = on ? t('speak') : t('hold'); b.className = 'btn ptt ' + (on ? 'red' : 'green'); } }
 function toggleMute() { if (!call) return; call.muted = !call.muted; applyMic(call); renderCall(); }
 
+const byeAt = new Map();
 async function onSignal(m) {
   if (m.dial) { const l = linkTo(m.dial); if (l) ring(m.dial, l.id, nameOf(m.dial), m.mode || 'a'); return; }                 // «Позвонить» из меню значка возле часов
   if ('full' in m) { hud.full = m.full; if (call) renderCall(); return; }
@@ -312,6 +313,7 @@ async function onSignal(m) {
   if (m.voice) { if (call && call.voice && call.vparts.has(m.addr)) call.voice.play(m.addr, m.data); return; }
   if (m.duel) { if (m.duel.k === 'i') say('🎮 ' + nameOf(m.addr) + ': ' + t('duelPc')); return; }
   const o = m.obj || {}; const c = call;
+  if (!c && !incoming && m.addr && !m.gid && ['offer', 'ice', 'ri', 'far', 'vq', 'cam'].includes(o.t) && Date.now() - (byeAt.get(m.addr) || 0) > 1000) { byeAt.set(m.addr, Date.now()); sendAddr(m.addr, { t: 'bye' }); }      // собеседник думает, что разговор идёт: наше «положил трубку» потерялось
   if (o.t === 'nd') { if (c && c.gid ? inCall(c, m.addr) || c.invited.has(m.addr) : c && c.addr === m.addr) lostDirect(c, m.addr, c.gid ? nameIn(c, m.addr) : c.name, c.vparts.has(m.addr) || c.state === 'ringing' ? 'gw' : 'nodirect'); return; }
   if ((o.t === 'gj' || o.t === 'offer') && skipNd(c, m.addr)) return;
   if (o.t === 'ring') {
@@ -358,7 +360,7 @@ async function onSignal(m) {
   if (o.t === 'no' || o.t === 'bye') {
     const k = !m.gid && asks.find((x) => x.m.addr === m.addr); if (k) { k.miss(); return; }
     if (incoming && incoming.addr === m.addr && !incoming.gid) missIncoming(false);
-    else if (c && !c.gid && c.addr === m.addr) endCall(false);
+    else if (c && !c.gid && c.addr === m.addr) { const talk = c.state === 'talk'; endCall(false); if (talk) say(t('hung')); }
     return;
   }
   if (o.t === 'ice' && !(c && c.peers.has(m.addr))) { strayIce.push({ a: m.addr, o, t: Date.now() }); if (strayIce.length > 60) strayIce.shift(); }     // обогнал предложение
@@ -391,7 +393,7 @@ let pchain = Promise.resolve();
 window.api.onSignal((m) => { if (m.voice || m.net || m.data !== undefined) onSignal(m); else if (m.pipe) pchain = pchain.then(() => onPipe(m)).catch(() => {}); else chain = chain.then(() => onSignal(m)).catch(() => {}); });
 
 /** Раз в секунду: таймер, ожидание ответа не дольше 50 с, восстановление после обрыва (до минуты). */
-const PATIENCE = 60000;
+const PATIENCE = 60000, QUIT = 5000;
 function watch() {
   if (incoming && S) { if (upTo(incoming.addr)) incoming.gone = 0; else if (!incoming.gone) incoming.gone = Date.now(); else if (Date.now() - incoming.gone > 10000) missIncoming(false); }
   const c = call; if (!c || !S) return;
@@ -403,6 +405,8 @@ function watch() {
     if (!u) p.lost = p.lost || now; else if (p.lost) { p.lost = 0; restart(p); }
     if (p.bad && now - p.bad > 1500) weak = true;
     if (p.bad && u && now - (p.rs || p.bad) > 4000) restart(p);                                    // путь не нашёлся — пробуем ещё
+    // разговор вдвоём уже шёл, и связь пропала: ждём 5 секунд. Рядом есть цепочка устройств — голос идёт через неё, иначе разговор закрывается сам
+    if (!c.gid && p.ok && p.bad && now - p.bad > QUIT) { const r = reachOf(p.addr); if (r >= 0 && r < WAN) { goFar(c, p, true); continue; } endCall(true); say(t('cut5')); return; }
     if (p.bad && u && !p.lost && (p.caller || isGw(p.addr))) { const near = reachOf(p.addr) < WAN, w = now - p.bad; if (near && w > (p.ok ? 20000 : 12000)) { goFar(c, p, true); continue; } if (!near && w > (p.ok ? 45000 : 25000)) { noDirect(c, p); if (call !== c) return; continue; } }
     if ((p.lost && now - p.lost > PATIENCE) || (p.bad && now - p.bad > PATIENCE + 15000)) { if (!c.gid) { endCall(true); return; } dropPeer(c, p.addr); }
   }
@@ -412,7 +416,7 @@ function watch() {
     const w = c.tw.get(a) || { t: now, ok: false }; c.tw.set(a, w); if (tunOn(a)) { w.t = now; w.ok = true; } else if (w.ok && now - w.t > 1500) weak = true;
     if (now - w.t > (w.ok ? 45000 : 35000)) { sendAddr(a, { t: 'nd', ...(c.gid ? { g: c.gid } : {}) }); c.vparts.delete(a); c.tw.delete(a); if (c.voice) c.voice.drop(a); lostDirect(c, a, c.gid ? nameIn(c, a) : c.name, 'gw'); if (call !== c) return; }
   }
-  if (!c.gid) { const p = c.peers.get(c.addr), far = c.vparts.has(c.addr), bad = far && reachOf(c.addr) >= WAN - 1 && !tunOn(c.addr); if ((far && tunOn(c.addr)) || (p && p.ok && !p.bad) || (upTo(c.addr) && !bad)) c.lost = 0; else if (!c.lost) c.lost = now; else if (now - c.lost > PATIENCE) { endCall(false); return; } }
+  if (!c.gid) { const p = c.peers.get(c.addr), far = c.vparts.has(c.addr), bad = far && reachOf(c.addr) >= WAN - 1 && !tunOn(c.addr); if ((far && tunOn(c.addr)) || (p && p.ok && !p.bad) || (upTo(c.addr) && !bad)) c.lost = 0; else if (!c.lost) c.lost = now; else if (now - c.lost > (far && (!c.tw || !c.tw.has(c.addr) || c.tw.get(c.addr).ok) ? QUIT * 2 : PATIENCE)) { endCall(false); say(t('cut5')); return; } }
   if (c.gid) {
     for (const a of [...c.vparts]) { const ok = othersOf(c.gid).some((m) => m.addr === a && ((m.reach >= 0 && m.reach < WAN - 1) || tunOn(a))); c.far = c.far || {}; if (ok) delete c.far[a]; else if (Date.now() - (c.far[a] = c.far[a] || Date.now()) > PATIENCE) { c.vparts.delete(a); if (c.voice) c.voice.drop(a); renderCall(); } }
     if (s % 4 === 0 && c.stream) othersOf(c.gid).forEach((m) => { if (canTalk(m.reach) && !skipNd(c, m.addr) && !inCall(c, m.addr) && !c.invited.has(m.addr)) sendAddr(m.addr, hello(c)); });     // вдруг первое «я вошёл» потерялось

@@ -86,7 +86,7 @@ class Duel(private val c: Core) {
     private fun left(a: String, why: String) { val s = crew.remove(a) ?: return; heard.remove(a); wait.remove(a); if (crew.isEmpty()) gone(why) else page?.invoke(JSONObject().put("e", "left").put("s", s)) }
     fun on(a: String, m: JSONObject) {
         when (m.optString("k")) {
-            "i" -> { if (live != null || c.rc.ses != null || c.rc.ctl != null) { say(a, "n") { put("e", "busy") }; return }; val two = m.optString("m") == "coop"; if (!near(a) || !two && mate() != a) return
+            "i" -> { if (live != null || c.rc.ses != null || c.rc.ctl != null) { say(a, "n") { put("e", "busy") }; return }; val two = m.optString("m") == "coop"; if (!near(a) || !two && mate() != a) { if (c.state == "talk" && a in c.callWith()) { early = a; earlyM = m; earlyAt = now() }; return }      // прямой связи ещё нет: приглашение подождёт
                 if (m.optInt("w") < RULES) { say(a, "n") { put("e", "old") }; note = "duVer"; return }; val k = clean(m.optJSONObject("c"))
                 if (a in outs) { say(a, "y") { put("w", RULES) }; val h = c.myAddr < a; begin(a, h, if (h) mine else k, if (h) duo else two); return }                              // позвали друг друга одновременно
                 inp = a; theirs = k; duoIn = two; setup = false; since = now(); val r = called; if (r != null && r.first == a && (r.second == "coop") == two && now() - r.third < 180000) { called = null; accept(); return }; if (!c.appVisible) c.rcNote(a, "duel") }
@@ -96,8 +96,9 @@ class Duel(private val c: Core) {
             "m" -> { val s = crew[a] ?: return; val d = m.optString("d"); if (d.length > 4000) return; heard[a] = now(); talked = true; page?.invoke(JSONObject().put("e", "msg").put("s", s).put("d", d)) ?: if (inbox.size < 60) inbox.add(s to d) else Unit }
         }
     }
+    private var early = ""; private var earlyM: JSONObject? = null; private var earlyAt = 0L
     fun tick() {
-        val t = now(); wantTick(t); if (outs.isNotEmpty() && t - since > 35000) { val alone = live == null; cancel(); if (alone) note = "duOld" }; if (inp != null && t - since > 40000) inp = null
+        val t = now(); earlyM?.let { m -> if (t - earlyAt > 20000 || live != null || c.state != "talk") earlyM = null else if (near(early)) { earlyM = null; on(early, m) } }; wantTick(t); if (outs.isNotEmpty() && t - since > 35000) { val alone = live == null; cancel(); if (alone) note = "duOld" }; if (inp != null && t - since > 40000) inp = null
         if (live != null && since != Long.MAX_VALUE) {
             for ((a, q) in wait) while (q.isNotEmpty() && push(a, q.first())) q.removeFirst()
             for (a in crew.keys.toList()) { val h = heard[a]; if (if (h != null) t - h > 25000 + (if (coop && !host) 5000 else 0) else t - since > 120000) { say(a, "x"); left(a, "duLost") } }

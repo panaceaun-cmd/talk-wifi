@@ -242,10 +242,28 @@ fun RcCard(t: Map<String, String>) { val c = Core; c.tick; Column(Modifier.fillM
     val l = c.rc.access.keys.toList().mapNotNull { a -> c.rc.may(a)?.let { a to it } }; if (l.isNotEmpty()) Text(t["rcTheirs"]!!, Modifier.padding(top = 4.dp), fontWeight = FontWeight.Bold); l.forEach { (a, _) -> R(c.nameOf(a), t["rcForget"]!!, GKind.Light) { c.rc.forget(a) }; RcChatButton(t, a) }
 } }
 
+/** Экран звонка, открытый отдельно от программы (телефон был заблокирован или программа свёрнута): приглашение в игру и запуск игры нужны и здесь. */
+@Composable
+fun CallGame(t: Map<String, String>, onClose: () -> Unit) {
+    val c = Core; val d = c.duel; val ctx = LocalContext.current; val big = PaddingValues(16.dp, 14.dp)
+    fun go(i: Intent) { c.busyOut = System.currentTimeMillis(); if (Build.VERSION.SDK_INT >= 26) (ctx as? android.app.Activity)?.let { a -> try { a.getSystemService(android.app.KeyguardManager::class.java).requestDismissKeyguard(a, null) } catch (e: Exception) { } }; ctx.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)); onClose() }
+    LaunchedEffect(d.live) { if (d.live != null) try { go(Intent(ctx, DuelActivity::class.java).putExtra("coop", d.coop)) } catch (e: Exception) { d.quit() } }
+    LaunchedEffect(d.note) { if (d.note.isNotEmpty() && !c.shown) { t[d.note]?.let { toast(ctx, it) }; d.note = "" } }
+    if (c.state != "talk") return; val a = d.inp
+    if (a != null) Column(Modifier.fillMaxWidth().card().padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text("🎮 " + c.nameFor(a) + " " + t[if (d.duoIn) "duoAsk" else "duAsk"], fontWeight = FontWeight.Bold)
+        GButton({ d.accept() }, Modifier.fillMaxWidth(), contentPadding = big) { Text(t["ringPlay"]!!, fontSize = 18.sp) }
+        GButton({ d.decline() }, Modifier.fillMaxWidth(), kind = GKind.Light) { Text(t["duDecl"]!!) }
+    }
+    else if (c.tick >= 0 && d.called?.let { System.currentTimeMillis() - it.third < 90000 } == true) Row(Modifier.fillMaxWidth().card().padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) { CircularProgressIndicator(Modifier.size(24.dp)); Text(t["gameWait"]!!, fontWeight = FontWeight.Bold) }
+    else if (c.tick >= 0 && d.mates().isNotEmpty() && !c.locked) GButton({ d.setup = true; go(Intent(ctx, MainActivity::class.java)) }, Modifier.fillMaxWidth(), kind = GKind.Orange) { Text("🎮 " + t["duel"]) }
+}
+
 /** Приглашение в игру и запуск её экрана. */
 @Composable
 fun DuelDialogs(t: Map<String, String>) {
     val c = Core; val d = c.duel; val ctx = LocalContext.current
+    LaunchedEffect(c.ended) { if (c.ended.isNotEmpty()) { t[c.ended]?.let { toast(ctx, it) }; c.ended = "" } }
     LaunchedEffect(d.note) { if (d.note.isNotEmpty()) { t[d.note]?.let { toast(ctx, it) }; d.note = "" } }
     LaunchedEffect(d.live, c.resumeTick) { if (d.live != null && c.shown) { c.busyOut = System.currentTimeMillis(); try { ctx.startActivity(Intent(ctx, DuelActivity::class.java).putExtra("coop", d.coop).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_NO_USER_ACTION)) } catch (e: Exception) { d.quit() } } }
     val hold = d.out != null || d.inp != null || d.setup; LaunchedEffect(hold) { c.busyUi = hold }

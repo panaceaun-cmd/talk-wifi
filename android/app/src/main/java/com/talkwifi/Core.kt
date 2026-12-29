@@ -44,6 +44,9 @@ object Core {
     private val io = Executors.newSingleThreadExecutor()
     val store by lazy { Store(app) }
     private val prefs get() = app.getSharedPreferences("p", 0)
+    /** О каждом разрешении программа напоминает один раз; ответ помнится и после обновлений. */
+    fun toldOnce(k: String) = prefs.getStringSet("told", emptySet())!!.contains(k)
+    fun told(k: String) { prefs.edit().putStringSet("told", prefs.getStringSet("told", emptySet())!! + k).apply() }
     fun ui(r: () -> Unit) { if (Looper.myLooper() == Looper.getMainLooper()) r() else main.post(r) }
     private fun now() = System.currentTimeMillis()
     private fun b64(b: ByteArray) = Base64.encodeToString(b, Base64.NO_WRAP)
@@ -1253,7 +1256,7 @@ object Core {
     }
     private fun missRing() {
         ringGid?.let { if (groups[it]?.tmp == true) groups.remove(it) }
-        if (peer == ringFrom) peer = null
+        if (peer == ringFrom) peer = null; duel.called = null
         ringFrom = null; ringGid = null; Notifs.cancel(app, 2); stopRing(); finishRec()
     }
     /** Камера посреди разговора. Доступна при прямой связи; через цепочку устройств идёт только голос. */
@@ -1293,6 +1296,10 @@ object Core {
     fun toggleSnd() { sndOn = !sndOn; ScreenSound.on = sndOn }
     fun toggleSpeaker() { speaker = !speaker; AudioRoute.speaker(app, speaker) }
     private const val PATIENCE = 60000L
+    /** Разговор вдвоём уже шёл, и связь пропала: столько ждём восстановления, потом закрываем разговор сами. */
+    private const val QUIT = 5000L
+    /** Почему разговор закрылся сам: «hung» — собеседник положил трубку, «cut5» — связь не вернулась. Показывается один раз. */
+    var ended by mutableStateOf(""); private val byeAt = HashMap<String, Long>()
     private val callLoop = object : Runnable { override fun run() { if (state == "idle") return; try { watchCall() } catch (e: Exception) { }; main.postDelayed(this, 1000) } }
     private var beat = 0
     val vinfo = mutableStateMapOf<String, String>()           // что видим: адрес -> «1080p · 30»
@@ -1308,6 +1315,7 @@ object Core {
             val on = reach(id.removePrefix("m:")) >= 0 || (c.ok && c.bad == 0L)      // прямая связь есть — сервер для разговора не нужен
             if (!on) lost.getOrPut(id) { t } else if (lost.remove(id) != null) c.restartIce()
             if (c.bad > 0 && t - c.bad > 1500) weak = true
+            if (gcall == null && c.ok && c.bad > 0 && t - c.bad > QUIT) { val r = reach(id.removePrefix("m:")); if (r in 0 until WAN) { goFar(id, true); return@forEach } else { endCall(true); ended = "cut5"; return } }      // рядом есть цепочка устройств — голос идёт через неё, иначе разговор окончен
             if (on && c.bad > 0) {
                 val near = reach(id.removePrefix("m:")) < WAN; val w = t - c.bad
                 if ((c.caller || isGw(id.removePrefix("m:"))) && near && w > (if (c.ok) 20000 else 12000)) { goFar(id, true); return@forEach }
@@ -1323,7 +1331,7 @@ object Core {
             else { if (w.second && t - w.first > 1500) weak = true
                 if (t - w.first > (if (w.second) 45000 else 35000)) { sendToAddr(a, JSONObject().put("t", "nd").apply { gcall?.let { put("g", it) } }); lostDirect(a, "gw"); if (state != "talk") return } }
         }
-        if (gcall == null) peer?.let { p -> val k = "p:$p"; val pa = p.removePrefix("m:"); if (calls[p]?.let { it.ok && it.bad == 0L } == true || (pa in vparts && tunOn(pa)) || reach(pa) >= 0 && !(pa in vparts && reach(pa) >= WAN - 1)) lost.remove(k) else { weak = true; if (t - lost.getOrPut(k) { t } > PATIENCE) { endCall(false); return } } }
+        if (gcall == null) peer?.let { p -> val k = "p:$p"; val pa = p.removePrefix("m:"); if (calls[p]?.let { it.ok && it.bad == 0L } == true || (pa in vparts && tunOn(pa)) || reach(pa) >= 0 && !(pa in vparts && reach(pa) >= WAN - 1)) lost.remove(k) else { weak = true; if (t - lost.getOrPut(k) { t } > (if (pa in vparts && tw[pa]?.second != false) QUIT * 2 else PATIENCE)) { endCall(false); ended = "cut5"; return } } }
         relink = weak; if (beat++ % 3 != 0) return
         val g = gcall?.let { groups[it] } ?: return
         vparts.toList().forEach { a -> val k = "far:$a"
@@ -1350,6 +1358,8 @@ object Core {
             if (dup) { if (a != null) ackTo(a, mid); return }
         }
         if ((t == "ring" || t == "up") && m.has("mem") && a != null) onTmpGroup(a, m)             // разговор превращают в групповой
+        // собеседник думает, что разговор идёт, а у нас он закончен (наше «положил трубку» потерялось): говорим ещё раз
+        if (state == "idle" && ringFrom == null && a != null && t in listOf("offer", "ice", "ri", "far", "vq", "cam") && now() - (byeAt[a] ?: 0) > 1000) { byeAt[a] = now(); csend(cid, JSONObject().put("t", "bye")) }
         when (t) {
             "ring" -> if (state == "ringing" && gcall == null && peer == cid && m.has("g") && groups[m.getString("g")]?.tmp == true) {      // мы звонили занятому, и он взял нас в общий разговор
                 peer = null; joinGroup(m.getString("g"), mode, m.optBoolean("r"))
@@ -1361,7 +1371,7 @@ object Core {
                 if (gid == null) {
                     ringRc = m.has("rc") && a != null && rc.auto(a); ringMode = if (ringRc) "a" else mm; ringFrom = cid; peer = cid; ringGid = null; duel.called = if (a != null && m.optString("gm") in listOf("duel", "coop")) Triple(a, m.optString("gm"), now()) else null; ringRelay = id.startsWith("m:") && (!m.has("w") || (a != null && isFar(a))); title = titleFor(id)
                     curRec = CallRec(keyFor(id) ?: title, title, "miss", mm, now())
-                    text = Notifs.s(if (ringRc) "rcin" else when (mm) { "w" -> "inw"; "v" -> "inv"; else -> "in" })
+                    text = Notifs.s(if (ringRc) "rcin" else if (duel.called != null) (if (duel.called!!.second == "coop") "inCoop" else "duel") else when (mm) { "w" -> "inw"; "v" -> "inv"; else -> "in" })
                 } else {
                     val g = groups[gid]; val rl = m.optBoolean("r")
                     if (g != null && a != null && g.members.any { it.addr == a } && (rl || g.tmp || m.has("w") || !id.startsWith("m:"))) {
@@ -1384,7 +1394,7 @@ object Core {
             "bz" -> if (state == "ringing" && peer == cid) peerBusy = true
             "no", "bye" -> if (!m.has("g") && asks.any { it.addr == a }) missAsk(asks.first { it.addr == a })
                 else if (m.has("g")) { if (gcall == m.getString("g") && a != null && invited.remove(a) != null) { callNote = nameOf(a, groups[gcall!!]) + " — " + Notifs.s("decl"); alone() } }
-                else if (gcall == null && peer == cid) endCall(false)
+                else if (gcall == null && peer == cid) { val talk = state == "talk"; endCall(false); if (talk) ended = "hung" }
             "up" -> { val gid = m.getString("g"); val g = groups[gid]      // собеседник добавил кого-то: разговор стал групповым
                 if (g != null && g.tmp && a != null && g.members.any { it.addr == a }) {
                     if (ringGid != null && ringGid == m.optString("f")) ringGid = gid

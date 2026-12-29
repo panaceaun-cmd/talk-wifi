@@ -98,7 +98,7 @@ private val S1 = mapOf(
         "d_shade" to "Talk Wi-Fi висит в верхней шторке. Нажмите «Скрыть» и выключите там переключатель: звонки и сообщения будут приходить как раньше",
         "hide" to "Скрыть",
         "nick" to "Ваш ник", "go" to "Войти", "near" to "Рядом", "empty" to "Никого нет рядом…",
-        "in" to "Входящий звонок от", "ringDuel" to "🎮 Зовёт в AR Дуэль. Ответите — игра начнётся сама.", "ringCoop" to "🎮 Зовёт вместе отстреливаться от монстров. Ответите — игра начнётся сама.", "inw" to "Входящая рация от", "inv" to "Входящий видеозвонок от", "yes" to "Принять", "no" to "Отклонить",
+        "in" to "Входящий звонок от", "ringPlay" to "🎮 Принять и играть", "gameWait" to "🎮 Соединяю телефоны для игры…", "hung" to "Собеседник положил трубку", "cut5" to "Связь прервалась, разговор завершён", "noMore" to "Больше не показывать", "ringDuel" to "🎮 Зовёт в AR Дуэль. Ответите — игра и голосовая связь начнутся сами.", "ringCoop" to "🎮 Зовёт вместе отстреливаться от монстров. Ответите — игра и голосовая связь начнутся сами.", "inw" to "Входящая рация от", "inv" to "Входящий видеозвонок от", "yes" to "Принять", "no" to "Отклонить",
         "hang" to "Завершить", "ring" to "Вызываем…", "talk" to "Идёт разговор", "on" to "в сети", "search" to "поиск…", "msg" to "Сообщение",
         "send" to "Отправить", "back" to "Назад", "hold" to "🎙 ДЕРЖИТЕ И ГОВОРИТЕ", "speak" to "🔴 ГОВОРИТЕ…",
         "wmode" to "Режим рации: микрофон включён, пока держите кнопку", "offline" to "Нет связи — ждём восстановления",
@@ -156,7 +156,7 @@ private val S1 = mapOf(
         "d_shade" to "Talk Wi-Fi stays in the notification shade. Tap Hide and turn the switch off there: calls and messages will keep arriving",
         "hide" to "Hide",
         "nick" to "Your nickname", "go" to "Start", "near" to "Nearby", "empty" to "Nobody nearby…",
-        "in" to "Incoming call from", "ringDuel" to "🎮 Invites you to AR Duel. If you answer, the game starts by itself.", "ringCoop" to "🎮 Invites you to fight monsters together. If you answer, the game starts by itself.", "inw" to "Walkie-talkie request from", "inv" to "Incoming video call from", "yes" to "Accept", "no" to "Decline",
+        "in" to "Incoming call from", "ringPlay" to "🎮 Accept and play", "gameWait" to "🎮 Connecting the phones for the game…", "hung" to "The other person hung up", "cut5" to "Connection lost, the call has ended", "noMore" to "Do not show again", "ringDuel" to "🎮 Invites you to AR Duel. If you answer, the game and voice start by themselves.", "ringCoop" to "🎮 Invites you to fight monsters together. If you answer, the game starts by itself.", "inw" to "Walkie-talkie request from", "inv" to "Incoming video call from", "yes" to "Accept", "no" to "Decline",
         "hang" to "Hang up", "ring" to "Calling…", "talk" to "In call", "on" to "online", "search" to "searching…", "msg" to "Message",
         "send" to "Send", "back" to "Back", "hold" to "🎙 HOLD TO TALK", "speak" to "🔴 TALKING…",
         "wmode" to "Walkie-talkie: mic is on only while you hold the button", "offline" to "No link — waiting to reconnect",
@@ -476,7 +476,7 @@ class MainActivity : ComponentActivity() {
         }
         val askPerms = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
             c.begin(c.nick)
-            try { if (!Diag.batteryOk(ctx)) startActivity(Diag.batteryIntent(ctx)) } catch (e: Exception) { }      // один вопрос Android: разрешить работу в фоне
+            try { if (!Diag.batteryOk(ctx) && !c.toldOnce("batt")) { c.told("batt"); startActivity(Diag.batteryIntent(ctx)) } } catch (e: Exception) { }      // один вопрос Android: разрешить работу в фоне
         }
         val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             val k = c.open; if (uri != null && k != null) c.files?.offer(uri, c.fileTo(k))
@@ -554,7 +554,7 @@ val page = c.started && c.open == null                    // вкладки: в�
                     val news = (c.net?.names?.entries?.toList() ?: emptyList()).filter { (pid, nm) -> !pid.startsWith("m:") && (c.addrOf(pid)?.let { c.canAdd(it) } ?: c.contacts.values.none { it.name == nm }) }
                     val people = c.contacts.values.filter { !it.implicit }.map { it to (c.reach(it.addr) >= 0) }.sortedWith(compareBy({ !it.second }, { it.first.name.lowercase() }))
                     val rows = c.chatRows()
-                    val probs = remember(c.resumeTick, c.refreshing) { Diag.check(ctx) }
+                    var toldN by remember { mutableIntStateOf(0) }; val probs = remember(c.resumeTick, c.refreshing, toldN) { Diag.check(ctx).filter { !c.toldOnce(it.key) } }      // о разрешении напоминаем один раз и навсегда запоминаем
                     val nerr = c.net?.nearbyErr ?: ""
                     // поиск: строка и найденное всегда наверху, даже когда открылась клавиатура
                     LaunchedEffect(c.finding) { if (c.finding) repeat(8) { pageState.scrollToItem(0); kotlinx.coroutines.delay(150) } }
@@ -583,7 +583,8 @@ val page = c.started && c.open == null                    // вкладки: в�
                                 Text("⚠️ " + t["d_title"]!!, style = MaterialTheme.typography.titleSmall)
                                 probs.forEach { p -> Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text("• " + t[p.key]!!, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
-                                    p.fix?.let { fx -> GButton({ try { startActivity(fx) } catch (e: Exception) { } }, kind = GKind.Orange, contentPadding = PaddingValues(10.dp, 6.dp)) { Text(t[if (p.key == "d_shade") "hide" else "fix"]!!) } }
+                                    p.fix?.let { fx -> GButton({ if (p.key in Diag.ONCE) c.told(p.key); try { startActivity(fx) } catch (e: Exception) { } }, kind = GKind.Orange, contentPadding = PaddingValues(10.dp, 6.dp)) { Text(t[if (p.key == "d_shade") "hide" else "fix"]!!) } }
+                                    if (p.key in Diag.ONCE) Text("✕", Modifier.clip(CircleShape).clickable { c.told(p.key); toldN++ }.padding(horizontal = 12.dp, vertical = 8.dp).semantics { contentDescription = t["noMore"]!! }, fontSize = 18.sp)
                                 } }
                                 if (nerr.isNotEmpty()) Text("${t["d_near"]} ${nerr.take(120)}", style = MaterialTheme.typography.bodySmall)
                             } }
@@ -879,7 +880,7 @@ val page = c.started && c.open == null                    // вкладки: в�
             AlertDialog(onDismissRequest = {},
                 title = { Text(if (gid != null) "👥 ${c.groups[gid]?.let { c.gtitle(it) } ?: ""}" else "${when (c.ringMode) { "w" -> t["inw"]; "v" -> t["inv"]; else -> t["in"] }} ${c.titleFor(id)}") },
                 text = { if (gid != null) Text("${t["ingc"]} ${c.titleFor(id)}") else c.duel.called?.let { Text(t[if (it.second == "coop") "ringCoop" else "ringDuel"]!!, fontWeight = FontWeight.Bold) } },
-                confirmButton = { GButton({ c.acceptRing() }) { Text(t["yes"]!!) } },
+                confirmButton = { GButton({ c.acceptRing() }) { Text(t[if (gid == null && c.duel.called != null) "ringPlay" else "yes"]!!) } },
                 dismissButton = { GButton(kind = GKind.Red, onClick = { c.declineRing() }) { Text(t["no"]!!) } })
         }
         c.reqs.firstOrNull()?.let { q ->

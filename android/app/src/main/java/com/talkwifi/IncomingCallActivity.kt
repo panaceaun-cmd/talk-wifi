@@ -55,10 +55,12 @@ fun CallScreen(onClose: () -> Unit) {
     val gid = c.ringGid ?: c.gcall
     val name = if (gid != null) "👥 " + (c.groups[gid]?.let { c.gtitle(it) } ?: "") else rid?.let { c.titleFor(it) } ?: ""
     val ringLabel = when (c.ringMode) { "w" -> t["inw"]; "v" -> t["inv"]; else -> t["in"] } ?: ""
+    val game = if (c.ringFrom != null && gid == null) c.duel.called else null
     val label = if (c.ringFrom != null) ringLabel else if (c.state == "talk") "%d:%02d".format(secs / 60, secs % 60) else (t["ring"] ?: "")
     Column(Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.SpaceBetween) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(top = 48.dp)) {
             Text(label, style = MaterialTheme.typography.titleMedium)
+            if (game != null) Text(t[if (game.second == "coop") "ringCoop" else "ringDuel"]!!, Modifier.padding(top = 10.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
             Spacer(Modifier.height(24.dp))
             Avatar(rid?.let { c.addrOf(it) }, name, 120.dp)
             Spacer(Modifier.height(16.dp))
@@ -75,11 +77,12 @@ fun CallScreen(onClose: () -> Unit) {
                 ) { Box(contentAlignment = Alignment.Center) { Text(if (c.talking) t["speak"]!! else t["hold"]!!, color = MaterialTheme.colorScheme.onPrimary, style = MaterialTheme.typography.titleMedium) } }
             }
         }
+        CallGame(t, onClose)
         if (c.state == "talk") CallButtons(t)
         Row(Modifier.fillMaxWidth().padding(bottom = 24.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
             if (c.ringFrom != null) {
                 GButton({ c.declineRing() }, kind = GKind.Red, contentPadding = PaddingValues(24.dp, 16.dp)) { Text("✖ " + t["no"]!!) }
-                GButton({ c.acceptRing() }, kind = GKind.Green, contentPadding = PaddingValues(24.dp, 16.dp)) { Text("📞 " + t["yes"]!!) }
+                GButton({ c.acceptRing() }, kind = GKind.Green, contentPadding = PaddingValues(24.dp, 16.dp)) { Text(if (game != null) t["ringPlay"]!! else "📞 " + t["yes"]!!) }
             } else GButton({ c.endCall(true) }, kind = GKind.Red, contentPadding = PaddingValues(32.dp, 16.dp)) { Text(t["hang"]!!) }
         }
     }

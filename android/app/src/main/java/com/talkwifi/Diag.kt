@@ -36,6 +36,8 @@ object Diag {
         for ((p, a) in OEM) try { c.startActivity(Intent().setClassName(p, a).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); return } catch (e: Exception) { }
         try { c.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${c.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (e: Exception) { }
     }
+    /** Разрешения Android, о которых напоминаем один раз. Bluetooth, Wi-Fi и геолокация сюда не входят: их выключают и включают каждый день. */
+    val ONCE = setOf("d_batt", "d_notif", "d_fsi", "d_shade", "d_perm", "d_mic")
     fun batteryOk(c: Context) = c.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(c.packageName)
     @SuppressLint("BatteryLife")
     fun batteryIntent(c: Context) = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:${c.packageName}"))

@@ -1,0 +1,1 @@
+import * as T from 'three'; import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'; import { Hand, loadHands, facing } from './hand3d.js'; import { View } from './guns3d.js'; window.G = { T, RoomEnvironment, Hand, loadHands, facing, View };
