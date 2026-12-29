@@ -53,6 +53,8 @@ class DuelActivity : ComponentActivity() {
         @JavascriptInterface fun pose(): String = sense?.pose ?: ""
         @JavascriptInterface fun eyeGrid(): String = if (BuildConfig.SHOTS) eye?.seen?.joinToString(",") { it.toInt().toString() } ?: "" else ""
         @JavascriptInterface fun eyeAbout(): String = eye?.about ?: ""
+        /** Нагрев телефона по оценке Android: 0 — нет, 1 — слабый, 2 — заметный, 3 и выше — сильный. */
+        @JavascriptInterface fun heat(): Int = if (Build.VERSION.SDK_INT >= 29) try { getSystemService(android.os.PowerManager::class.java).currentThermalStatus } catch (e: Exception) { 0 } else 0
         @JavascriptInterface fun poseName(): String = sense?.name ?: "none"
         /** Контакты и приглашение прямо из игры; на запертой программе список не показываем. */
         @JavascriptInterface fun people(): String { if (Core.locked) return "[]"; val l = try { Core.gamePeople() } catch (e: Exception) { emptyList() }; mates = l.map { it.first }.toSet(); return org.json.JSONArray(l.map { JSONObject().put("k", it.first).put("n", it.second).put("on", it.third > 0).put("talk", it.third == 2) }).toString() }

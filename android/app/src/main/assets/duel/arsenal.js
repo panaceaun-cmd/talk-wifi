@@ -15,6 +15,16 @@
   A.setLite = (on, byHand) => { A.lite = on; keep('lite', on ? '1' : '0'); if(byHand) keep('liteHand', '1'); if(on && window.guns3dStop) guns3dStop('лёгкая графика'); if(!on && window.guns3dStart) guns3dStart(); resize(); liteBtn.textContent = on ? '⚡ Графика: быстрая' : '✨ Графика: красивая'; };
   /* телефон не успевает: сам переходит на лёгкую; если человек выбрал красивую руками — не спорим */
   A.slow = () => { if(mem('liteHand')) return false; A.setLite(true); return true; };
+  /* Четыре уровня: 0 — быстрая (готовые картинки), 1 — средняя, 2 — красивая, 3 — максимум (настоящие тени). «Авто» начинает с оценки телефона и дальше идёт по времени кадра. */
+  const guess = () => { const c = navigator.hardwareConcurrency || 4, m = navigator.deviceMemory || 4; return c <= 4 || m <= 2 ? 0 : c <= 6 || m <= 4 ? 1 : 2; }; A.gfx = mem('gfx') || (mem('liteHand') ? (A.lite ? '0' : '2') : 'auto'); let learned = parseInt(mem('gfxAuto'), 10); if(!(learned >= 0 && learned <= 3)) learned = guess(); if(A.gfx === 'auto' && forced === null && saved === null) A.lite = learned === 0;
+  A.level = () => { if(A.lite) return 0; const l = A.gfx === 'auto' ? Math.max(1, learned) : Math.max(1, +A.gfx || 2); return A.heat >= 2 ? Math.max(1, l - 1) : l; };
+  A.setGfx = g => { const was = A.level(); A.gfx = g; keep('gfx', g); try{ g === 'auto' ? localStorage.removeItem('liteHand') : keep('liteHand', '1'); }catch(e){} if(g === 'auto') learned = guess(); const want0 = g === '0' || g === 'auto' && learned === 0; if(want0 !== A.lite) A.setLite(want0, g !== 'auto'); else if(!A.lite && (was >= 3) !== (A.level() >= 3) && window.guns3dAgain) guns3dAgain(); };
+  /* телефон не успевает даже с наименьшей чёткостью: уровень ниже; ниже среднего — готовые картинки, если уровень не выбран руками */
+  A.lower = () => { if(A.gfx !== 'auto') return false; if(learned > 1){ learned--; keep('gfxAuto', learned); return true; } keep('gfxAuto', 0); return A.slow(); };
+  /* уровень держался с большим запасом — в следующем бою можно выше */
+  A.raise = () => { const v = window.guns3dView; if(A.gfx === 'auto' && !A.lite && learned < 3 && v && v.gpu && v.gpu < 6 && (v.scale || 1) > .99 && pace < 17.5 && !(A.heat >= 1)){ learned++; keep('gfxAuto', learned); if(learned === 3 && window.guns3dAgain) guns3dAgain(); return true; } return false; };
+  /* нагрев: Android сам сообщает ступень (0 — холодный … 3 — сильно горячий) */
+  A.heat = 0; const heatAsk = () => { try{ if(window.LAN && LAN.heat) A.heat = +LAN.heat() || 0; }catch(e){} }; setInterval(heatAsk, 5000); heatAsk();
   resize = () => { W = innerWidth; H = innerHeight; const d = A.low ? .75 : A.lite ? 1 : Math.min(window.devicePixelRatio || 1, 1.5); cv.width = W*d; cv.height = H*d; g.setTransform(d, 0, 0, d, 0, 0); }; addEventListener('resize', () => resize()); resize();
   const liteBtn = document.createElement('button'); liteBtn.id = 'liteBtn'; liteBtn.className = 'alt'; liteBtn.onclick = () => A.setLite(!A.lite, true); $('status').after(liteBtn); liteBtn.textContent = A.lite ? '⚡ Графика: быстрая' : '✨ Графика: красивая';
 
@@ -155,7 +165,7 @@
   /* общий с напарником мир: оба навели телефоны на один предмет — это направление становится нулём */
   let turn = 0; const spinZ = ([x, y, z], a) => [x*Math.cos(a) - y*Math.sin(a), x*Math.sin(a) + y*Math.cos(a), z]; A.align = () => { const h = Math.atan2(V.fwd[0], V.fwd[1]); turn += h; if(sensor) sensor = V = {right:spinZ(V.right, h), up:spinZ(V.up, h), fwd:spinZ(V.fwd, h)}; }; A.unalign = () => { turn = 0; };
   const focal = () => { const w = video.videoWidth || 1280, h = video.videoHeight || 720; return Math.max(w, h)/2/Math.tan(33*Math.PI/180)*Math.max(W/w, H/h)*css*hw.now; };
-  function project(p){ const d = [p[0], p[1], p[2] - EYE], z = dot(d, V.fwd); if(z < .12) return null; const f = focal(); return {x:W/2 + dot(d, V.right)/z*f, y:H/2 - dot(d, V.up)/z*f, k:f/z, z}; }
+  function project(p){ const x = p[0], y = p[1], h = p[2] - EYE, F = V.fwd, z = x*F[0] + y*F[1] + h*F[2]; if(z < .12) return null; const k = focal()/z, R = V.right, U = V.up; return {x:W/2 + (x*R[0] + y*R[1] + h*R[2])*k, y:H/2 - (x*U[0] + y*U[1] + h*U[2])*k, k, z}; }
   const flat = v => { const l = hyp(v[0], v[1]); return l < 1e-3 ? [0, 1] : [v[0]/l, v[1]/l]; };
   A.view = v => { V = v; sensor = v; };                                        // для проверок без датчиков
 
@@ -403,8 +413,11 @@
   /* Ошибка в одном кадре не останавливает игру: следующий кадр рисуется всегда */
   let bad = 0; const oops = (what, e) => { if(++bad < 6) console.warn(what + ': ' + (e && e.stack || e)); try{ g.setTransform(cv.width/W, 0, 0, cv.height/H, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; reset(); b2.globalAlpha = 1; b2.globalCompositeOperation = 'source-over'; }catch(q){} }; A.bad = () => bad;
   frame = now => { requestAnimationFrame(frame); try{ tick(now); }catch(e){ oops('кадр', e); } };
+  /* Ровный кадр: на экранах 120–144 Гц рисуем каждый второй, горячий телефон — вдвое реже. Быстрая графика — 60 кадров, если телефон успевает, иначе ровные 30. */
+  let hz = 16.7, lastT = 0, turnN = 0, lite60 = false, okFor = 0, retry = 3000, cost = 8; A.every = 1; const due = now => { const dt = now - lastT; lastT = now; if(dt > 3 && dt < 60) hz += (dt - hz)*(dt < hz ? .1 : .004); const div = Math.max(1, Math.floor(16.9/hz + .03))*(A.heat >= 3 ? 2 : 1); A.every = A.heat >= 3 ? 2 : 1;
+    if(!A.lite) return ++turnN % div === 0; if(lite60){ if(pace > 20.5){ lite60 = false; okFor = 0; retry = Math.min(60000, retry*2); } } else { okFor = cost < 6 && pace < 18 && !(A.heat >= 2) ? okFor + dt : 0; if(okFor > retry) lite60 = true; } return lite60 ? ++turnN % div === 0 : now - drawn >= 29; }; A.is60 = () => lite60;
   const tick = now => {
-    pacing(now); sensePoll(); volley(performance.now()); if(A.camp) A.camp.step(now); if(A.lite && now - drawn < 29)return; drawn = now; if(hudQ) hudNow();
+    pacing(now); sensePoll(); volley(performance.now()); if(A.camp) A.camp.step(now); if(!due(now)) return; const t0 = performance.now(); drawn = now; if(hudQ) hudNow();
     g.clearRect(0, 0, W, H); if(reloadUntil && now >= reloadUntil){ const n = Math.min(GUNS[reloadGun].mag - ammo[reloadGun], res[reloadGun]); ammo[reloadGun] += n; res[reloadGun] -= n; reloadUntil = 0; later = []; hud(); }
     shotFlash *= .72; marker *= .84; drawWorld(now);
     if(!$('game').classList.contains('hidden')){
@@ -413,7 +426,7 @@
       effects.forEach(e => { const age = Math.max(0, now - e.t); if(e.hit){ if(e.drops) drawSplat(e, age); if(age < (e.soft || e.human ? 1400 : 400)) e.human ? label(A.camp && A.camp.co ? 'НАПАРНИКУ −' + Math.round(e.dmg/2) + '%' : 'ЭТО ЧЕЛОВЕК! ВАМ −' + e.dmg + '%', W*.72, H*.4, 20, '#5ad1ff', 900) : e.dmg ? label((e.soft ? 'ОСКОЛКИ' : ZONE[e.z] || 'ПОПАДАНИЕ') + ' −' + e.dmg + '%', W*.76, H*(e.soft ? .5 : .4), 24, e.z === 0 && !e.soft ? '#ffd54a' : '#fff', 900) : label(e.why, W*.76, H*.5, 17, '#ddd', 800); } else { const p = age/350; g.globalAlpha = 1 - p; g.fillStyle = '#ddd'; g.beginPath(); g.arc(e.x, e.y, 4 + p*8, 0, 7); g.fill(); g.globalAlpha = 1; } });
       drawSight(); drawGun(now); drawShield(now); drawHints(now); if(A.camp) A.camp.over(g, now);
     }
-    recoil *= .8;
+    recoil *= .8; cost += (performance.now() - t0 - cost)*.08; A.cost = cost; if(A.probe) A.probe(now, performance.now() - t0);
   };
   A.low = false; let slowN = 0, fn = 0, ft = performance.now(); requestAnimationFrame(function c(n){ fn++; if(n - ft > 1000){ A.fps = fn*1000/(n - ft); fn = 0; ft = n; /* и в быстрой графике кадров мало: рисуем мельче и с меньшим числом капель; вид тот же, отклик быстрее */ if(A.lite && A.camp && A.camp.on && !document.hidden){ slowN = A.fps < 24 ? slowN + 1 : Math.max(0, slowN - 1); if(slowN > 2 && !A.low && !window.GUNS3D_SOFT){ A.low = true; resize(); } } } requestAnimationFrame(c); });
   gb.onpointerdown = e => { e.preventDefault(); fireGl(); }; sb.onpointerdown = e => { e.preventDefault(); toggleShield(); }; Object.assign(A, {focal, zone, project, clamp, label, rnd, sprite, reset, puffs:{SMOKE, WHITE, HOT, FIRE}, view3:() => V, sensor3:() => !!sensor, cfgNow:() => cfg, hw, applied:() => css, swing:() => swingAt, nadeAt:() => nadeAt, glAt:() => glAt});
