@@ -52,6 +52,7 @@ class DuelActivity : ComponentActivity() {
         /** Куда смотрит телефон: см. DuelSense. */
         @JavascriptInterface fun pose(): String = sense?.pose ?: ""
         @JavascriptInterface fun eyeGrid(): String = if (BuildConfig.SHOTS) eye?.seen?.joinToString(",") { it.toInt().toString() } ?: "" else ""
+        @JavascriptInterface fun eyeAbout(): String = eye?.about ?: ""
         @JavascriptInterface fun poseName(): String = sense?.name ?: "none"
         /** Контакты и приглашение прямо из игры; на запертой программе список не показываем. */
         @JavascriptInterface fun people(): String { if (Core.locked) return "[]"; val l = try { Core.gamePeople() } catch (e: Exception) { emptyList() }; mates = l.map { it.first }.toSet(); return org.json.JSONArray(l.map { JSONObject().put("k", it.first).put("n", it.second).put("on", it.third > 0).put("talk", it.third == 2) }).toString() }

@@ -67,6 +67,7 @@ class DuelCam(private val act: Activity) : TextureView.SurfaceTextureListener {
     } catch (e: Exception) { noReader = true; null }
     /** Только проверочная сборка: последний маленький кадр, чтобы сравнить его с экраном. */
     @Volatile var seen: FloatArray? = null
+    val about: String get() = "экран ${pw}×$ph, малый ${eyes?.width}×${eyes?.height}, запасной $noReader, поворот $turn, датчик ${info?.get(CameraCharacteristics.SENSOR_ORIENTATION)}"
     private val grid = FloatArray(EyeTurn.W * EyeTurn.H); private var bytes = ByteArray(0)
     /** Кадр → точки, равномерные по углу. Поток может быть другой формы, чем экран: длинная сторона у них общая. */
     private fun sample(w: Int, h: Int, rel: Int, get: (Int, Int) -> Float) {
