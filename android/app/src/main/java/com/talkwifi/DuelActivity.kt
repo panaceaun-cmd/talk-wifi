@@ -24,9 +24,9 @@ import org.json.JSONObject
 
 /** Экран игры «AR Дуэль»: страница лежит внутри программы (assets/duel) и в интернет не ходит. Камера нужна только самой игре, картинка никуда не передаётся. */
 class DuelActivity : ComponentActivity() {
-    private val host = "appassets.androidplatform.net"; private var web: WebView? = null; private var eye: DuelCam? = null; private var camUsed = false; private var camp = false
+    private val host = "appassets.androidplatform.net"; private var web: WebView? = null; private var eye: DuelCam? = null; private var camUsed = false; private var camp = false; private var coop = false
     private val cam = registerForActivityResult(ActivityResultContracts.RequestPermission()) { load() }
-    private fun load() { web?.loadUrl("https://$host/index.html" + (if (camp) "?camp=1" else "?duel=1") + (if (again > 0) "&lite=1&again=$again" else "") + if (BuildConfig.SHOTS) "&soft=1" else "") }
+    private fun load() { web?.loadUrl("https://$host/index.html" + (if (coop) "?camp=1&coop=1" else if (camp) "?camp=1" else "?duel=1") + (if (again > 0) "&lite=1&again=$again" else "") + if (BuildConfig.SHOTS) "&soft=1" else "") }
     /** Сколько раз игру пришлось открывать заново. */
     private var again = 0
     private fun event(o: JSONObject) { web?.evaluateJavascript("window.lanEvent&&lanEvent($o)", null) }
@@ -67,7 +67,7 @@ class DuelActivity : ComponentActivity() {
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(b: Bundle?) {
-        super.onCreate(b); camp = intent.getBooleanExtra("camp", false); again = intent.getIntExtra("again", 0); if (!camp && Core.duel.live == null) { finish(); return }
+        super.onCreate(b); coop = intent.getBooleanExtra("coop", false); camp = coop || intent.getBooleanExtra("camp", false); again = intent.getIntExtra("again", 0); if ((!camp || coop) && Core.duel.live == null) { finish(); return }
         enableEdgeToEdge(); window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); if (Build.VERSION.SDK_INT >= 28) window.attributes = window.attributes.apply { layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES }
         val w = try { WebView(this) } catch (e: Exception) { Core.duel.note = "duWeb"; Core.duel.quit(); finish(); return }; web = w
         if (BuildConfig.SHOTS) WebView.setWebContentsDebuggingEnabled(true)                     // только проверочная сборка: робот заглядывает внутрь игры
@@ -86,7 +86,7 @@ class DuelActivity : ComponentActivity() {
             override fun onRenderProcessGone(v: WebView, d: RenderProcessGoneDetail): Boolean {
                 android.util.Log.w("talkwifi", "GAMEGONE crash=${d.didCrash()} again=$again"); eye?.stop()
                 // не хватило памяти: «Прохождение» открывается заново в быстрой графике, дуэль заканчивается, разговор продолжается
-                if (camp && again < 2) { intent.putExtra("again", again + 1); recreate(); return true }
+                if (camp && !coop && again < 2) { intent.putExtra("again", again + 1); recreate(); return true }
                 web = null; Core.duel.note = "duWeb"; Core.duel.quit(); finish(); return true
             }
         }
@@ -97,10 +97,10 @@ class DuelActivity : ComponentActivity() {
     }
     private fun hideBars() { WindowCompat.getInsetsController(window, window.decorView).apply { systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE; hide(WindowInsetsCompat.Type.systemBars()) } }
     override fun onWindowFocusChanged(f: Boolean) { super.onWindowFocusChanged(f); if (f) hideBars() }
-    private fun leave() { if (!camp) Core.duel.quit(); finish() }
+    private fun leave() { if (!camp || coop) Core.duel.quit(); finish() }
     /** Позвали на дуэль, пока открыто «Прохождение» (или наоборот): экран начинается заново. */
-    override fun onNewIntent(i: android.content.Intent) { super.onNewIntent(i); if (i.getBooleanExtra("camp", false) != camp) { setIntent(i); recreate() } }
+    override fun onNewIntent(i: android.content.Intent) { super.onNewIntent(i); if (i.getBooleanExtra("camp", false) != (camp && !coop) || i.getBooleanExtra("coop", false) != coop) { setIntent(i); recreate() } }
     override fun onStart() { super.onStart(); if (camUsed) eye?.start() }
     override fun onStop() { eye?.stop(); super.onStop() }
-    override fun onDestroy() { eye?.stop(); eye = null; web?.destroy(); web = null; if (isFinishing && !camp) Core.duel.quit(); super.onDestroy() }
+    override fun onDestroy() { eye?.stop(); eye = null; web?.destroy(); web = null; if (isFinishing && (!camp || coop)) Core.duel.quit(); super.onDestroy() }
 }

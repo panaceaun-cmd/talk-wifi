@@ -8,6 +8,7 @@ import org.json.JSONObject
 /**
  * Игра «AR Дуэль» с собеседником. Приглашение и бой идут внутри разговора: {t:"du", k} — i зову, y согласен, n отказ (e: no | busy | pc | old), x отмена или выход, m сообщение игры.
  * В приглашении — набор оружия c {w:{оружие:патроны, −1 — без счёта}, n:гранат, s:вид прицела, r:комната в метрах, h:жизнь в процентах}: он один на двоих. w — номер правил (RULES), со старой версией игры не соединяемся.
+ * m: "coop" в приглашении — вдвоём против монстров («Прохождение» с напарником): снаряжение у каждого своё, сообщения {c:…} описаны в campaign.js.
  * Сообщения боя — только напрямую (рядом или прямой канал), не через сервер. Экран игры — DuelActivity.
  */
 class Duel(private val c: Core) {
@@ -18,6 +19,8 @@ class Duel(private val c: Core) {
     var setup by mutableStateOf(false)
     /** Мой набор (его увидит и второй игрок), набор из приглашения и набор этой игры. */
     var mine: JSONObject = clean(null); var theirs by mutableStateOf<JSONObject?>(null); private var kit = clean(null)
+    /** Вдвоём против монстров: я зову (duo), меня зовут (duoIn), идёт такая игра (coop). */
+    var duo by mutableStateOf(false); var duoIn by mutableStateOf(false); var coop = false; private set
     var host = false; private var since = 0L; private var heard = 0L; private var talked = false
     private val inbox = ArrayDeque<String>(); private val wait = ArrayDeque<String>()
     /** Страница игры готова принимать сообщения. */
@@ -27,11 +30,11 @@ class Duel(private val c: Core) {
     /** Собеседник, с которым можно играть: разговор вдвоём и прямая связь. */
     fun mate(): String? = if (c.state == "talk" && c.gcall == null && c.canCam() && c.rc.ses == null && c.rc.ctl == null) c.peer?.takeIf { it.startsWith("m:") }?.removePrefix("m:") else null
 
-    fun invite() { val a = mate() ?: return; if (live != null || out != null) return; setup = false; if (inp == a) { accept(); return }; if (say(a, "i") { put("w", RULES); put("c", mine) }) { out = a; since = now() } else note = "duOff" }
+    fun invite() { val a = mate() ?: return; if (live != null || out != null) return; setup = false; if (inp == a) { accept(); return }; if (say(a, "i") { put("w", RULES); put("c", mine); if (duo) put("m", "coop") }) { out = a; since = now() } else note = "duOff" }
     fun cancel() { val a = out ?: return; out = null; say(a, "x") }
-    fun accept() { val a = inp ?: return; inp = null; if (mate() != a) return; if (say(a, "y") { put("w", RULES) }) begin(a, false, theirs ?: clean(null)) }
+    fun accept() { val a = inp ?: return; inp = null; if (mate() != a) return; if (say(a, "y") { put("w", RULES) }) begin(a, false, theirs ?: clean(null), duoIn) }
     fun decline() { val a = inp ?: return; inp = null; say(a, "n") { put("e", "no") } }
-    private fun begin(a: String, h: Boolean, k: JSONObject) { kit = k; setup = false; out = null; inp = null; inbox.clear(); wait.clear(); page = null; host = h; since = now(); heard = 0; talked = false; live = a; c.duelOn(a) }
+    private fun begin(a: String, h: Boolean, k: JSONObject, two: Boolean) { kit = k; coop = two; setup = false; out = null; inp = null; inbox.clear(); wait.clear(); page = null; host = h; since = now(); heard = 0; talked = false; live = a; c.duelOn(a) }
     /** Страница загрузилась: сообщаем, кто начинает, и отдаём то, что пришло раньше. */
     fun ready(f: (JSONObject) -> Unit) { if (live == null) return; page = f; f(JSONObject().put("e", "talk").put("host", host).put("cfg", kit)); while (inbox.isNotEmpty()) f(JSONObject().put("e", "msg").put("d", inbox.removeFirst())) }
     fun send(d: String) { if (live == null || d.length > 4000) return; if (wait.isEmpty() && push(d)) return; if (!d.contains("\"ping\"") && !d.contains("\"info\"") && wait.size < 60) wait.add(d) }
@@ -45,9 +48,9 @@ class Duel(private val c: Core) {
         when (m.optString("k")) {
             "i" -> { if (live != null || c.rc.ses != null || c.rc.ctl != null) { say(a, "n") { put("e", "busy") }; return }; if (mate() != a) return
                 if (m.optInt("w") < RULES) { say(a, "n") { put("e", "old") }; note = "duVer"; return }; val k = clean(m.optJSONObject("c"))
-                if (out == a) { say(a, "y") { put("w", RULES) }; val h = c.myAddr < a; begin(a, h, if (h) mine else k); return }                              // позвали друг друга одновременно
-                inp = a; theirs = k; setup = false; since = now(); if (!c.appVisible) c.rcNote(a, "duel") }
-            "y" -> if (out == a && mate() == a) { if (m.optInt("w") < RULES) { out = null; say(a, "x"); note = "duVer" } else begin(a, true, mine) }
+                if (out == a) { say(a, "y") { put("w", RULES) }; val h = c.myAddr < a; begin(a, h, if (h) mine else k, if (h) duo else m.optString("m") == "coop"); return }                              // позвали друг друга одновременно
+                inp = a; theirs = k; duoIn = m.optString("m") == "coop"; setup = false; since = now(); if (!c.appVisible) c.rcNote(a, "duel") }
+            "y" -> if (out == a && mate() == a) { if (m.optInt("w") < RULES) { out = null; say(a, "x"); note = "duVer" } else begin(a, true, mine, duo) }
             "n" -> if (out == a) { out = null; note = when (m.optString("e")) { "pc" -> "duPc"; "busy" -> "duBusy"; "old" -> "duVer"; else -> "duNo" } }
             "x" -> if (inp == a) inp = null else if (live == a) gone("duBye")
             "m" -> { if (live != a || since == Long.MAX_VALUE) return; val d = m.optString("d"); if (d.length > 4000) return; heard = now(); talked = true; page?.invoke(JSONObject().put("e", "msg").put("d", d)) ?: if (inbox.size < 60) inbox.add(d) else Unit }
@@ -60,7 +63,7 @@ class Duel(private val c: Core) {
     /** Разговор закончился — игра тоже. */
     fun over() { setup = false; out = null; inp = null; if (live != null) gone("duEnd") }
     companion object {
-        const val RULES = 7
+        const val RULES = 8
         /** Оружие и обычный запас патронов; параметры — в assets/duel/arms.js. */
         val ARMS = linkedMapOf("pistol" to 48, "rifle" to 120, "sniper" to 15, "heavy" to 10, "flint" to 5)
         /** Открывается за опыт из «Прохождения»; цены — те же, что в arms.js и campaign.js. gl — гранаты к подствольнику, shield — щит, torch — фонарик (только в «Прохождении»). */

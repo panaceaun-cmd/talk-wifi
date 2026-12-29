@@ -79,11 +79,13 @@ export class Fx {
   }
   /** Кадр взрыва не успевает — облако считается в меньшем разрешении. */
   heavy() { this.late = (this.late || 0) + 1; if (this.late > 6 && (this.div || 2) < 5) { this.div = (this.div || 2) + 1; this.late = 0; } }
+  /** Телефон не умеет рисовать в такой кадр — взрыв останется за 2D. */
+  usable() { if (this.ok === undefined) { const r = this.r, gl = r.getContext(); r.setRenderTarget(this.a); this.ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE; r.setRenderTarget(null); } return this.ok; }
   size(w, h) { const D = this.div || 2, a = Math.max(2, Math.round(w / D)), b = Math.max(2, Math.round(h / D)); if (this.a.width === a && this.a.height === b) return; this.a.setSize(a, b); this.b.setSize(a >> 2 || 1, b >> 2 || 1); this.c.setSize(a >> 2 || 1, b >> 2 || 1); }
   pass(m, to, t, g, x = 0, y = 0) { m.uniforms.t.value = t; m.uniforms.g.value = g; m.uniforms.p.value.set(x, y); this.quad.material = m; this.r.setRenderTarget(to); this.r.render(this.qs, this.qc); }
   /** Облако и частицы — в половинный кадр с глубиной тел, размытие ярких мест, наложение на экран. */
   render(cam, w, h) {
-    if (!this.pool.some((q) => q.o)) return; const r = this.r; this.size(w, h); const tm = r.toneMapping; r.toneMapping = T.NoToneMapping; r.setRenderTarget(this.a); r.clear(); this.w3.overrideMaterial = this.depth; r.render(this.w3, cam); this.w3.overrideMaterial = null; r.render(this.scene, cam);
+    if (!this.pool.some((q) => q.o)) return; const r = this.r; this.size(w, h); if (!this.usable()) return; const tm = r.toneMapping; r.toneMapping = T.NoToneMapping; r.setRenderTarget(this.a); r.clear(); this.w3.overrideMaterial = this.depth; r.render(this.w3, cam); this.w3.overrideMaterial = null; r.render(this.scene, cam);
     const { b, c } = this; this.pass(this.mt, b, this.a.texture); for (const k of [1, 2.4]) { this.pass(this.mb, c, b.texture, null, k / b.width, 0); this.pass(this.mb, b, c.texture, null, 0, k / b.height); } this.pass(this.mo, null, this.a.texture, b.texture); r.toneMapping = tm;
   }
 }
