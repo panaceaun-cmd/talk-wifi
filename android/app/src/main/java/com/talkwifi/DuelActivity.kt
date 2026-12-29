@@ -26,6 +26,9 @@ import org.json.JSONObject
 class DuelActivity : ComponentActivity() {
     private val host = "appassets.androidplatform.net"; private var web: WebView? = null; private var eye: DuelCam? = null; private var sense: DuelSense? = null; private var camUsed = false; private var camp = false; private var coop = false
     private val cam = registerForActivityResult(ActivityResultContracts.RequestPermission()) { load() }
+    private val mic = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    /** Позвали из меню игры, и там согласились: тот же экран начинается заново уже как дуэль или игра вместе. */
+    private val joinTick = object : Runnable { override fun run() { if (isFinishing) return; if (camp && !coop && Core.duel.live != null) { setIntent(android.content.Intent(this@DuelActivity, DuelActivity::class.java).putExtra("coop", Core.duel.coop)); recreate(); return }; window.decorView.postDelayed(this, 400) } }
     private fun load() { web?.loadUrl("https://$host/index.html" + (if (coop) "?camp=1&coop=1" else if (camp) "?camp=1" else "?duel=1") + (if (again > 0) "&lite=1&again=$again" else "") + if (BuildConfig.SHOTS) "&soft=1" else "") }
     /** Сколько раз игру пришлось открывать заново. */
     private var again = 0
@@ -49,6 +52,14 @@ class DuelActivity : ComponentActivity() {
         /** Куда смотрит телефон: см. DuelSense. */
         @JavascriptInterface fun pose(): String = sense?.pose ?: ""
         @JavascriptInterface fun poseName(): String = sense?.name ?: "none"
+        /** Контакты и приглашение прямо из игры; на запертой программе список не показываем. */
+        @JavascriptInterface fun people(): String { if (Core.locked) return "[]"; val l = try { Core.gamePeople() } catch (e: Exception) { emptyList() }; mates = l.map { it.first }.toSet(); return org.json.JSONArray(l.map { JSONObject().put("k", it.first).put("n", it.second).put("on", it.third > 0).put("talk", it.third == 2) }).toString() }
+        private var mates = emptySet<String>()
+        @JavascriptInterface fun invite(k: String, mode: String, kit: String): String {
+            if (k !in mates || kit.length > 4000) return ""; if (ContextCompat.checkSelfPermission(this@DuelActivity, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) { runOnUiThread { mic.launch(Manifest.permission.RECORD_AUDIO) }; return "Разрешите микрофон: приглашение идёт звонком. Потом нажмите ещё раз" }
+            runOnUiThread { Core.duel.call(k, mode == "coop", try { JSONObject(kit) } catch (e: Exception) { null }) }; return "Зову…" }
+        @JavascriptInterface fun inviting(): String { val (t, on) = Core.duel.calling(); return JSONObject().put("on", on).apply { if (t.isNotEmpty()) put("t", t) }.toString() }
+        @JavascriptInterface fun uninvite() { runOnUiThread { Core.duel.uncall() } }
         @JavascriptInterface fun nick(): String = Core.nick
         /** Кому можно отправить карточку результата; на запертой программе список не показываем. */
         private var known = emptySet<String>()
@@ -110,7 +121,7 @@ class DuelActivity : ComponentActivity() {
     private fun leave() { if (!camp || coop) Core.duel.quit(); finish() }
     /** Позвали на дуэль, пока открыто «Прохождение» (или наоборот): экран начинается заново. */
     override fun onNewIntent(i: android.content.Intent) { super.onNewIntent(i); if (i.getBooleanExtra("camp", false) != (camp && !coop) || i.getBooleanExtra("coop", false) != coop) { setIntent(i); recreate() } }
-    override fun onStart() { super.onStart(); if (sense == null && web != null) sense = DuelSense(this); sense?.start(); if (camUsed) eye?.start() }
-    override fun onStop() { sense?.stop(); eye?.stop(); super.onStop() }
+    override fun onStart() { super.onStart(); window.decorView.removeCallbacks(joinTick); if (camp && !coop) window.decorView.postDelayed(joinTick, 400); if (sense == null && web != null) sense = DuelSense(this, BuildConfig.SHOTS && Core.noGyro).also { s -> val f = { eye?.let { c -> if (c.onEye == null) { c.onEye = { g, z -> s.look(g, z) }; c.restart() } } }; s.onWeak = { f() }; if (s.weak) f() }; sense?.start(); if (camUsed) eye?.start() }
+    override fun onStop() { window.decorView.removeCallbacks(joinTick); sense?.stop(); eye?.stop(); super.onStop() }
     override fun onDestroy() { eye?.stop(); eye = null; web?.destroy(); web = null; if (isFinishing && (!camp || coop)) Core.duel.quit(); super.onDestroy() }
 }

@@ -69,6 +69,8 @@ fun main() {
       "du" -> JSONObject().put("kit", c.duel.theirs?.toString() ?: "").put("out", c.duel.out ?: "").put("in", c.duel.inp ?: "").put("live", c.duel.live ?: "").put("host", c.duel.host).put("note", c.duel.note).put("ev", duEv.joinToString("|")).put("mic", c.muted).toString()
       "duGo" -> { c.duel.duo = false; c.duel.invite(); "ok" }
       "duTeam" -> { c.duel.duo = true; val l = j.getString("a").split(","); c.duel.invite(null, l); "ok" }
+      "duCall" -> c.duel.call(j.getString("a"), j.optBoolean("two"), JSONObject("{\"w\":{\"pistol\":12},\"h\":100}"))
+      "duCalling" -> c.duel.calling().toString() + " " + (c.duel.called?.second ?: "")
       "duMates" -> "${c.duel.mates().size} ${c.callWith().size} ${c.gcall != null} ${c.canCam()} " + c.callWith().joinToString { c.rcWay(it) ?: "-" }
       "duSendTo" -> { c.duel.sendTo(j.getInt("s"), j.getString("d")); "ok" }
       "duYes" -> { c.duel.accept(); "ok" }

@@ -38,6 +38,24 @@ class Duel(private val c: Core) {
 
     /** С этим человеком мы в одном разговоре и есть прямая связь (его звонок к нам мог ещё не установиться). */
     private fun near(a: String) = a in mates() || c.state == "talk" && c.gcall?.let { g -> c.groups[g]?.members?.any { it.addr == a } } == true && c.rcWay(a) != null
+    /** Нам звонят, чтобы сыграть: кто, во что и когда. Ответили на звонок — значит согласны, второй раз не спрашиваем. */
+    var called by mutableStateOf<Triple<String, String, Long>?>(null)
+    /** Зовём из самой игры: звоним, а когда ответят и появится прямая связь — приглашаем. */
+    private class Want(val a: String, val two: Boolean, val at: Long) { var talk = 0L; var sent = false }
+    private var want: Want? = null; private var wantSay = ""
+    fun call(a: String, two: Boolean, k: JSONObject?): String {
+        if (live != null) return ""; val was = want; if (was != null) return wantSay; if (!two) mine = clean(k); duo = two; wantSay = ""
+        if (c.state == "talk" && a in c.callWith()) { want = Want(a, two, now()).apply { talk = now() }; wantSay = "Приглашаю: " + c.nameFor(a) + "…"; return wantSay }
+        if (c.state != "idle") return "Сейчас идёт другой разговор. Закончите его и позовите ещё раз"; val to = c.targetFor(a) ?: return c.nameFor(a) + " не в сети"
+        want = Want(a, two, now()); wantSay = "Звоню: " + c.nameFor(a) + "… Когда ответят, игра начнётся сама"; c.ring(to, "a", false, if (two) "coop" else "duel"); return wantSay
+    }
+    /** Что показать в игре: текст и ждём ли ещё. */
+    fun calling(): Pair<String, Boolean> = wantSay to (want != null)
+    fun uncall() { val w = want ?: return; want = null; wantSay = "Отменено"; cancel(); if (w.talk == 0L && c.state == "ringing") c.endCall(true) }
+    private fun wantTick(t: Long) { val w = want ?: return
+        if (live != null) { want = null; wantSay = ""; return }
+        if (c.state == "talk") { if (w.talk == 0L) { w.talk = t; wantSay = "Ответили! Соединяю телефоны напрямую…" }; if (!w.sent && w.a in mates()) { duo = w.two; note = ""; invite(listOf(w.a)); w.sent = outs.isNotEmpty(); w.talk = t; if (w.sent) wantSay = "Приглашение отправлено, ждём ответа…" } else if (w.sent && outs.isEmpty()) { want = null; wantSay = when (note) { "duPc" -> "На компьютере играть нельзя: нужна камера телефона"; "duBusy" -> "Собеседник занят другой игрой"; "duVer" -> "У вас разные версии: обновите Talk Wi-Fi на обоих телефонах"; else -> "Отказались от игры" } } else if (!w.sent && t - w.talk > 25000) { want = null; wantSay = "Прямой связи между телефонами нет: игра по интернету через сервер не идёт. Подключитесь к одному Wi-Fi" } }
+        else if (c.state == "idle" && t - w.at > 2500) { want = null; wantSay = if (w.talk > 0) "Разговор прервался" else "Не ответили" } }
     /** only — кого позвать из общего разговора (не больше трёх). */
     fun invite(only: Collection<String>? = null, who: List<String> = mates()) {
         if (live != null || outs.isNotEmpty()) return; if (c.gcall != null) duo = true; val l = who.filter { only == null || it in only }.take(if (duo) 3 else 1); setup = false; if (l.isEmpty()) return; if (inp in l) { accept(); return }
@@ -47,7 +65,7 @@ class Duel(private val c: Core) {
     fun accept() { val a = inp ?: return; inp = null; if (!near(a)) return; if (say(a, "y") { put("w", RULES) }) begin(a, false, theirs ?: clean(null), duoIn) }
     fun decline() { val a = inp ?: return; inp = null; say(a, "n") { put("e", "no") } }
     private fun begin(a: String, h: Boolean, k: JSONObject, two: Boolean) {
-        kit = k; coop = two; setup = false; inp = null; outs.remove(a); if (!h || !two) cancel(); inbox.clear(); wait.clear(); crew.clear(); heard.clear(); page = null; host = h; since = now(); talked = false; crew[a] = if (h) 1 else 0; live = a; c.duelOn(a)
+        want = null; wantSay = ""; called = null; kit = k; coop = two; setup = false; inp = null; outs.remove(a); if (!h || !two) cancel(); inbox.clear(); wait.clear(); crew.clear(); heard.clear(); page = null; host = h; since = now(); talked = false; crew[a] = if (h) 1 else 0; live = a; c.duelOn(a)
     }
     /** Согласился ещё один из команды, пока игра уже открыта. */
     private fun join(a: String) { outs.remove(a); val s = (1..3).firstOrNull { it !in crew.values } ?: run { say(a, "x"); return }; crew[a] = s; heard[a] = now() }
@@ -71,7 +89,7 @@ class Duel(private val c: Core) {
             "i" -> { if (live != null || c.rc.ses != null || c.rc.ctl != null) { say(a, "n") { put("e", "busy") }; return }; val two = m.optString("m") == "coop"; if (!near(a) || !two && mate() != a) return
                 if (m.optInt("w") < RULES) { say(a, "n") { put("e", "old") }; note = "duVer"; return }; val k = clean(m.optJSONObject("c"))
                 if (a in outs) { say(a, "y") { put("w", RULES) }; val h = c.myAddr < a; begin(a, h, if (h) mine else k, if (h) duo else two); return }                              // позвали друг друга одновременно
-                inp = a; theirs = k; duoIn = two; setup = false; since = now(); if (!c.appVisible) c.rcNote(a, "duel") }
+                inp = a; theirs = k; duoIn = two; setup = false; since = now(); val r = called; if (r != null && r.first == a && (r.second == "coop") == two && now() - r.third < 180000) { called = null; accept(); return }; if (!c.appVisible) c.rcNote(a, "duel") }
             "y" -> if (a in outs && near(a)) { if (m.optInt("w") < RULES) { outs.remove(a); say(a, "x"); note = "duVer" } else if (live == null) begin(a, true, mine, duo) else if (host && coop && since != Long.MAX_VALUE) join(a) } else if (a !in crew) say(a, "x")
             "n" -> if (outs.remove(a) && live == null && outs.isEmpty()) note = when (m.optString("e")) { "pc" -> "duPc"; "busy" -> "duBusy"; "old" -> "duVer"; else -> "duNo" }
             "x" -> if (inp == a) inp = null else if (live != null) left(a, "duBye")
@@ -79,14 +97,14 @@ class Duel(private val c: Core) {
         }
     }
     fun tick() {
-        val t = now(); if (outs.isNotEmpty() && t - since > 35000) { val alone = live == null; cancel(); if (alone) note = "duOld" }; if (inp != null && t - since > 40000) inp = null
+        val t = now(); wantTick(t); if (outs.isNotEmpty() && t - since > 35000) { val alone = live == null; cancel(); if (alone) note = "duOld" }; if (inp != null && t - since > 40000) inp = null
         if (live != null && since != Long.MAX_VALUE) {
             for ((a, q) in wait) while (q.isNotEmpty() && push(a, q.first())) q.removeFirst()
             for (a in crew.keys.toList()) { val h = heard[a]; if (if (h != null) t - h > 25000 + (if (coop && !host) 5000 else 0) else t - since > 120000) { say(a, "x"); left(a, "duLost") } }
         }
     }
     /** Разговор закончился — игра тоже. */
-    fun over() { setup = false; outs.clear(); inp = null; if (live != null) gone("duEnd") }
+    fun over() { called = null; setup = false; outs.clear(); inp = null; if (live != null) gone("duEnd") }
     companion object {
         const val RULES = 9
         /** Оружие и обычный запас патронов; параметры — в assets/duel/arms.js. */

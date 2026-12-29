@@ -98,7 +98,7 @@ private val S1 = mapOf(
         "d_shade" to "Talk Wi-Fi висит в верхней шторке. Нажмите «Скрыть» и выключите там переключатель: звонки и сообщения будут приходить как раньше",
         "hide" to "Скрыть",
         "nick" to "Ваш ник", "go" to "Войти", "near" to "Рядом", "empty" to "Никого нет рядом…",
-        "in" to "Входящий звонок от", "inw" to "Входящая рация от", "inv" to "Входящий видеозвонок от", "yes" to "Принять", "no" to "Отклонить",
+        "in" to "Входящий звонок от", "ringDuel" to "🎮 Зовёт в AR Дуэль. Ответите — игра начнётся сама.", "ringCoop" to "🎮 Зовёт вместе отстреливаться от монстров. Ответите — игра начнётся сама.", "inw" to "Входящая рация от", "inv" to "Входящий видеозвонок от", "yes" to "Принять", "no" to "Отклонить",
         "hang" to "Завершить", "ring" to "Вызываем…", "talk" to "Идёт разговор", "on" to "в сети", "search" to "поиск…", "msg" to "Сообщение",
         "send" to "Отправить", "back" to "Назад", "hold" to "🎙 ДЕРЖИТЕ И ГОВОРИТЕ", "speak" to "🔴 ГОВОРИТЕ…",
         "wmode" to "Режим рации: микрофон включён, пока держите кнопку", "offline" to "Нет связи — ждём восстановления",
@@ -156,7 +156,7 @@ private val S1 = mapOf(
         "d_shade" to "Talk Wi-Fi stays in the notification shade. Tap Hide and turn the switch off there: calls and messages will keep arriving",
         "hide" to "Hide",
         "nick" to "Your nickname", "go" to "Start", "near" to "Nearby", "empty" to "Nobody nearby…",
-        "in" to "Incoming call from", "inw" to "Walkie-talkie request from", "inv" to "Incoming video call from", "yes" to "Accept", "no" to "Decline",
+        "in" to "Incoming call from", "ringDuel" to "🎮 Invites you to AR Duel. If you answer, the game starts by itself.", "ringCoop" to "🎮 Invites you to fight monsters together. If you answer, the game starts by itself.", "inw" to "Walkie-talkie request from", "inv" to "Incoming video call from", "yes" to "Accept", "no" to "Decline",
         "hang" to "Hang up", "ring" to "Calling…", "talk" to "In call", "on" to "online", "search" to "searching…", "msg" to "Message",
         "send" to "Send", "back" to "Back", "hold" to "🎙 HOLD TO TALK", "speak" to "🔴 TALKING…",
         "wmode" to "Walkie-talkie: mic is on only while you hold the button", "offline" to "No link — waiting to reconnect",
@@ -410,7 +410,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(b)
         enableEdgeToEdge()
         if (!Core.started && Core.shouldAutostart()) Core.begin(Core.nick)             // ник уже введён раньше: сразу в сеть, без экрана входа
-        if (BuildConfig.SHOTS) Core.hudMs = intent.getLongExtra("hud", 2000)                     // только в проверочной сборке: робот читает экран дольше 2 секунд
+        if (BuildConfig.SHOTS) Core.noGyro = intent.getBooleanExtra("nogyro", false); if (BuildConfig.SHOTS) Core.hudMs = intent.getLongExtra("hud", 2000)                     // только в проверочной сборке: робот читает экран дольше 2 секунд
         setContent { val p = pal; LaunchedEffect(p.dark) { androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).let { it.isAppearanceLightStatusBars = !p.dark; it.isAppearanceLightNavigationBars = !p.dark } }
             LaunchedEffect(Core.pinOn) { if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(!Core.pinOn) }      // скриншоты разрешены (просьба владельца); но с PIN-кодом в списке недавних программ переписка не видна
             LaunchedEffect(Core.videoTalk) { val f = android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON; if (Core.videoTalk) window.addFlags(f) else window.clearFlags(f) }      // видеоразговор: экран не гаснет в любом окне
@@ -429,7 +429,7 @@ class MainActivity : ComponentActivity() {
         if (Core.remoteVideos.isNotEmpty()) VideoGrid(false, 0.dp) {} else Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) { Text("🎥", fontSize = 32.sp) }
         LaunchedEffect(Core.state) { if (Core.state == "idle") { delay(800); if (Core.pip) moveTaskToBack(false) } }                      // разговор закончился — окошко больше не нужно
     }
-    override fun onNewIntent(i: Intent) { super.onNewIntent(i); if (BuildConfig.SHOTS && i.hasExtra("hud")) Core.hudMs = i.getLongExtra("hud", 2000) }
+    override fun onNewIntent(i: Intent) { super.onNewIntent(i); if (BuildConfig.SHOTS) Core.noGyro = i.getBooleanExtra("nogyro", false); if (BuildConfig.SHOTS && i.hasExtra("hud")) Core.hudMs = i.getLongExtra("hud", 2000) }
     /** Открыть файл из переписки программой, которая есть на телефоне. */
     private fun openFile(uri: String, t: Map<String, String>) = try { val u = Uri.parse(uri); startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(u, contentResolver.getType(u) ?: "*/*").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)) }
         catch (e: Exception) { android.widget.Toast.makeText(this, t["noopen"], android.widget.Toast.LENGTH_LONG).show() }
@@ -878,7 +878,7 @@ val page = c.started && c.open == null                    // вкладки: в�
             val gid = c.ringGid
             AlertDialog(onDismissRequest = {},
                 title = { Text(if (gid != null) "👥 ${c.groups[gid]?.let { c.gtitle(it) } ?: ""}" else "${when (c.ringMode) { "w" -> t["inw"]; "v" -> t["inv"]; else -> t["in"] }} ${c.titleFor(id)}") },
-                text = { if (gid != null) Text("${t["ingc"]} ${c.titleFor(id)}") },
+                text = { if (gid != null) Text("${t["ingc"]} ${c.titleFor(id)}") else c.duel.called?.let { Text(t[if (it.second == "coop") "ringCoop" else "ringDuel"]!!, fontWeight = FontWeight.Bold) } },
                 confirmButton = { GButton({ c.acceptRing() }) { Text(t["yes"]!!) } },
                 dismissButton = { GButton(kind = GKind.Red, onClick = { c.declineRing() }) { Text(t["no"]!!) } })
         }

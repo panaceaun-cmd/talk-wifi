@@ -27,11 +27,14 @@ class DuelCam(private val act: Activity) : TextureView.SurfaceTextureListener {
     private var id = ""; private var info: CameraCharacteristics? = null; private var pw = 1280; private var ph = 720; private var dev: CameraDevice? = null; private var ses: CameraCaptureSession? = null; private var req: CaptureRequest.Builder? = null; private var out: Surface? = null
     /** Слабому телефону хватает 1280×720. */
     private val big = (act.getSystemService(Activity.ACTIVITY_SERVICE) as android.app.ActivityManager).let { m -> val i = android.app.ActivityManager.MemoryInfo(); m.getMemoryInfo(i); if (m.isLowRamDevice || i.totalMem < 3_500_000_000L || Runtime.getRuntime().availableProcessors() <= 4) 1280 else 1920 }
+    /** Маленькие кадры для поворота по картинке (телефон без гироскопа): яркости EyeTurn.W×H, как на экране. Приходят из своего потока. Включать до start() или с restart(). */
+    @Volatile var onEye: ((FloatArray, Float) -> Unit)? = null; private var eyes: android.media.ImageReader? = null; private var noReader = false; private var thr: android.os.HandlerThread? = null; private var peekAt = 0L; private var peek: Bitmap? = null
+    fun restart() { if (dev != null) { close(); open() } }
     private var wanted = false; private var opening = false; private var turn = -1; private var zoom = 1f; private var tries = 0
 
     fun start() { wanted = true; open() }
     fun stop() { wanted = false; close() }
-    private fun close() { opening = false; try { ses?.close() } catch (e: Exception) { }; try { dev?.close() } catch (e: Exception) { }; ses = null; dev = null; req = null; out?.release(); out = null }
+    private fun close() { opening = false; try { ses?.close() } catch (e: Exception) { }; try { dev?.close() } catch (e: Exception) { }; ses = null; dev = null; req = null; out?.release(); out = null; try { eyes?.close() } catch (e: Exception) { }; eyes = null; thr?.quitSafely(); thr = null }
     private fun fail(why: String) { android.util.Log.w("talkwifi", "камера игры: $why"); close(); if (wanted && tries++ < 3) main.postDelayed({ open() }, 700) else if (state == 0) state = -1 }
     @SuppressLint("MissingPermission")
     private fun open() {
@@ -51,11 +54,28 @@ class DuelCam(private val act: Activity) : TextureView.SurfaceTextureListener {
     private fun run(d: CameraDevice, st: SurfaceTexture) = try {
         val s = Surface(st); out = s; val r = d.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW); r.addTarget(s); req = r
         if (info?.get(CameraCharacteristics.CONTROL_AF_AVAILABLE_MODES)?.contains(CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_VIDEO) == true) r.set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_VIDEO)
-        d.createCaptureSession(listOf(s), object : CameraCaptureSession.StateCallback() {
+        val list = arrayListOf(s); if (onEye != null && !noReader) reader()?.let { list.add(it.surface); r.addTarget(it.surface) }
+        d.createCaptureSession(list, object : CameraCaptureSession.StateCallback() {
             override fun onConfigured(c: CameraCaptureSession) { if (dev !== d) return; ses = c; apply() }
-            override fun onConfigureFailed(c: CameraCaptureSession) = fail("не настроилась")
+            override fun onConfigureFailed(c: CameraCaptureSession) { if (eyes != null) noReader = true; fail("не настроилась") }
         }, main)
     } catch (e: Exception) { fail(e.toString()) }
+    /** Второй, маленький поток кадров той же формы, что и картинка на экране. */
+    private fun reader(): android.media.ImageReader? = try {
+        val all = info!![CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP]!!.getOutputSizes(ImageFormat.YUV_420_888).filter { it.width in 160..720 }; val z = all.filter { kotlin.math.abs(it.width * ph - it.height * pw) <= pw * 12 }.minByOrNull { it.width } ?: all.minByOrNull { it.width }
+        if (z == null) { noReader = true; null } else { val h = android.os.HandlerThread("eye").apply { start() }; thr = h; android.media.ImageReader.newInstance(z.width, z.height, ImageFormat.YUV_420_888, 2).also { q -> eyes = q; q.setOnImageAvailableListener({ x -> try { x.acquireLatestImage()?.use { grab(it) } } catch (e: Exception) { } }, Handler(h.looper)) } }
+    } catch (e: Exception) { noReader = true; null }
+    private val grid = FloatArray(EyeTurn.W * EyeTurn.H); private var bytes = ByteArray(0)
+    /** Кадр → точки, равномерные по углу. Поток может быть другой формы, чем экран: длинная сторона у них общая. */
+    private fun sample(w: Int, h: Int, rel: Int, get: (Int, Int) -> Float) {
+        val W = EyeTurn.W; val H = EyeTurn.H; val odd = rel % 180 != 0; val lw = if (odd) h else w; val lh = if (odd) w else h; val half = maxOf(lw, lh) / 2f; val kx = half * (if (lw >= lh) 1f else lw.toFloat() / lh); val st = maxOf(1, lw / W / 2)
+        for (y in 0 until H) { val b = (lh / 2f + EyeTurn.at(y, H).toFloat() * half); for (x in 0 until W) { val a = (lw / 2f + EyeTurn.at(x, W).toFloat() * kx); var s = 0f
+            for (q in 0..1) for (p in 0..1) { val u = (a + (p * 2 - 1) * st * 0.5f).toInt().coerceIn(0, lw - 1); val v = (b + (q * 2 - 1) * st * 0.5f).toInt().coerceIn(0, lh - 1); s += when (rel) { 0 -> get(u, v); 180 -> get(w - 1 - u, h - 1 - v); 90 -> get(v, h - 1 - u); else -> get(w - 1 - v, u) } }; grid[y * W + x] = s * 0.25f } }
+        onEye?.invoke(grid, zoom)
+    }
+    private fun grab(i: android.media.Image) { val p = i.planes[0]; val b = p.buffer; val n = b.remaining(); if (bytes.size < n) bytes = ByteArray(n); b.get(bytes, 0, n); val rs = p.rowStride; val ps = p.pixelStride; val so = info?.get(CameraCharacteristics.SENSOR_ORIENTATION) ?: 90; val rel = (so - maxOf(0, turn) * 90 + 360) % 360; sample(i.width, i.height, rel) { x, y -> val o = y * rs + x * ps; if (o < n) (bytes[o].toInt() and 255).toFloat() else 0f } }
+    /** Запасной путь, если второй поток камера не дала: снимок с экранной картинки. */
+    private fun grabView() { val t = android.os.SystemClock.uptimeMillis(); if (t - peekAt < 45 || view.width < 1) return; peekAt = t; val (nw, nh) = natural(); val k = 200f / maxOf(nw, nh); val w = (nw * k).toInt(); val h = (nh * k).toInt(); var b = peek; if (b == null || b.width != w || b.height != h) { b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888); peek = b }; view.getBitmap(b!!); val px = IntArray(w * h); b.getPixels(px, 0, w, 0, 0, w, h); val rel = (360 - maxOf(0, turn) * 90) % 360; sample(w, h, rel) { x, y -> ((px[y * w + x] shr 8) and 255).toFloat() } }
     private fun ratio() = Build.VERSION.SDK_INT >= 30 && info?.get(CameraCharacteristics.CONTROL_ZOOM_RATIO_RANGE) != null
     private fun apply() {
         val c = ses ?: return; val r = req ?: return
@@ -85,5 +105,5 @@ class DuelCam(private val act: Activity) : TextureView.SurfaceTextureListener {
     override fun onSurfaceTextureAvailable(s: SurfaceTexture, w: Int, h: Int) = open()
     override fun onSurfaceTextureSizeChanged(s: SurfaceTexture, w: Int, h: Int) = place()
     override fun onSurfaceTextureDestroyed(s: SurfaceTexture): Boolean { close(); return true }
-    override fun onSurfaceTextureUpdated(s: SurfaceTexture) { if (state == 0) state = 1; tries = 0; if (act.windowManager.defaultDisplay.rotation != turn) place() }
+    override fun onSurfaceTextureUpdated(s: SurfaceTexture) { if (state == 0) state = 1; tries = 0; if (onEye != null && noReader) try { grabView() } catch (e: Exception) { }; if (act.windowManager.defaultDisplay.rotation != turn) place() }
 }
