@@ -93,8 +93,9 @@ else app.whenReady().then(() => {
       signal: (m) => { if (m.rc) { if (alive()) win.webContents.executeJavaScript(`window.rcSignal(${JSON.stringify(m)})`, true).catch(() => {}); return; } if (alive()) win.webContents.send('signal', m); },
       notify: (title, body, call) => {
         if (call) { show(); win.setAlwaysOnTop(true, 'screen-saver'); win.flashFrame(true); return; }                      // звонок: показать окно, даже если оно было спрятано
+        if (alive()) win.webContents.send('signal', { beep: 1 });                                                       // сигнал сообщения звучит всегда: и в открытом окне, и из значка у часов
         if (alive() && win.isFocused()) return;
-        if (Notification.isSupported()) { const n = new Notification({ title, body }); n.on('click', show); n.show(); }
+        if (Notification.isSupported()) { const n = new Notification({ title, body, silent: true }); n.on('click', show); n.show(); }
         if (alive()) win.flashFrame(true);
       },
       ringEnd: () => { if (alive()) { win.setAlwaysOnTop(false); win.flashFrame(false); } },

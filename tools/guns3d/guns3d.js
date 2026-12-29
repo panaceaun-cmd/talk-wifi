@@ -10,6 +10,7 @@ import { Arms } from './arms3d.js';
 import { Spider } from './spider3d.js';
 import { Brute, Centi, generator, Ghost, loot, Skull, Toad, Wing, Worm } from './beasts3d.js';
 import { pkm, ppsh } from './models4.js';
+import { ak, flame } from './models5.js';
 import { cover, Foe, GRIP, loadFoe } from './foes3d.js';
 
 const ease = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t)), mix = (a, b, k) => a + (b - a) * k;
@@ -17,12 +18,12 @@ const ease = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t)), mix = (a, b
 const POSE = {
   pistol: { hip: [6.2, -7.0, -27.5, 0.15, 0.165, 0.03], aim: [0, 0, -29] }, rifle: { hip: [8.6, -9.6, -25, 0.1, 0.125, 0.05], aim: [0, 0, -19.5] },
   sniper: { hip: [9.4, -11.6, -27, 0.1, 0.11, 0.05], aim: [0, 0, -20] }, heavy: { hip: [11.4, -13.6, -31, 0.1, 0.11, 0.05], aim: [0, 0, -22] }, flint: { hip: [7.4, -7.6, -34, 0.13, 0.17, 0.04], aim: [0, 0, -34] },
-  revolver: { hip: [6.6, -7.2, -30, 0.14, 0.17, 0.03], aim: [0, 0, -31] }, bow: { hip: [8.6, -10.4, -29, 0.1, 0.12, 0.04], aim: [0, 0, -18] }, ppsh: { hip: [8.8, -9.4, -26, 0.1, 0.125, 0.05], aim: [0, 0, -21] }, pkm: { hip: [10.4, -11.4, -29, 0.1, 0.115, 0.04], aim: [0, 0, -22] }, rocket: { hip: [9.6, -6.4, -34, 0.05, 0.11, 0.02], aim: [4.6, 0, -24] }, knife: { hip: [8.2, -8.4, -27, 0.55, 0.5, -0.35], aim: [6, -7, -26] } };
+  revolver: { hip: [6.6, -7.2, -30, 0.14, 0.17, 0.03], aim: [0, 0, -31] }, bow: { hip: [8.6, -10.4, -29, 0.1, 0.12, 0.04], aim: [0, 0, -18] }, ppsh: { hip: [8.8, -9.4, -26, 0.1, 0.125, 0.05], aim: [0, 0, -21] }, pkm: { hip: [10.4, -11.4, -29, 0.1, 0.115, 0.04], aim: [0, 0, -22] }, ak: { hip: [8.8, -9.4, -25, 0.1, 0.125, 0.05], aim: [0, 0, -20] }, flame: { hip: [10.8, -13.2, -36, 0.1, 0.12, 0.04], aim: [0, 0, -22] }, rocket: { hip: [9.6, -6.4, -34, 0.05, 0.11, 0.02], aim: [4.6, 0, -24] }, knife: { hip: [8.2, -8.4, -27, 0.55, 0.5, -0.35], aim: [6, -7, -26] } };
 /* насколько оружие поднимается при перезарядке: чтобы рука и магазин были видны, а не уходили под край экрана */
-const LIFT = { pistol: 10.8, rifle: 7.5, sniper: 7, heavy: 7.5, revolver: 7, flint: 3.5, bow: 4, ppsh: 7, pkm: 7.5, rocket: 2.2 };
+const LIFT = { pistol: 10.8, rifle: 7.5, sniper: 7, heavy: 7.5, revolver: 7, flint: 3.5, bow: 4, ppsh: 7, pkm: 7.5, rocket: 2.2, ak: 7.5, flame: 7 };
 /* отдача, как быстро гаснет, вспышка, свет */
-const FEEL = { pistol: [1, 85, 10, 1700], rifle: [0.5, 55, 13, 1700], sniper: [1.7, 130, 20, 3000], heavy: [2.8, 190, 32, 5200], flint: [1.9, 170, 17, 2400], revolver: [1.6, 120, 15, 2300], bow: [0.35, 90, 0, 0], ppsh: [0.42, 40, 12, 1700], pkm: [0.8, 60, 18, 2900], rocket: [1.8, 260, 24, 5200], knife: [0, 90, 0, 0] };
-const MAKE = { pistol, rifle, sniper, heavy, flint, revolver, bow, rocket, knife, ppsh, pkm };
+const FEEL = { pistol: [1, 85, 10, 1700], rifle: [0.5, 55, 13, 1700], sniper: [1.7, 130, 20, 3000], heavy: [2.8, 190, 32, 5200], flint: [1.9, 170, 17, 2400], revolver: [1.6, 120, 15, 2300], bow: [0.35, 90, 0, 0], ppsh: [0.42, 40, 12, 1700], ak: [0.7, 55, 15, 2200], flame: [0.12, 60, 0, 0], pkm: [0.8, 60, 18, 2900], rocket: [1.8, 260, 24, 5200], knife: [0, 90, 0, 0] };
+const MAKE = { pistol, rifle, sniper, heavy, flint, revolver, bow, rocket, knife, ppsh, pkm, ak, flame };
 class View {
   constructor(cv) {
     this.r = new T.WebGLRenderer({ canvas: cv, alpha: true, antialias: true, powerPreference: 'high-performance', failIfMajorPerformanceCaveat: !window.GUNS3D_SOFT }); const r = this.r; r.toneMapping = T.ACESFilmicToneMapping; r.setClearColor(0, 0);
@@ -35,8 +36,8 @@ class View {
   }
   /** Модель строится, когда понадобилась; prep строит набор заранее, по одной за раз. */
   gun(k) {
-    if (this.g[k]) return this.g[k]; const g = MAKE[k](this.m), u = g.userData; if (u.stock) u.stock.visible = false; g.rotation.order = 'YXZ'; this.g[k] = g; this.home[k] = u.mag.position.clone(); this.s.add(g); if (['pistol', 'rifle', 'sniper', 'ppsh'].includes(k)) { const L = k === 'sniper' ? 17 : 13, R = k === 'sniper' ? 2 : 1.75, c = u.sil = new T.Mesh(new T.CylinderGeometry(R, R, L, 24).rotateX(Math.PI / 2), new T.MeshStandardMaterial({ color: 0x17191c, roughness: 0.55, metalness: 0.7 })), e = new T.Mesh(new T.CylinderGeometry(R * 0.36, R * 0.36, 0.2, 16).rotateX(Math.PI / 2), new T.MeshBasicMaterial({ color: 0 })); e.position.z = -L / 2 - 0.02; c.add(e); for (const z of [-0.36, 0.36]) { const q = new T.Mesh(new T.TorusGeometry(R, 0.14, 6, 24), c.material); q.position.z = z * L; c.add(q); } c.position.set(0, 0, u.muzzle - L / 2 + 1.5); c.visible = false; g.add(c); u.silL = L - 1.5; } if (k === 'rifle') { u.gl = under(this.m); u.gl.visible = false; g.add(u.gl); }
-    if (u.brass) for (let i = 0; i < (k === 'rifle' ? 6 : k === 'ppsh' || k === 'pkm' ? 8 : 2); i++) { const o = round(this.m, ...u.brass); o.visible = false; o.userData = { k, t: 9 }; this.s.add(o); this.shells.push(o); }
+    if (this.g[k]) return this.g[k]; const g = MAKE[k](this.m), u = g.userData; if (u.stock) u.stock.visible = false; g.rotation.order = 'YXZ'; this.g[k] = g; this.home[k] = u.mag.position.clone(); this.s.add(g); if (['pistol', 'rifle', 'sniper', 'ppsh', 'ak'].includes(k)) { const L = k === 'sniper' ? 17 : 13, R = k === 'sniper' ? 2 : 1.75, c = u.sil = new T.Mesh(new T.CylinderGeometry(R, R, L, 24).rotateX(Math.PI / 2), new T.MeshStandardMaterial({ color: 0x17191c, roughness: 0.55, metalness: 0.7 })), e = new T.Mesh(new T.CylinderGeometry(R * 0.36, R * 0.36, 0.2, 16).rotateX(Math.PI / 2), new T.MeshBasicMaterial({ color: 0 })); e.position.z = -L / 2 - 0.02; c.add(e); for (const z of [-0.36, 0.36]) { const q = new T.Mesh(new T.TorusGeometry(R, 0.14, 6, 24), c.material); q.position.z = z * L; c.add(q); } c.position.set(0, 0, u.muzzle - L / 2 + 1.5); c.visible = false; g.add(c); u.silL = L - 1.5; } if (k === 'rifle') { u.gl = under(this.m); u.gl.visible = false; g.add(u.gl); }
+    if (u.brass) for (let i = 0; i < (k === 'rifle' ? 6 : k === 'ppsh' || k === 'pkm' || k === 'ak' ? 8 : k === 'sniper' ? 3 : 2); i++) { const o = round(this.m, ...u.brass); o.visible = false; o.userData = { k, t: 9 }; this.s.add(o); this.shells.push(o); }
     this.r.compile(this.s, this.c); g.visible = false; return g;
   }
   /* то, что берёт левая рука */
@@ -119,6 +120,7 @@ class View {
     // затвор: откат от выстрела, задержка на пустом магазине, взвод в конце перезарядки
     let back = e < 28 ? e / 28 : e < 95 ? 1 - (e - 28) / 67 : 0; const empty = k === 'pistol' && (s.ammo === 0 || (t >= 0 && this.dry)); if (t < 0) this.dry = s.ammo === 0; if (u.bolt) back = 0; if (empty && e > 28 && t < 0.88) back = 1; if (t >= 0 && !empty) back = Math.max(back, t > 0.76 && t < 0.92 ? Math.sin((t - 0.76) / 0.16 * Math.PI) : 0);
     if (u.bolt) { const o = t >= 0 ? (t - 0.72) * 5000 : e - 330; const lift = ease(o / 110) * (1 - ease((o - 760) / 110)); u.slide.rotation.z = lift * 1.05; back = ease((o - 100) / 200) * (1 - ease((o - 480) / 240)); if (t < 0 && this.late && o > 260 && o < 700) { this.late = false; this.eject(k, x); } }
+    if (u.mags) { const n = (GUNS[k] || {}).mag || 30, id = n > 74 ? '75' : n > 59 ? '60' : n > 44 ? '45' : '30'; if (this.magId !== id) { this.magId = id; for (const q in u.mags) u.mags[q].visible = q === id; } }
     if (u.gl) u.gl.visible = !!(s.arms && s.arms.gl); const quiet = u.sil && GUNS[k] && GUNS[k].sil; if (u.sil) u.sil.visible = !!quiet;
     if (u.revolver) { const shots = 6 - s.ammo; this.cyl = mix(this.cyl || 0, shots * Math.PI / 3 + (t >= 0 ? t * Math.PI * 4 : 0), 1 - Math.exp(-dt * 22)); u.cyl.rotation.z = this.cyl; u.slide.rotation.x = e < 40 ? 0.1 : e < 260 ? mix(0.1, 0.62, ease((e - 60) / 200)) : 0.62; }
     else if (u.bow) { const on = t < 0 ? (s.ammo > 0 ? 1 : 0) : ease((t - 0.25) / 0.45), z = mix(-21, -2.6, on); u.str.children.forEach((q) => { const x = q.userData.x * 22.4, dx = -x, dz = z + 21.8, l = Math.hypot(dx, dz, 1); q.position.set(x / 2, 0.1, (z - 21.8) / 2); q.scale.set(1, l, 1); q.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), new T.Vector3(dx / l, 1 / l, dz / l)); }); }

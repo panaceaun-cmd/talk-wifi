@@ -390,7 +390,8 @@ window.addEventListener('ask', (e) => { chain = chain.then(() => onSignal(e.deta
 const strayIce = [];
 let chain = Promise.resolve();                                                 // сигналы обрабатываются строго по порядку
 let pchain = Promise.resolve();
-window.api.onSignal((m) => { if (m.voice || m.net || m.data !== undefined) onSignal(m); else if (m.pipe) pchain = pchain.then(() => onPipe(m)).catch(() => {}); else chain = chain.then(() => onSignal(m)).catch(() => {}); });
+let beepAt = 0; const beep = () => { if (Date.now() - beepAt < 900) return; beepAt = Date.now(); window.beeps = (window.beeps || 0) + 1; const a = new Audio('msg.ogg'); a.volume = 0.8; a.play().catch(() => {}); };
+window.api.onSignal((m) => { if (m.beep) return beep(); if (m.voice || m.net || m.data !== undefined) onSignal(m); else if (m.pipe) pchain = pchain.then(() => onPipe(m)).catch(() => {}); else chain = chain.then(() => onSignal(m)).catch(() => {}); });
 
 /** Раз в секунду: таймер, ожидание ответа не дольше 50 с, восстановление после обрыва (до минуты). */
 const PATIENCE = 60000, QUIT = 5000;

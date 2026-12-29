@@ -22,12 +22,21 @@ object Notifs {
         if (Build.VERSION.SDK_INT < 26) return
         val nm = ctx.getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel("svc", s("ch_svc"), NotificationManager.IMPORTANCE_LOW).apply { setShowBadge(false) })
-        nm.createNotificationChannel(NotificationChannel("msg", s("ch_msg"), NotificationManager.IMPORTANCE_HIGH))
+        nm.deleteNotificationChannel("msg")                      // звук канала Android менять не даёт, поэтому канал новый
+        nm.createNotificationChannel(NotificationChannel("chat", s("ch_msg"), NotificationManager.IMPORTANCE_HIGH).apply { setSound(tune(ctx), AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()) })
         nm.createNotificationChannel(NotificationChannel("call", s("ch_call"), NotificationManager.IMPORTANCE_HIGH).apply {
             setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE), AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE).build())
             enableVibration(true)
         })
     }
+    /** Наш сигнал сообщения: res/raw/msg.ogg. */
+    private fun tune(ctx: Context) = android.net.Uri.parse("android.resource://${ctx.packageName}/${R.raw.msg}")
+    private var beepAt = 0L
+    /** Программа открыта: уведомления нет, поэтому сигнал играет сама. Громкость и беззвучный режим — как у уведомлений телефона. */
+    fun beep(ctx: Context) { val t = android.os.SystemClock.uptimeMillis(); if (t - beepAt < 900) return; beepAt = t
+        try { val am = ctx.getSystemService(android.media.AudioManager::class.java); if (am.ringerMode != android.media.AudioManager.RINGER_MODE_NORMAL) return
+            val p = android.media.MediaPlayer(); p.setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()); p.setDataSource(ctx, tune(ctx)); p.setOnCompletionListener { it.release() }; p.setOnErrorListener { q, _, _ -> q.release(); true }; p.setOnPreparedListener { it.start() }; p.prepareAsync()
+        } catch (e: Exception) { android.util.Log.w("talkwifi", "сигнал: $e") } }
     /** Скрыта ли строка «работает в фоне». Убрать её программа сама не может — так устроен Android; выключает владелец телефона одним переключателем. */
     fun shadeHidden(ctx: Context) = Build.VERSION.SDK_INT < 26 || try { ctx.getSystemService(NotificationManager::class.java).getNotificationChannel("svc")?.importance == NotificationManager.IMPORTANCE_NONE } catch (e: Exception) { true }
     fun shadeIntent(ctx: Context) = Intent(android.provider.Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, ctx.packageName).putExtra(android.provider.Settings.EXTRA_CHANNEL_ID, "svc")
@@ -45,14 +54,14 @@ object Notifs {
     }
     fun message(ctx: Context, id: Int, title: String, text: String): Notification {
         msgIds += id
-        return NotificationCompat.Builder(ctx, "msg").setSmallIcon(android.R.drawable.stat_notify_chat)
+        return NotificationCompat.Builder(ctx, "chat").setSound(tune(ctx)).setSmallIcon(android.R.drawable.stat_notify_chat)
             .setContentTitle(title).setContentText(text).setAutoCancel(true).setCategory(NotificationCompat.CATEGORY_MESSAGE)
-            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE).setPublicVersion(pub(ctx, "msg", s("hide")))
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE).setPublicVersion(pub(ctx, "chat", s("hide")))
             .setContentIntent(open(ctx)).build()
     }
     fun simple(ctx: Context, title: String, text: String): Notification =
-        NotificationCompat.Builder(ctx, "msg").setSmallIcon(android.R.drawable.stat_notify_chat).setContentTitle(title).setContentText(text)
-            .setAutoCancel(true).setVisibility(NotificationCompat.VISIBILITY_PRIVATE).setPublicVersion(pub(ctx, "msg", s("hide")))
+        NotificationCompat.Builder(ctx, "chat").setSound(tune(ctx)).setSmallIcon(android.R.drawable.stat_notify_chat).setContentTitle(title).setContentText(text)
+            .setAutoCancel(true).setVisibility(NotificationCompat.VISIBILITY_PRIVATE).setPublicVersion(pub(ctx, "chat", s("hide")))
             .setContentIntent(open(ctx)).build()
     /** Входящий звонок: открывает отдельный экран звонка (он показывается поверх блокировки, но не показывает переписку). */
     fun ring(ctx: Context, title: String, text: String): Notification {

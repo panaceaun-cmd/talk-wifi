@@ -389,13 +389,13 @@ function chatView() {
   const send = () => { const el = document.getElementById('draft'); const x = ui.draft.trim(); if (x && can) { cmd('chat', { addr: key, text: x, ...(ui.re ? { re: ui.re.t } : {}) }); ui.draft = ''; ui.re = null; if (el) el.value = ''; render(); } };
   const item = (label, kind, f) => btn(label, kind, () => { ui.menu = false; f(); render(); });
   return h('div', { class: 'body' },
-    h('div', { class: 'row' }, btn('←', 'light', () => { ui.chat = null; ui.menu = false; render(); }, { cls: 'small' }), c ? avatar(key, c.name) : null, h('div', { class: 'grow', style: 'min-width:0' }, h('h3', { class: 'nm' }, nameOf(key)), typingText(key) ? h('div', { class: 'note typing', id: 'typing' }, typingText(key)) : null, grp ? h('div', { class: 'note' }, grp.members.map((m) => m.name + (m.me || m.reach >= 0 ? ' 🟢' : '')).join(', ')) : null),
+    h('div', { class: 'row' }, c ? avatar(key, c.name) : null, h('div', { class: 'grow', style: 'min-width:0' }, h('h3', { class: 'nm' }, nameOf(key)), typingText(key) ? h('div', { class: 'note typing', id: 'typing' }, typingText(key)) : null, grp ? h('div', { class: 'note' }, grp.members.map((m) => m.name + (m.me || m.reach >= 0 ? ' 🟢' : '')).join(', ')) : null),
       grp ? ['a', 'w', 'v'].map((m) => callPic(m, () => ringGroup(grp.id, m), { disabled: !online || !!call })) : callButtons(key, link, nameOf(key)),
       btn('🔍', 'light', () => { ui.sOn = !ui.sOn; ui.hit = 0; render(); if (ui.sOn) document.getElementById('sq').focus(); }, { cls: 'small', title: t('findIn') }), h('div', { style: 'position:relative' }, btn('⋮', 'light', () => { ui.menu = !ui.menu; render(); }, { cls: 'small' }),
         ui.menu ? h('div', { class: 'menu' },
           !c && link ? item(t('tocon'), 'orange', () => cmd('addContactNearby', { id: link.id })) : null,
           item(grp ? t('delg') : t('delme'), 'light', () => { ui.wipe = { addr: key, both: false }; }),
-          grp ? null : item(t('delboth'), 'light', () => { ui.wipe = { addr: key, both: true }; })) : null)),
+          grp ? null : item(t('delboth'), 'light', () => { ui.wipe = { addr: key, both: true }; })) : null), btn('✕', 'light', () => { ui.chat = null; ui.menu = false; render(); }, { cls: 'small', id: 'chatX', title: t('cancel') })),
     ui.sOn ? chatSearch(key) : null,
     link && link.reach > 0 ? h('div', { class: 'note' }, reachText(link)) : null,
     online ? null : h('div', { class: 'note', style: 'color:#b00020;font-weight:700' }, can ? t('queued') : c ? t('nokey') : t('offline')),

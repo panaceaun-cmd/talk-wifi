@@ -76,6 +76,11 @@ class DuelActivity : ComponentActivity() {
         @JavascriptInterface fun camOff() { runOnUiThread { camUsed = false; eye?.stop() } }
         @JavascriptInterface fun maxZoom(): Double = (eye?.max ?: 1f).toDouble()
         @JavascriptInterface fun setZoom(z: Double): Double = (eye?.zoom(z.toFloat()) ?: 1f).toDouble()
+        /** Поиск людей силами программы: 0 — готовится, больше нуля — мс на кадр, −1 — нельзя. */
+        @JavascriptInterface fun finder(): Int = Finder.ms
+        /** Только проверочная сборка: найти человека на присланной картинке 300×300. */
+        @JavascriptInterface fun findTest(b64: String): String = if (!BuildConfig.SHOTS) "" else try { val b = android.util.Base64.decode(b64, 0); Finder.find(android.graphics.BitmapFactory.decodeByteArray(b, 0, b.size).copy(android.graphics.Bitmap.Config.ARGB_8888, false)) } catch (e: Throwable) { "" + e }
+        @JavascriptInterface fun torch(on: Boolean): Boolean = eye?.torch(on) ?: false
         @JavascriptInterface fun micOff(): Boolean = Core.muted
         @JavascriptInterface fun mic(): Boolean { val off = !Core.muted; runOnUiThread { if (Core.muted != off) Core.toggleMute() }; return off }
         @JavascriptInterface fun vibOn(): Boolean = Core.duelVib
@@ -97,13 +102,14 @@ class DuelActivity : ComponentActivity() {
         val w = try { WebView(this) } catch (e: Exception) { Core.duel.note = "duWeb"; Core.duel.quit(); finish(); return }; web = w
         if (BuildConfig.SHOTS) WebView.setWebContentsDebuggingEnabled(true)                     // только проверочная сборка: робот заглядывает внутрь игры
         w.setBackgroundColor(Color.TRANSPARENT); val e = DuelCam(this); eye = e; w.settings.apply { javaScriptEnabled = true; domStorageEnabled = true; mediaPlaybackRequiresUserGesture = false; allowFileAccess = false; allowContentAccess = false }
-        w.addJavascriptInterface(Bridge(), "LAN")
+        w.addJavascriptInterface(Bridge(), "LAN"); Finder.start(applicationContext)
         w.webViewClient = object : WebViewClient() {
             private fun none() = WebResourceResponse("text/plain", "utf-8", 404, "Not Found", emptyMap(), "".byteInputStream())
             override fun shouldInterceptRequest(v: WebView, r: WebResourceRequest): WebResourceResponse? {
                 if (r.url.scheme == "blob" || r.url.scheme == "data") return null; if (r.url.host != host) return none()                    // игре интернет не нужен
                 val n = r.url.path?.drop(1).orEmpty().ifEmpty { "index.html" }; if (n.contains("..")) return none()
                 if (n == "frame") return try { val q = { k: String -> r.url.getQueryParameter(k)!!.toFloat() }; val b = eye?.square(q("x"), q("y"), q("s").coerceAtLeast(8f), r.url.getQueryParameter("k") ?: "", q("h").toInt().coerceIn(240, 1080)); if (b == null) none() else WebResourceResponse("image/jpeg", null, 200, "OK", mapOf("Cache-Control" to "no-store"), b.inputStream()) } catch (e: Exception) { none() }
+                if (n == "people") return try { val q = { k: String -> r.url.getQueryParameter(k)!!.toFloat() }; val o = eye?.people(q("x"), q("y"), q("s").coerceAtLeast(8f), r.url.getQueryParameter("k") ?: "", q("h").toInt().coerceIn(240, 1080)); if (o == null) none() else WebResourceResponse("application/json", "utf-8", 200, "OK", mapOf("Cache-Control" to "no-store"), o.byteInputStream()) } catch (e: Throwable) { none() }
                 val mime = when (n.substringAfterLast('.')) { "js" -> "text/javascript"; "json" -> "application/json"; "wasm" -> "application/wasm"; "html" -> "text/html"; "webp" -> "image/webp"; "ogg" -> "audio/ogg"; else -> "application/octet-stream" }
                 return try { WebResourceResponse(mime, "utf-8", assets.open("duel/$n")) } catch (e: Exception) { none() }
             }
@@ -125,7 +131,9 @@ class DuelActivity : ComponentActivity() {
     private fun leave() { if (!camp || coop) Core.duel.quit(); finish() }
     /** Позвали на дуэль, пока открыто «Прохождение» (или наоборот): экран начинается заново. */
     override fun onNewIntent(i: android.content.Intent) { super.onNewIntent(i); if (i.getBooleanExtra("camp", false) != (camp && !coop) || i.getBooleanExtra("coop", false) != coop) { setIntent(i); recreate() } }
-    override fun onStart() { super.onStart(); window.decorView.removeCallbacks(joinTick); if (camp && !coop) window.decorView.postDelayed(joinTick, 400); if (sense == null && web != null) sense = DuelSense(this, BuildConfig.SHOTS && Core.noGyro).also { s -> val f = { eye?.let { c -> if (c.onEye == null) { c.onEye = { g, z -> s.look(g, z) }; c.restart() } } }; s.onWeak = { f() }; if (s.weak) f() }; sense?.start(); if (camUsed) eye?.start() }
-    override fun onStop() { window.decorView.removeCallbacks(joinTick); sense?.stop(); eye?.stop(); super.onStop() }
+    /** Программу свернули — звук игры выключается, вернулись — включается. Разговор при этом продолжается. */
+    private fun hush(on: Boolean) { web?.evaluateJavascript("window.gameHush&&gameHush($on)", null) }
+    override fun onStart() { super.onStart(); hush(false); window.decorView.removeCallbacks(joinTick); if (camp && !coop) window.decorView.postDelayed(joinTick, 400); if (sense == null && web != null) sense = DuelSense(this, BuildConfig.SHOTS && Core.noGyro).also { s -> val f = { eye?.let { c -> if (c.onEye == null) { c.onEye = { g, z -> s.look(g, z) }; c.restart() } } }; s.onWeak = { f() }; if (s.weak) f() }; sense?.start(); if (camUsed) eye?.start() }
+    override fun onStop() { hush(true); window.decorView.removeCallbacks(joinTick); sense?.stop(); eye?.stop(); super.onStop() }
     override fun onDestroy() { eye?.stop(); eye = null; web?.destroy(); web = null; if (isFinishing && (!camp || coop)) Core.duel.quit(); super.onDestroy() }
 }

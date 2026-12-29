@@ -135,7 +135,7 @@ object Core {
     /** tot — всего заработано: по нему звание, покупки его не уменьшают. */
     private fun progSet(xp: Int, lvl: Int, own: List<String>, plus: Int = 0) { val tot = (if (prog.has("tot")) prog.optInt("tot") else prog.optInt("xp") + progList().sumOf { Duel.PRICE[it] ?: 0 }) + plus; prog = JSONObject().put("xp", xp.coerceIn(0, 99_999_999)).put("tot", tot.coerceIn(0, 99_999_999)).put("lvl", lvl.coerceIn(1, 1000)).put("own", org.json.JSONArray(own)); prefs.edit().putString("prog", prog.toString()).apply() }
     private fun progList() = (Duel.PRICE.keys + Duel.UPS.keys).filter { progOwn(it) }
-    @Synchronized fun gameEarn(n: Int, lvl: Int): String { progSet(prog.optInt("xp") + n.coerceIn(0, 5000), maxOf(prog.optInt("lvl", 1), minOf(lvl, prog.optInt("lvl", 1) + 1)), progList(), n.coerceIn(0, 5000)); return prog.toString() }
+    @Synchronized fun gameEarn(n: Int, lvl: Int): String { progSet(prog.optInt("xp") + n.coerceIn(0, 20000), maxOf(prog.optInt("lvl", 1), minOf(lvl, prog.optInt("lvl", 1) + 1)), progList(), n.coerceIn(0, 20000)); return prog.toString() }
     @Synchronized fun gameBuy(k: String): String { val p = Duel.PRICE[k] ?: Duel.UPS[k]; if (p != null && Duel.need(k).all { progOwn(it) } && !progOwn(k) && prog.optInt("xp") >= p) progSet(prog.optInt("xp") - p, prog.optInt("lvl", 1), progList() + k); return prog.toString() }
     /** Вибрация в игре — только на этом телефоне. */
     var duelVib by mutableStateOf(true); private set
@@ -380,6 +380,7 @@ object Core {
         while (l.size > HISTORY) l.removeAt(0)
         if (!mine && !(appVisible && open?.let { chatKey(it) } == k)) unread[k] = (unread[k] ?: 0) + 1
         persist()
+        if (!mine && appVisible) Notifs.beep(app)
         if (!mine && !appVisible) {
             val title = when { k.startsWith("g:") -> "👥 " + (groups[k.removePrefix("g:")]?.name ?: ""); k.startsWith("c:") -> contacts[k.removePrefix("c:")]?.name ?: "?"; else -> k }
             Notifs.post(app, 1000 + (k.hashCode() and 0xfff), if (pinOn) Notifs.message(app, 1000 + (k.hashCode() and 0xfff), "Talk Wi-Fi", Notifs.s("hide")) else Notifs.message(app, 1000 + (k.hashCode() and 0xfff), title, Place.short(text)))

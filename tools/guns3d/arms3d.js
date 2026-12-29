@@ -16,6 +16,8 @@ const HANDS = {
   bow: { r: G(0, -7.2, 6.4, 0.34), l: { at: V(0, -2.6, -17), q: UNDER, pose: 'cup' } },
   ppsh: { r: G(0, -5.6, 9.4, 0.42), l: { at: V(0, -1.6, -20.5), q: UNDER, pose: 'cup' }, m: { at: V(0, -14.2, -7.6), q: UP, pose: 'cup' }, k: { knob: 1 } },
   pkm: { r: G(0, -7.6, 5.6, 0.34), l: { at: V(0, -2.2, -26), q: UNDER, pose: 'cup' }, m: { at: V(0.8, -13.4, -11.4), q: UP, pose: 'cup' }, k: { knob: 1 } },
+  ak: { r: G(0, -7.6, 6.4, 0.36), l: { at: V(0, -1.6, -23.5), q: UNDER, pose: 'cup' }, m: { at: V(0, -13.6, -11.4), q: SIDE, pose: 'mag' }, k: { knob: 1 } },
+  flame: { r: G(0, -7.2, 5.4, 0.3), l: { at: V(0, -7.0, -30.4), q: SIDE, pose: 'mag' }, m: { at: V(0, -12.4, -17), q: UP, pose: 'cup' }, k: { knob: 1 } },
   rocket: { r: G(0, -9.4, 4.6, 0.2), l: { at: V(0, -4.4, -12), q: UNDER, pose: 'cup' } },
   knife: { r: { at: V(0, -0.2, 6.6), q: q([-0.86, 0.3, -0.42], [0.18, 0.9, -0.3]), pose: 'fist' } } };
 /* целимся: запястье опущено, предплечье уходит вниз и не закрывает обзор */

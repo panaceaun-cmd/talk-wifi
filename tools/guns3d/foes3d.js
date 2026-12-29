@@ -21,7 +21,7 @@ export class Foe {
   arm(g, grip) { if (this.gun === g) return; if (this.gun) this.root.remove(this.gun); this.gun = g; this.grip = grip; if (g) { g.scale.setScalar(0.0105); g.rotation.set(Math.PI / 2, 0, 0); this.root.add(g); } }
   set(p, x, y, z, yaw) { p.q.forEach((q, i) => this.b[i].quaternion.set(...q)); this.b[0].position.set(...p.root); this.root.position.set(x, y, z); this.root.rotation.set(0, 0, yaw); if (this.gun) { const h = p.pos[11], c = 0.0105, [gx, gy, gz] = this.grip; this.gun.position.set(h[0] - gx * c, h[1] + 0.03 + gz * c, h[2] - gy * c); this.gun.rotation.x = Math.PI / 2 + (this.tilt || 0); } }
 }
-export const GRIP = { pistol: [0, -6, 6], rifle: [0, -7.5, 5.8], sniper: [0, -8, 6], heavy: [0, -9, 7], flint: [0, -6, 9], revolver: [0, -6, 7], bow: [0, -7, 6], rocket: [0, -9, 4], ppsh: [0, -6, 7], pkm: [0, -7.5, 5] };
+export const GRIP = { pistol: [0, -6, 6], rifle: [0, -7.5, 5.8], sniper: [0, -8, 6], heavy: [0, -9, 7], flint: [0, -6, 9], revolver: [0, -6, 7], bow: [0, -7, 6], rocket: [0, -9, 4], ppsh: [0, -6, 7], pkm: [0, -7.5, 5], ak: [0, -7.5, 5.8] };
 /** Бетонное укрытие для солдата. */
 export function cover() {
   const s = new T.Shape([[-0.32, 0], [0.32, 0], [0.3, 0.1], [0.17, 0.32], [0.12, 0.86], [-0.12, 0.86], [-0.17, 0.32], [-0.3, 0.1]].map((p) => new T.Vector2(...p))), g = new T.ExtrudeGeometry(s, { depth: 1.24, bevelEnabled: true, bevelSize: 0.012, bevelThickness: 0.012, bevelSegments: 2 }); g.rotateX(Math.PI / 2); g.rotateZ(Math.PI / 2); g.translate(-0.62, 0, 0); g.computeBoundingBox(); const b = g.boundingBox; g.translate(-(b.min.x + b.max.x) / 2, -(b.min.y + b.max.y) / 2, -b.min.z);

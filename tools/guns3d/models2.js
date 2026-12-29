@@ -37,7 +37,7 @@ export function sniper(m) {
   g.add('steel', plate([[4.2, -4.4], [12.2, -4.4], [12.2, -9.2], [4.4, -8.8]], 2.5, 0.25)); g.add('poly', plate([[4.0, -8.6], [12.5, -9.0], [12.5, -9.9], [4.0, -9.4]], 2.8, 0.2)); g.both('dark', () => plate([[5.2, -5.6], [11.4, -5.6], [11.4, -5.9], [5.2, -5.9]], 0.1, 0.02, [], 1.24)); const mag = new T.Group(); mag.add(g.done()); const r1 = round(m, 0.6, 5.1, 2.0); r1.position.set(0, -4.1, -8); mag.add(r1);
   // приклад со щекой
   k.add('poly', plate((p) => { p.moveTo(-8, -0.9); p.lineTo(-28, -0.7); p.lineTo(-33, -0.7); p.lineTo(-33.6, -1.4); p.lineTo(-33.6, -12.6); p.lineTo(-32.6, -13.2); p.lineTo(-30, -12.6); p.quadraticCurveTo(-22, -7.2, -12, -6.0); p.lineTo(-8, -4.6); }, 3.6, 0.7, [(p) => { p.moveTo(-17, -3.4); p.lineTo(-29.6, -3.4); p.lineTo(-30, -9.4); p.quadraticCurveTo(-25, -6.4, -17, -5.0); }], 0, 5), { crease: 0.7 }); k.add('poly', box(-1.5, 1.5, -0.5, 1.5, 13, 26, 0.6)); k.add('grip', box(-1.9, 1.9, -13.4, -0.4, 33.6, 35, 0.4)); k.both('steel', () => pin(16, -0.5, 0.9, 1.7, 2.3));
-  const lens = scope(u, m, 5.6, -17, 9, 1), slide = b.done(), stock = k.done(); root.add(u.done(), slide, mag, stock, lens); root.userData = { slide, mag, stock, bolt: true, magDir: V(0, -0.97, -0.1), travel: 8, muzzle: -78, port: V(1.9, 0.4, -4), sight: 5.6, brass: [0.6, 5.1] }; return root;
+  const lens = scope(u, m, 5.6, -17, 9, 1), slide = b.done(), stock = k.done(); root.add(u.done(), slide, mag, stock, lens); root.userData = { slide, mag, stock, magDir: V(0, -0.97, -0.1), travel: 8, muzzle: -78, port: V(1.9, 0.4, -4), sight: 5.6, brass: [0.6, 5.1] }; return root;
 }
 const slotPlate = (z0, z1) => { const g = box(2.14, 2.24, -1.3, -1.15, z0, z1, 0.02); return g; };
 /** Крупнокалиберная самозарядная винтовка 12,7 мм. */

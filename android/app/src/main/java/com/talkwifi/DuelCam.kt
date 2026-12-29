@@ -85,9 +85,12 @@ class DuelCam(private val act: Activity) : TextureView.SurfaceTextureListener {
         try {
             if (Build.VERSION.SDK_INT >= 30 && ratio()) r.set(CaptureRequest.CONTROL_ZOOM_RATIO, zoom)
             else info?.get(CameraCharacteristics.SENSOR_INFO_ACTIVE_ARRAY_SIZE)?.let { a -> val w = (a.width() / zoom).toInt(); val h = (a.height() / zoom).toInt(); val x = (a.width() - w) / 2; val y = (a.height() - h) / 2; r.set(CaptureRequest.SCALER_CROP_REGION, Rect(x, y, x + w, y + h)) }
+            r.set(CaptureRequest.FLASH_MODE, if (lamp) CaptureRequest.FLASH_MODE_TORCH else CaptureRequest.FLASH_MODE_OFF)
             c.setRepeatingRequest(r.build(), null, main)
         } catch (e: Exception) { android.util.Log.w("talkwifi", "камера игры: $e") }
     }
+    /** Вспышка как фонарик; false — вспышки в телефоне нет. */
+    private var lamp = false; fun torch(on: Boolean): Boolean { if (info?.get(CameraCharacteristics.FLASH_INFO_AVAILABLE) != true) return false; main.post { if (on != lamp) { lamp = on; apply() } }; return true }
     /** Приближение; возвращает то, что камера примет. */
     fun zoom(z: Float): Float { val v = z.coerceIn(1f, max); main.post { if (v != zoom) { zoom = v; apply() } }; return v }
 
@@ -97,13 +100,16 @@ class DuelCam(private val act: Activity) : TextureView.SurfaceTextureListener {
     private fun place() { val w = view.width.toFloat(); val h = view.height.toFloat(); if (w < 1 || h < 1) return; turn = act.windowManager.defaultDisplay.rotation; val (nw, nh) = natural(); val m = Matrix(); m.setScale(nw / w, nh / h); toScreen(m, nw.toFloat(), nh.toFloat(), w, h, turn); view.setTransform(m) }
     /** Квадрат со стороной s в кадре высотой 720 точек, как он виден на экране, 300×300. Вызывать не из главного потока. */
     private var shot: Bitmap? = null; private var shotKey = ""; private var shotRot = 0; private var shotW = 1f; private var shotH = 1f
-    @Synchronized fun square(x: Float, y: Float, s: Float, key: String, side: Int): ByteArray? {
+    fun square(x: Float, y: Float, s: Float, key: String, side: Int): ByteArray? { val o = crop(x, y, s, key, side) ?: return null; return ByteArrayOutputStream().also { o.compress(Bitmap.CompressFormat.JPEG, 88, it); o.recycle() }.toByteArray() }
+    /** Люди на том же квадрате, см. Finder. */
+    fun people(x: Float, y: Float, s: Float, key: String, side: Int): String? { val o = crop(x, y, s, key, side) ?: return null; return try { Finder.find(o) } finally { o.recycle() } }
+    @Synchronized private fun crop(x: Float, y: Float, s: Float, key: String, side: Int): Bitmap? {
         if (key != shotKey || shot == null) { shot?.recycle(); shot = null; shotKey = key
         var b: Bitmap? = null; var rot = 0; var w = 0f; var h = 0f; val l = CountDownLatch(1); main.post { try { if (state == 1 && view.width > 0) { val (nw, nh) = natural(); val k = side.toFloat() / minOf(nw, nh); b = view.getBitmap((nw * k).toInt(), (nh * k).toInt()); rot = act.windowManager.defaultDisplay.rotation; w = view.width.toFloat(); h = view.height.toFloat() } } catch (e: Exception) { }; l.countDown() }
         if (!l.await(2, TimeUnit.SECONDS)) return null; shot = b ?: return null; shotRot = rot; shotW = w; shotH = h }
         val a = shot ?: return null
         val o = Bitmap.createBitmap(300, 300, Bitmap.Config.ARGB_8888); val m = Matrix(); toScreen(m, a.width.toFloat(), a.height.toFloat(), 720f * shotW / shotH, 720f, shotRot); m.postTranslate(-x, -y); m.postScale(300f / s, 300f / s); Canvas(o).drawBitmap(a, m, Paint(Paint.FILTER_BITMAP_FLAG))
-        return ByteArrayOutputStream().also { o.compress(Bitmap.CompressFormat.JPEG, 88, it); o.recycle() }.toByteArray()
+        return o
     }
     override fun onSurfaceTextureAvailable(s: SurfaceTexture, w: Int, h: Int) = open()
     override fun onSurfaceTextureSizeChanged(s: SurfaceTexture, w: Int, h: Int) = place()

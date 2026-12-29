@@ -45,5 +45,6 @@ dependencies {
     implementation("com.google.android.gms:play-services-nearby:19.3.0")
     implementation("com.google.mlkit:translate:17.0.3")                 // перевод Google: языки скачиваются при первом использовании
     implementation("com.google.mlkit:language-id:17.0.6")
+    implementation("com.google.ai.edge.litert:litert:1.4.0")            // поиск людей в игре: см. Finder.kt
     implementation("io.github.webrtc-sdk:android:125.6422.07")
 }

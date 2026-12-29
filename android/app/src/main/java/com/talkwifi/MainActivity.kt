@@ -782,7 +782,6 @@ val page = c.started && c.open == null                    // вкладки: в�
                     LaunchedEffect(id, c.jump, msgs.size) { val j = c.jump; if (j > 0) { val i = msgs.indexOfFirst { it.t == j }; if (i >= 0) { first = false; hit = j; ls.scrollToItem(i, -ls.layoutInfo.viewportSize.height / 6) }; c.jump = 0 } }
                     LaunchedEffect(id, msgs.size, c.resumeTick, c.appVisible) { if (c.appVisible) c.read(ck); if (hit > 0 && msgs.lastOrNull()?.mine != true) { first = false; return@LaunchedEffect }; if (msgs.isNotEmpty() && c.jump == 0L) { if (first) ls.scrollToItem(msgs.size - 1) else ls.animateScrollToItem(msgs.size - 1) }; first = false }
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        GButton({ c.open = null }, kind = GKind.Light, contentPadding = PaddingValues(12.dp, 6.dp)) { Text("←", fontSize = 18.sp) }
                         if (isC) { Avatar(addr, title, 36.dp); Spacer(Modifier.width(6.dp)) }
                         Column(Modifier.weight(1f)) { Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis); val ty = typingText(ck, t); if (ty.isNotEmpty()) Text(ty, color = Color(0xFF16A34A), fontSize = 12.sp, fontStyle = FontStyle.Italic, fontWeight = FontWeight.Bold, maxLines = 1) }
                         GButton({ sOn = !sOn; sq = ""; si = 0; hit = 0 }, Modifier.padding(end = 6.dp).semantics { contentDescription = t["findIn"]!! }, kind = GKind.Light, contentPadding = PaddingValues(10.dp, 6.dp)) { Text("🔍", fontSize = 16.sp) }
@@ -794,6 +793,7 @@ val page = c.started && c.open == null                    // вкладки: в�
                                 if (!isG) DropdownMenuItem({ Text(t["delboth"]!!) }, { menu = false; wipeAsk = id to true })
                             }
                         }
+                        GButton({ c.open = null }, Modifier.padding(start = 6.dp).semantics { contentDescription = t["back"]!! }, kind = GKind.Light, contentPadding = PaddingValues(12.dp, 6.dp)) { Text("✕", fontSize = 18.sp) }
                     }
                     if (sOn) Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         OutlinedTextField(sq, { sq = it.take(80); si = 0; val h = c.search(it, ck); if (h.isNotEmpty()) c.jump = h[0].second.t else hit = 0 }, Modifier.weight(1f), placeholder = { Text(t["findIn"]!!, maxLines = 1) }, singleLine = true)

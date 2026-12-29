@@ -91,3 +91,15 @@ note = lambda f, d: (np.sin(2 * np.pi * f * t(d)) + 0.3 * np.sin(4 * np.pi * f *
 save('ppsh', shot(0.8, 0.00055, 0.015, 10000, 1700, (185, 0.12), (0.55, 12, 0.009, 0.08, 4400), 0.8, [(0.026, click(1500), 0.5), (0.046, click(2300), 0.4)]), 1.8)
 save('pkm', shot(1.3, 0.0011, 0.028, 9500, 1300, (112, 0.22), (1.0, 16, 0.012, 0.16, 3200), 2.4, [(0.034, click(1100), 0.35), (0.07, metal([(3900, .12, 1), (5600, .08, .7)], 0.09, 0.8), 0.3)]), 2.0)
 save('belt', seq(1.1, *[(0.04 + i * 0.062 + R.random() * 0.015, metal([(R.uniform(2600, 3600), .12, 1), (R.uniform(4300, 5600), .08, .7)], 0.07, 1.2), R.uniform(0.35, 0.9)) for i in range(15)]), 1.2, 0.6, 4)
+# Калашников: ниже и жёстче первого автомата, слышен удар рамы
+save('ak', shot(1.1, 0.0010, 0.024, 10000, 1350, (128, 0.18), (0.9, 15, 0.011, 0.13, 3400), 2.2, [(0.03, click(900), 0.5), (0.062, metal([(2700, .12, 1), (4300, .08, .7)], 0.09, 0.9), 0.35)]), 2.0)
+def circle(x, n):                                       # запись без шва: конец переходит в начало
+    w = np.linspace(0, 1, n); y = x[:-n].copy(); y[:n] = x[:n] * np.sqrt(w) + x[-n:] * np.sqrt(1 - w); return y
+if not ONLY or 'jet' in ONLY:                           # струя огнемёта: рёв горения и шипение сопла, по кругу
+    x = nz(2.3); q = np.arange(len(x)) / SR; y = flt(x, 60, 420) * (1 + 5 * flt(R.standard_normal(len(x)), None, 11)) * 2.2 + flt(nz(2.3), 420, 1800) * .55 + flt(nz(2.3), 2600, 7000) * .22; y = circle(y, int(SR * .3)); y = np.tanh(y / np.max(np.abs(y)) * 1.9); y = y / np.max(np.abs(y)) * .85
+    subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-f', 'f32le', '-ar', str(SR), '-ac', '1', '-i', '-', '-c:a', 'libvorbis', '-q:a', '4', OUT + 's-jet.ogg'], input=y.astype('<f4').tobytes(), check=True)
+q = t(1.2); w = np.minimum(1, q / .05) * np.exp(-q / .3); save('ignite', flt(nz(1.2), 70, 700)[:len(q)] * w * 2 + flt(nz(1.2), 700, 4200)[:len(q)] * np.minimum(1, q / .02) * np.exp(-q / .12) * .5, 1.5)
+# сигнал сообщения в чате: два мягких колокольчика. Android — res/raw, Windows — renderer
+if not ONLY or 'msg' in ONLY:
+    q = t(.75); bell = lambda f, at: np.where(q > at, sum(np.sin(2 * np.pi * f * k * (q - at)) * g * np.exp(-np.maximum(0, q - at) / d) for k, g, d in [(1, 1, .2), (2, .35, .12), (3.01, .16, .07)]) * np.minimum(1, np.maximum(0, q - at) / .003), 0); y = bell(1046.5, 0) + bell(1568, .11); y = y / np.max(np.abs(y)) * .8; y[-2000:] *= np.linspace(1, 0, 2000); HERE = os.path.dirname(os.path.abspath(__file__)) + '/../../'; os.makedirs(HERE + 'android/app/src/main/res/raw', exist_ok=True)
+    for f in ['android/app/src/main/res/raw/msg.ogg', 'windows/renderer/msg.ogg']: subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-f', 'f32le', '-ar', str(SR), '-ac', '1', '-i', '-', '-c:a', 'libvorbis', '-q:a', '5', HERE + f], input=y.astype('<f4').tobytes(), check=True)

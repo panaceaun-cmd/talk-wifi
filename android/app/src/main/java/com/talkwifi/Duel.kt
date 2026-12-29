@@ -107,14 +107,14 @@ class Duel(private val c: Core) {
     /** Разговор закончился — игра тоже. */
     fun over() { called = null; setup = false; outs.clear(); inp = null; if (live != null) gone("duEnd") }
     companion object {
-        const val RULES = 9
+        const val RULES = 10
         /** Оружие и обычный запас патронов; параметры — в assets/duel/arms.js. */
-        val ARMS = linkedMapOf("pistol" to 48, "rifle" to 120, "sniper" to 15, "heavy" to 10, "flint" to 5)
-        /** Открывается за опыт из «Прохождения»; цены — те же, что в arms.js и campaign.js. gl — гранаты к подствольнику, shield — щит, torch — фонарик (только в «Прохождении»). */
-        val PRICE = linkedMapOf("knife" to 100, "revolver" to 200, "shield" to 350, "bow" to 450, "gl" to 700, "torch" to 1000, "rocket" to 1200, "ppsh" to 2000, "pkm" to 5000); val PAID = linkedMapOf("knife" to -1, "revolver" to 36, "bow" to 15, "rocket" to 4, "ppsh" to 426, "pkm" to 600)
+        val ARMS = linkedMapOf("pistol" to 48, "rifle" to 120, "sniper" to 30, "heavy" to 10, "flint" to 5)
+        /** Открывается за опыт из «Прохождения»; цены — те же, что в arms.js и campaign.js. gl — гранаты к подствольнику, shield — щит, torch — фонарик (в дуэли фонарик и нож есть всегда). */
+        val PRICE = linkedMapOf("knife" to 100, "revolver" to 200, "shield" to 350, "bow" to 450, "gl" to 700, "torch" to 1000, "rocket" to 1200, "ppsh" to 2000, "ak" to 3000, "flame" to 4000, "pkm" to 5000); val PAID = linkedMapOf("knife" to -1, "revolver" to 36, "bow" to 15, "rocket" to 4, "ppsh" to 426, "ak" to 240, "flame" to 300, "pkm" to 600)
         /** Улучшения оружия для «Прохождения»: m — магазин, r — перезарядка, s — глушитель; цены — как в extra.js. */
-        private val COST = linkedMapOf("pistol" to 100, "rifle" to 250, "sniper" to 300, "heavy" to 400, "flint" to 150, "revolver" to 150, "bow" to 200, "rocket" to 500, "ppsh" to 600, "pkm" to 900)
-        val UPS: Map<String, Int> = linkedMapOf<String, Int>().apply { COST.forEach { (k, c) -> if (k !in listOf("flint", "bow", "rocket")) { put("$k.m1", c); put("$k.m2", c * 2) }; put("$k.r1", c); put("$k.r2", c * 2); if (k in listOf("pistol", "rifle", "sniper", "ppsh")) put("$k.s", c * 3 / 2) } }
+        private val COST = linkedMapOf("pistol" to 100, "rifle" to 250, "sniper" to 300, "heavy" to 400, "flint" to 150, "revolver" to 150, "bow" to 200, "rocket" to 500, "ppsh" to 600, "pkm" to 900, "ak" to 600, "flame" to 700)
+        val UPS: Map<String, Int> = linkedMapOf<String, Int>().apply { COST.forEach { (k, c) -> if (k == "ak") put("ak.d", 800) else if (k !in listOf("flint", "bow", "rocket")) { put("$k.m1", c); put("$k.m2", c * 2) }; put("$k.r1", c); put("$k.r2", c * 2); if (k in listOf("pistol", "rifle", "sniper", "ppsh", "ak")) put("$k.s", c * 3 / 2) } }
         /** Что уже должно быть куплено. */
         fun need(k: String): List<String> { if (k !in UPS) return emptyList(); val g = k.substringBefore('.'); return (if (g in ARMS) emptyList() else listOf(g)) + (if (k.endsWith("2")) listOf(k.dropLast(1) + "1") else emptyList()) }
         val SIGHTS = listOf("ring", "cross", "dot", "mil", "chev"); val ROOMS = listOf(4, 6, 10, 0)
@@ -123,7 +123,7 @@ class Duel(private val c: Core) {
             val w = JSONObject(); val i = o?.optJSONObject("w"); for ((k, d) in ARMS) { val n = if (i == null) d else i.optInt(k, 0); if (n != 0) w.put(k, if (n < 0) -1 else n.coerceAtMost(999)) }
             for (k in PAID.keys) { val n = i?.optInt(k, 0) ?: 0; if (n != 0) w.put(k, if (n < 0 || k == "knife") -1 else n.coerceAtMost(999)) }
             if (w.length() == 0) w.put("pistol", 48)
-            return JSONObject().put("w", w).put("n", (o?.optInt("n", 3) ?: 3).coerceIn(0, 20)).put("s", (o?.optString("s") ?: "").takeIf { it in SIGHTS } ?: "ring").put("r", (o?.optInt("r", 6) ?: 6).coerceIn(0, 30)).put("h", (o?.optInt("h", 100) ?: 100).coerceIn(10, 1000000)).put("g", (o?.optInt("g", 0) ?: 0).coerceIn(0, 30)).put("sh", if ((o?.optInt("sh", 0) ?: 0) != 0) 1 else 0)
+            return JSONObject().put("w", w).put("n", (o?.optInt("n", 3) ?: 3).coerceIn(0, 20)).put("s", (o?.optString("s") ?: "").takeIf { it in SIGHTS } ?: "ring").put("r", (o?.optInt("r", 6) ?: 6).coerceIn(0, 30)).put("h", (o?.optInt("h", 100) ?: 100).coerceIn(10, 1000000)).put("g", (o?.optInt("g", 0) ?: 0).coerceIn(0, 30)).put("sh", if ((o?.optInt("sh", 0) ?: 0) != 0) 1 else 0).put("m", (o?.optInt("m", 30) ?: 30).takeIf { it in listOf(30, 45, 60, 75) } ?: 30)
         }
     }
 }
