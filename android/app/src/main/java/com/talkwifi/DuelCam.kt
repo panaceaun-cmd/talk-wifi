@@ -60,9 +60,9 @@ class DuelCam(private val act: Activity) : TextureView.SurfaceTextureListener {
             override fun onConfigureFailed(c: CameraCaptureSession) { if (eyes != null) noReader = true; fail("не настроилась") }
         }, main)
     } catch (e: Exception) { fail(e.toString()) }
-    /** Второй, маленький поток кадров той же формы, что и картинка на экране. */
+    /** Второй поток кадров. Берём самый маленький размер ТОЙ ЖЕ формы, что и картинка на экране (в крайнем случае такой же, как экранный): кадр другой формы некоторые камеры сплющивают, и поворот вверх-вниз считался бы неверно. */
     private fun reader(): android.media.ImageReader? = try {
-        val all = info!![CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP]!!.getOutputSizes(ImageFormat.YUV_420_888).filter { it.width in 160..720 }; val z = all.filter { kotlin.math.abs(it.width * ph - it.height * pw) <= pw * 12 }.minByOrNull { it.width } ?: all.minByOrNull { it.width }
+        val all = info!![CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP]!!.getOutputSizes(ImageFormat.YUV_420_888).filter { it.width in 160..maxOf(720, pw) }; val z = all.filter { kotlin.math.abs(it.width * ph - it.height * pw) <= pw * 12 }.minByOrNull { it.width } ?: all.minByOrNull { it.width }
         if (z == null) { noReader = true; null } else { val h = android.os.HandlerThread("eye").apply { start() }; thr = h; android.media.ImageReader.newInstance(z.width, z.height, ImageFormat.YUV_420_888, 2).also { q -> eyes = q; q.setOnImageAvailableListener({ x -> try { x.acquireLatestImage()?.use { grab(it) } } catch (e: Exception) { } }, Handler(h.looper)) } }
     } catch (e: Exception) { noReader = true; null }
     /** Только проверочная сборка: последний маленький кадр, чтобы сравнить его с экраном. */
