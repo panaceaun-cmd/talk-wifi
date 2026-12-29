@@ -24,7 +24,7 @@ import org.json.JSONObject
 
 /** Экран игры «AR Дуэль»: страница лежит внутри программы (assets/duel) и в интернет не ходит. Камера нужна только самой игре, картинка никуда не передаётся. */
 class DuelActivity : ComponentActivity() {
-    private val host = "appassets.androidplatform.net"; private var web: WebView? = null; private var eye: DuelCam? = null; private var camUsed = false; private var camp = false; private var coop = false
+    private val host = "appassets.androidplatform.net"; private var web: WebView? = null; private var eye: DuelCam? = null; private var sense: DuelSense? = null; private var camUsed = false; private var camp = false; private var coop = false
     private val cam = registerForActivityResult(ActivityResultContracts.RequestPermission()) { load() }
     private fun load() { web?.loadUrl("https://$host/index.html" + (if (coop) "?camp=1&coop=1" else if (camp) "?camp=1" else "?duel=1") + (if (again > 0) "&lite=1&again=$again" else "") + if (BuildConfig.SHOTS) "&soft=1" else "") }
     /** Сколько раз игру пришлось открывать заново. */
@@ -41,10 +41,20 @@ class DuelActivity : ComponentActivity() {
         @JavascriptInterface fun version() = "в Talk Wi-Fi"
         @JavascriptInterface fun ready() { runOnUiThread { Core.duel.ready { if (it.optString("e") == "gone") it.put("why", S[Core.lang]?.get(it.optString("why")) ?: ""); event(it) } } }
         @JavascriptInterface fun send(line: String) { runOnUiThread { Core.duel.send(line) } }
+        @JavascriptInterface fun sendTo(seat: Int, line: String) { runOnUiThread { Core.duel.sendTo(seat, line) } }
         @JavascriptInterface fun exit() { runOnUiThread { leave() } }
         @JavascriptInterface fun progress(): String = Core.prog.toString()
         @JavascriptInterface fun earn(n: Int, lvl: Int): String = Core.gameEarn(n, lvl)
         @JavascriptInterface fun buy(k: String): String = Core.gameBuy(k)
+        /** Куда смотрит телефон: см. DuelSense. */
+        @JavascriptInterface fun pose(): String = sense?.pose ?: ""
+        @JavascriptInterface fun poseName(): String = sense?.name ?: "none"
+        @JavascriptInterface fun nick(): String = Core.nick
+        /** Кому можно отправить карточку результата; на запертой программе список не показываем. */
+        private var known = emptySet<String>()
+        @JavascriptInterface fun friends(): String { if (Core.locked) return "[]"; val l = try { Core.gameFriends() } catch (e: Exception) { emptyList() }; known = l.map { it.first }.toSet(); return org.json.JSONArray(l.map { JSONObject().put("k", it.first).put("n", it.second) }).toString() }
+        @JavascriptInterface fun card(url: String, k: String): Boolean { if (url.length > 6_000_000 || !url.startsWith("data:image/jpeg;base64,") || k.isNotEmpty() && k !in known) return false; val b = try { android.util.Base64.decode(url.substringAfter(','), android.util.Base64.DEFAULT) } catch (e: Exception) { return false }
+            runOnUiThread { val u = Core.gameCard(b, k); if (u != null && k.isEmpty()) try { startActivity(android.content.Intent.createChooser(android.content.Intent(android.content.Intent.ACTION_SEND).setType("image/jpeg").putExtra(android.content.Intent.EXTRA_STREAM, u).addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION), null).apply { clipData = android.content.ClipData.newRawUri("", u) }) } catch (e: Exception) { } }; return true }
         /* Камера телефона с настоящим зумом: см. DuelCam. */
         @JavascriptInterface fun cam() { runOnUiThread { camUsed = true; eye?.start() } }
         @JavascriptInterface fun camState(): Int = eye?.state ?: -1
@@ -100,7 +110,7 @@ class DuelActivity : ComponentActivity() {
     private fun leave() { if (!camp || coop) Core.duel.quit(); finish() }
     /** Позвали на дуэль, пока открыто «Прохождение» (или наоборот): экран начинается заново. */
     override fun onNewIntent(i: android.content.Intent) { super.onNewIntent(i); if (i.getBooleanExtra("camp", false) != (camp && !coop) || i.getBooleanExtra("coop", false) != coop) { setIntent(i); recreate() } }
-    override fun onStart() { super.onStart(); if (camUsed) eye?.start() }
-    override fun onStop() { eye?.stop(); super.onStop() }
+    override fun onStart() { super.onStart(); if (sense == null && web != null) sense = DuelSense(this); sense?.start(); if (camUsed) eye?.start() }
+    override fun onStop() { sense?.stop(); eye?.stop(); super.onStop() }
     override fun onDestroy() { eye?.stop(); eye = null; web?.destroy(); web = null; if (isFinishing && (!camp || coop)) Core.duel.quit(); super.onDestroy() }
 }

@@ -1,6 +1,7 @@
 package com.talkwifi
 
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import org.json.JSONObject
@@ -8,66 +9,95 @@ import org.json.JSONObject
 /**
  * Игра «AR Дуэль» с собеседником. Приглашение и бой идут внутри разговора: {t:"du", k} — i зову, y согласен, n отказ (e: no | busy | pc | old), x отмена или выход, m сообщение игры.
  * В приглашении — набор оружия c {w:{оружие:патроны, −1 — без счёта}, n:гранат, s:вид прицела, r:комната в метрах, h:жизнь в процентах}: он один на двоих. w — номер правил (RULES), со старой версией игры не соединяемся.
- * m: "coop" в приглашении — вдвоём против монстров («Прохождение» с напарником): снаряжение у каждого своё, сообщения {c:…} описаны в campaign.js.
+ * m: "coop" в приглашении — вместе против монстров («Прохождение» с напарниками, до четырёх человек, можно из общего разговора): снаряжение у каждого своё, сообщения {c:…} описаны в campaign.js.
  * Сообщения боя — только напрямую (рядом или прямой канал), не через сервер. Экран игры — DuelActivity.
  */
 class Duel(private val c: Core) {
-    var out by mutableStateOf<String?>(null); var inp by mutableStateOf<String?>(null)
-    /** С кем играем: пока не null, открыт экран игры. */
+    /** Кого позвали и ждём ответа; out — первый из них. */
+    private val outs = mutableStateListOf<String>(); val out: String? get() = outs.firstOrNull(); var inp by mutableStateOf<String?>(null)
+    /** С кем играем: пока не null, открыт экран игры. У хозяина команды — первый согласившийся. */
     var live by mutableStateOf<String?>(null); var note by mutableStateOf("")
     /** Открыт выбор оружия перед приглашением. */
     var setup by mutableStateOf(false)
     /** Мой набор (его увидит и второй игрок), набор из приглашения и набор этой игры. */
     var mine: JSONObject = clean(null); var theirs by mutableStateOf<JSONObject?>(null); private var kit = clean(null)
-    /** Вдвоём против монстров: я зову (duo), меня зовут (duoIn), идёт такая игра (coop). */
+    /** Вместе против монстров: я зову (duo), меня зовут (duoIn), идёт такая игра (coop). */
     var duo by mutableStateOf(false); var duoIn by mutableStateOf(false); var coop = false; private set
-    var host = false; private var since = 0L; private var heard = 0L; private var talked = false
-    private val inbox = ArrayDeque<String>(); private val wait = ArrayDeque<String>()
+    var host = false; private var since = 0L; private var talked = false
+    /** Связь — звездой: хозяин игры говорит с каждым, остальные только с ним. Здесь адрес → место (1…3); у гостя одна запись — хозяин. */
+    private val crew = LinkedHashMap<String, Int>(); private val heard = HashMap<String, Long>(); private val wait = HashMap<String, ArrayDeque<String>>()
+    private val inbox = ArrayDeque<Pair<Int, String>>()
     /** Страница игры готова принимать сообщения. */
     private var page: ((JSONObject) -> Unit)? = null
     private fun now() = System.currentTimeMillis()
     private fun say(a: String, k: String, f: JSONObject.() -> Unit = {}) = c.rcSay(a, JSONObject().put("t", "du").put("k", k).apply(f))
     /** Собеседник, с которым можно играть: разговор вдвоём и прямая связь. */
     fun mate(): String? = if (c.state == "talk" && c.gcall == null && c.canCam() && c.rc.ses == null && c.rc.ctl == null) c.peer?.takeIf { it.startsWith("m:") }?.removePrefix("m:") else null
+    /** Все, кого можно позвать против монстров: собеседник или участники общего разговора, до которых есть прямая связь. */
+    fun mates(): List<String> = if (c.gcall == null) listOfNotNull(mate()) else if (c.state != "talk" || c.rc.ses != null || c.rc.ctl != null) emptyList() else c.callWith().filter { c.rcWay(it) != null }
 
-    fun invite() { val a = mate() ?: return; if (live != null || out != null) return; setup = false; if (inp == a) { accept(); return }; if (say(a, "i") { put("w", RULES); put("c", mine); if (duo) put("m", "coop") }) { out = a; since = now() } else note = "duOff" }
-    fun cancel() { val a = out ?: return; out = null; say(a, "x") }
-    fun accept() { val a = inp ?: return; inp = null; if (mate() != a) return; if (say(a, "y") { put("w", RULES) }) begin(a, false, theirs ?: clean(null), duoIn) }
+    /** С этим человеком мы в одном разговоре и есть прямая связь (его звонок к нам мог ещё не установиться). */
+    private fun near(a: String) = a in mates() || c.state == "talk" && c.gcall?.let { g -> c.groups[g]?.members?.any { it.addr == a } } == true && c.rcWay(a) != null
+    /** only — кого позвать из общего разговора (не больше трёх). */
+    fun invite(only: Collection<String>? = null, who: List<String> = mates()) {
+        if (live != null || outs.isNotEmpty()) return; if (c.gcall != null) duo = true; val l = who.filter { only == null || it in only }.take(if (duo) 3 else 1); setup = false; if (l.isEmpty()) return; if (inp in l) { accept(); return }
+        for (a in l) if (say(a, "i") { put("w", RULES); put("c", mine); if (duo) put("m", "coop") }) outs.add(a); since = now(); if (outs.isEmpty()) note = "duOff"
+    }
+    fun cancel() { outs.toList().forEach { say(it, "x") }; outs.clear() }
+    fun accept() { val a = inp ?: return; inp = null; if (!near(a)) return; if (say(a, "y") { put("w", RULES) }) begin(a, false, theirs ?: clean(null), duoIn) }
     fun decline() { val a = inp ?: return; inp = null; say(a, "n") { put("e", "no") } }
-    private fun begin(a: String, h: Boolean, k: JSONObject, two: Boolean) { kit = k; coop = two; setup = false; out = null; inp = null; inbox.clear(); wait.clear(); page = null; host = h; since = now(); heard = 0; talked = false; live = a; c.duelOn(a) }
+    private fun begin(a: String, h: Boolean, k: JSONObject, two: Boolean) {
+        kit = k; coop = two; setup = false; inp = null; outs.remove(a); if (!h || !two) cancel(); inbox.clear(); wait.clear(); crew.clear(); heard.clear(); page = null; host = h; since = now(); talked = false; crew[a] = if (h) 1 else 0; live = a; c.duelOn(a)
+    }
+    /** Согласился ещё один из команды, пока игра уже открыта. */
+    private fun join(a: String) { outs.remove(a); val s = (1..3).firstOrNull { it !in crew.values } ?: run { say(a, "x"); return }; crew[a] = s; heard[a] = now() }
     /** Страница загрузилась: сообщаем, кто начинает, и отдаём то, что пришло раньше. */
-    fun ready(f: (JSONObject) -> Unit) { if (live == null) return; page = f; f(JSONObject().put("e", "talk").put("host", host).put("cfg", kit)); while (inbox.isNotEmpty()) f(JSONObject().put("e", "msg").put("d", inbox.removeFirst())) }
-    fun send(d: String) { if (live == null || d.length > 4000) return; if (wait.isEmpty() && push(d)) return; if (!d.contains("\"ping\"") && !d.contains("\"info\"") && wait.size < 60) wait.add(d) }
-    private fun push(d: String): Boolean { val a = live ?: return false; val w = c.rcWay(a) ?: return false; return c.rcChunk(a, w, JSONObject().put("t", "du").put("k", "m").put("d", d)) }
+    fun ready(f: (JSONObject) -> Unit) { if (live == null) return; page = f; f(JSONObject().put("e", "talk").put("host", host).put("cfg", kit)); while (inbox.isNotEmpty()) { val (s, d) = inbox.removeFirst(); f(JSONObject().put("e", "msg").put("s", s).put("d", d)) } }
+    /** Всем в игре (у гостя — хозяину). */
+    fun send(d: String) = crew.keys.toList().forEach { put(it, d) }
+    /** Одному игроку команды; шлёт только хозяин. */
+    fun sendTo(seat: Int, d: String) { if (host) crew.entries.firstOrNull { it.value == seat }?.let { put(it.key, d) } }
+    private fun put(a: String, d: String) { if (live == null || d.length > 4000) return; val q = wait.getOrPut(a) { ArrayDeque() }; if (q.isEmpty() && push(a, d)) return; if (!d.contains("\"ping\"") && !d.contains("\"info\"") && !d.startsWith("{\"c\":\"s\"") && q.size < 60) q.add(d) }
+    private fun push(a: String, d: String): Boolean { val w = c.rcWay(a) ?: return false; return c.rcChunk(a, w, JSONObject().put("t", "du").put("k", "m").put("d", d)) }
     /** Вышли из игры сами. */
-    fun quit() { val a = live ?: return; end(); say(a, "x") }
-    private fun end() { live = null; page = null; inbox.clear(); wait.clear(); c.duelOff() }
+    fun quit() { if (live == null) return; val l = crew.keys.toList(); cancel(); end(); l.forEach { say(it, "x") } }
+    private fun end() { live = null; page = null; inbox.clear(); wait.clear(); crew.clear(); heard.clear(); c.duelOff() }
     /** Соперника больше нет: показываем причину, экран закроет игрок. */
-    private fun gone(why: String) { val p = page; if (p == null) { note = why; end() } else { p(JSONObject().put("e", "gone").put("why", why)); page = null; talked = false; since = Long.MAX_VALUE } }
+    private fun gone(why: String) { val p = page; crew.clear(); cancel(); if (p == null) { note = why; end() } else { p(JSONObject().put("e", "gone").put("why", why)); page = null; talked = false; since = Long.MAX_VALUE } }
+    /** Один вышел или потерялся: остальные играют дальше. */
+    private fun left(a: String, why: String) { val s = crew.remove(a) ?: return; heard.remove(a); wait.remove(a); if (crew.isEmpty()) gone(why) else page?.invoke(JSONObject().put("e", "left").put("s", s)) }
     fun on(a: String, m: JSONObject) {
         when (m.optString("k")) {
-            "i" -> { if (live != null || c.rc.ses != null || c.rc.ctl != null) { say(a, "n") { put("e", "busy") }; return }; if (mate() != a) return
+            "i" -> { if (live != null || c.rc.ses != null || c.rc.ctl != null) { say(a, "n") { put("e", "busy") }; return }; val two = m.optString("m") == "coop"; if (!near(a) || !two && mate() != a) return
                 if (m.optInt("w") < RULES) { say(a, "n") { put("e", "old") }; note = "duVer"; return }; val k = clean(m.optJSONObject("c"))
-                if (out == a) { say(a, "y") { put("w", RULES) }; val h = c.myAddr < a; begin(a, h, if (h) mine else k, if (h) duo else m.optString("m") == "coop"); return }                              // позвали друг друга одновременно
-                inp = a; theirs = k; duoIn = m.optString("m") == "coop"; setup = false; since = now(); if (!c.appVisible) c.rcNote(a, "duel") }
-            "y" -> if (out == a && mate() == a) { if (m.optInt("w") < RULES) { out = null; say(a, "x"); note = "duVer" } else begin(a, true, mine, duo) }
-            "n" -> if (out == a) { out = null; note = when (m.optString("e")) { "pc" -> "duPc"; "busy" -> "duBusy"; "old" -> "duVer"; else -> "duNo" } }
-            "x" -> if (inp == a) inp = null else if (live == a) gone("duBye")
-            "m" -> { if (live != a || since == Long.MAX_VALUE) return; val d = m.optString("d"); if (d.length > 4000) return; heard = now(); talked = true; page?.invoke(JSONObject().put("e", "msg").put("d", d)) ?: if (inbox.size < 60) inbox.add(d) else Unit }
+                if (a in outs) { say(a, "y") { put("w", RULES) }; val h = c.myAddr < a; begin(a, h, if (h) mine else k, if (h) duo else two); return }                              // позвали друг друга одновременно
+                inp = a; theirs = k; duoIn = two; setup = false; since = now(); if (!c.appVisible) c.rcNote(a, "duel") }
+            "y" -> if (a in outs && near(a)) { if (m.optInt("w") < RULES) { outs.remove(a); say(a, "x"); note = "duVer" } else if (live == null) begin(a, true, mine, duo) else if (host && coop && since != Long.MAX_VALUE) join(a) } else if (a !in crew) say(a, "x")
+            "n" -> if (outs.remove(a) && live == null && outs.isEmpty()) note = when (m.optString("e")) { "pc" -> "duPc"; "busy" -> "duBusy"; "old" -> "duVer"; else -> "duNo" }
+            "x" -> if (inp == a) inp = null else if (live != null) left(a, "duBye")
+            "m" -> { val s = crew[a] ?: return; val d = m.optString("d"); if (d.length > 4000) return; heard[a] = now(); talked = true; page?.invoke(JSONObject().put("e", "msg").put("s", s).put("d", d)) ?: if (inbox.size < 60) inbox.add(s to d) else Unit }
         }
     }
     fun tick() {
-        val t = now(); if (out != null && t - since > 35000) { cancel(); note = "duOld" }; if (inp != null && t - since > 40000) inp = null
-        if (live != null && since != Long.MAX_VALUE) { while (wait.isNotEmpty() && push(wait.first())) wait.removeFirst(); if (if (talked) t - heard > 25000 else t - since > 120000) { say(live!!, "x"); gone("duLost") } }
+        val t = now(); if (outs.isNotEmpty() && t - since > 35000) { val alone = live == null; cancel(); if (alone) note = "duOld" }; if (inp != null && t - since > 40000) inp = null
+        if (live != null && since != Long.MAX_VALUE) {
+            for ((a, q) in wait) while (q.isNotEmpty() && push(a, q.first())) q.removeFirst()
+            for (a in crew.keys.toList()) { val h = heard[a]; if (if (h != null) t - h > 25000 + (if (coop && !host) 5000 else 0) else t - since > 120000) { say(a, "x"); left(a, "duLost") } }
+        }
     }
     /** Разговор закончился — игра тоже. */
-    fun over() { setup = false; out = null; inp = null; if (live != null) gone("duEnd") }
+    fun over() { setup = false; outs.clear(); inp = null; if (live != null) gone("duEnd") }
     companion object {
-        const val RULES = 8
+        const val RULES = 9
         /** Оружие и обычный запас патронов; параметры — в assets/duel/arms.js. */
         val ARMS = linkedMapOf("pistol" to 48, "rifle" to 120, "sniper" to 15, "heavy" to 10, "flint" to 5)
         /** Открывается за опыт из «Прохождения»; цены — те же, что в arms.js и campaign.js. gl — гранаты к подствольнику, shield — щит, torch — фонарик (только в «Прохождении»). */
         val PRICE = linkedMapOf("knife" to 100, "revolver" to 200, "shield" to 350, "bow" to 450, "gl" to 700, "torch" to 1000, "rocket" to 1200, "ppsh" to 2000, "pkm" to 5000); val PAID = linkedMapOf("knife" to -1, "revolver" to 36, "bow" to 15, "rocket" to 4, "ppsh" to 426, "pkm" to 600)
+        /** Улучшения оружия для «Прохождения»: m — магазин, r — перезарядка, s — глушитель; цены — как в extra.js. */
+        private val COST = linkedMapOf("pistol" to 100, "rifle" to 250, "sniper" to 300, "heavy" to 400, "flint" to 150, "revolver" to 150, "bow" to 200, "rocket" to 500, "ppsh" to 600, "pkm" to 900)
+        val UPS: Map<String, Int> = linkedMapOf<String, Int>().apply { COST.forEach { (k, c) -> if (k !in listOf("flint", "bow", "rocket")) { put("$k.m1", c); put("$k.m2", c * 2) }; put("$k.r1", c); put("$k.r2", c * 2); if (k in listOf("pistol", "rifle", "sniper", "ppsh")) put("$k.s", c * 3 / 2) } }
+        /** Что уже должно быть куплено. */
+        fun need(k: String): List<String> { if (k !in UPS) return emptyList(); val g = k.substringBefore('.'); return (if (g in ARMS) emptyList() else listOf(g)) + (if (k.endsWith("2")) listOf(k.dropLast(1) + "1") else emptyList()) }
         val SIGHTS = listOf("ring", "cross", "dot", "mil", "chev"); val ROOMS = listOf(4, 6, 10, 0)
         /** Набор из сети или из памяти: только известное и в разумных пределах. */
         fun clean(o: JSONObject?): JSONObject {

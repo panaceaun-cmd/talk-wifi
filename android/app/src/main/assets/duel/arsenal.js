@@ -15,7 +15,7 @@
   A.setLite = (on, byHand) => { A.lite = on; keep('lite', on ? '1' : '0'); if(byHand) keep('liteHand', '1'); if(on && window.guns3dStop) guns3dStop('лёгкая графика'); if(!on && window.guns3dStart) guns3dStart(); resize(); liteBtn.textContent = on ? '⚡ Графика: быстрая' : '✨ Графика: красивая'; };
   /* телефон не успевает: сам переходит на лёгкую; если человек выбрал красивую руками — не спорим */
   A.slow = () => { if(mem('liteHand')) return false; A.setLite(true); return true; };
-  resize = () => { W = innerWidth; H = innerHeight; const d = A.lite ? 1 : Math.min(window.devicePixelRatio || 1, 1.5); cv.width = W*d; cv.height = H*d; g.setTransform(d, 0, 0, d, 0, 0); }; addEventListener('resize', () => resize()); resize();
+  resize = () => { W = innerWidth; H = innerHeight; const d = A.low ? .75 : A.lite ? 1 : Math.min(window.devicePixelRatio || 1, 1.5); cv.width = W*d; cv.height = H*d; g.setTransform(d, 0, 0, d, 0, 0); }; addEventListener('resize', () => resize()); resize();
   const liteBtn = document.createElement('button'); liteBtn.id = 'liteBtn'; liteBtn.className = 'alt'; liteBtn.onclick = () => A.setLite(!A.lite, true); $('status').after(liteBtn); liteBtn.textContent = A.lite ? '⚡ Графика: быстрая' : '✨ Графика: красивая';
 
   /* ---------- распознавание людей: всегда в отдельном потоке, на процессоре — тогда ни стрельба, ни картинка его не ждут ---------- */
@@ -63,6 +63,9 @@
     A.kit = Object.keys(ARMS).filter(k => cfg.w[k] && k !== 'knife'); if(!A.kit.length) A.kit = ['knife']; A.blade = !!cfg.w.knife && A.kit[0] !== 'knife'; build(); if(!A.kit.includes(gun)) gun = switchFrom = A.kit[0]; fill(); if(window.guns3d === 'on' && window.guns3dView) guns3dView.prep(A.blade ? [...A.kit, 'knife'] : A.kit); for(const k of A.kit){ pic('h-' + k); if(POSES['a-' + k]) pic('a-' + k); } if(cfg.g) pic('h-riflegl'); if(A.blade) pic('h-knife'); hud();
   }
   function fill(){ ammo = {}; res = {}; for(const k of A.kit){ const all = cfg.w[k] < 0 ? Infinity : cfg.w[k]; ammo[k] = Math.min(GUNS[k].mag, all); res[k] = all - ammo[k]; } left = cfg.n; glLeft = cfg.g; shield = false; A.gl = cfg.g > 0; }
+  /* улучшения из «Прохождения»: own — купленное («rifle.m1» — магазин, «.r1» — перезарядка, «.s» — глушитель) */
+  const BASE = {}; A.tune = own => { for(const k in GUNS){ const G = GUNS[k], b = BASE[k] = BASE[k] || {mag:G.mag, reload:G.reload}, n = c => own.includes(k + '.' + c + '2') ? 2 : own.includes(k + '.' + c + '1') ? 1 : 0; G.mag = Math.round(b.mag*(1 + .25*n('m'))); G.reload = Math.round(b.reload*(1 - .15*n('r'))); G.sil = own.includes(k + '.s'); } };
+  A.refill = () => { for(const k of A.kit) if(!GUNS[k].melee && res[k] !== Infinity) res[k] += Math.max(GUNS[k].mag > 1 ? GUNS[k].mag : 2, 1); if(cfg.n) left = Math.min(20, left + 1); if(cfg.g) glLeft = Math.min(30, glLeft + 1); hud(); };
   A.setKit = setKit; A.state = () => ({cfg, ammo, res, left, css, zoom, glLeft, shield, hw:hw.now, hwMax:hw.max, max:maxZoom(), nades, booms:booms.length, foe, sensor:!!sensor});
 
   /* ---------- вибрация: мой выстрел (слабее), попадание в меня и взрыв (важнее: выстрел их не перебивает); выключается на каждом телефоне отдельно ---------- */
@@ -77,9 +80,15 @@
   const unlock0 = unlockAudio, shot0 = gunshot;
   unlockAudio = () => { unlock0(); if(!ac || busOf === ac) return; busOf = ac; bus = ac.createDynamicsCompressor(); bus.threshold.value = -8; bus.ratio.value = 6; bus.attack.value = .001; bus.release.value = .15; bus.connect(ac.destination);
     NAMES.forEach(async n => { try{ snd[n] = await ac.decodeAudioData(await (await fetch('s-' + n + '.ogg')).arrayBuffer()); }catch(e){ console.warn('звук ' + n + ': ' + e); } }); };
-  function play(n, vol = 1, delay = 0, rate = 1, pan = 0){ if(!ac || !snd[n]) return null; const s = ac.createBufferSource(), v = ac.createGain(); s.buffer = snd[n]; s.playbackRate.value = rate; v.gain.value = vol; s.connect(v); if(pan && ac.createStereoPanner){ const p = ac.createStereoPanner(); p.pan.value = pan; v.connect(p); p.connect(bus); } else v.connect(bus); s.start(ac.currentTime + delay); return s; }
+  /* pan — число (−1 слева … 1 справа) или место источника [вправо, вверх, вперёд] в метрах: тогда в наушниках слышно и то, что за спиной */
+  const HR = !((navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 4) <= 2); A.heard = null;
+  function play(n, vol = 1, delay = 0, rate = 1, pan = 0){ if(!ac || !snd[n]) return null; const s = ac.createBufferSource(), v = ac.createGain(); s.buffer = snd[n]; s.playbackRate.value = rate; v.gain.value = vol; s.connect(v); if(Array.isArray(pan)){ const [x, y, z] = pan, l = Math.hypot(x, y, z) || 1, back = clamp(-z/l, 0, 1); A.heard = {n, x:x/l, back}; let o = v; if(back > .15){ const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 9000 - 7000*back; o.connect(f); o = f; v.gain.value *= 1 - .2*back; } if(HR && ac.createPanner){ const p = ac.createPanner(); p.panningModel = 'HRTF'; p.distanceModel = 'linear'; p.rolloffFactor = 0; if(p.positionX){ p.positionX.value = x/l; p.positionY.value = y/l; p.positionZ.value = -z/l; } else p.setPosition(x/l, y/l, -z/l); o.connect(p); p.connect(bus); v.gain.value *= 1.35; } else if(ac.createStereoPanner){ const p = ac.createStereoPanner(); p.pan.value = clamp(x/l, -1, 1); o.connect(p); p.connect(bus); } else o.connect(bus); } else if(pan && ac.createStereoPanner){ const p = ac.createStereoPanner(); p.pan.value = pan; v.connect(p); p.connect(bus); } else v.connect(bus); s.start(ac.currentTime + delay); return s; }
+  /* музыка: три слоя одинаковой длины, играют вместе; громкость слоёв растёт с опасностью */
+  const mus = {on:mem('music') !== '0', g:null, n:0}; A.music = d => { if(!ac || !busOf || !mus.on && !mus.g) return; if(!mus.g){ if(!['m1', 'm2', 'm3'].every(n => snd[n])) return; const at = ac.currentTime + .05; mus.g = ['m1', 'm2', 'm3'].map(n => { const s = ac.createBufferSource(), v = ac.createGain(); s.buffer = snd[n]; s.loop = true; v.gain.value = 0; s.connect(v); v.connect(bus); s.start(at); return v; }); } const k = mus.on && d >= 0 ? 1 : 0, t = [k*(.2 + .1*d), k*.34*clamp(d*2.2 - .5, 0, 1), k*.42*clamp(d*2.4 - 1.3, 0, 1)]; mus.lvl = t; mus.g.forEach((v, i) => v.gain.setTargetAtTime(t[i], ac.currentTime, t[i] > v.gain.value ? .5 : 1.4)); };
+  A.musicOn = on => { if(on === undefined) return mus.on; mus.on = on; keep('music', on ? '1' : '0'); if(!on) A.music(-1); return on; }; A.musicState = () => ({on:mus.on, live:!!mus.g, lvl:mus.lvl});
+  A.load = async n => { if(snd[n] || !ac) return; try{ snd[n] = await ac.decodeAudioData(await (await fetch('s-' + n + '.ogg')).arrayBuffer()); }catch(e){ console.warn('звук ' + n + ': ' + e); } const l = Object.keys(snd).filter(k => /^r\d+$/.test(k)); if(l.length > 2) delete snd[l.find(k => k !== n)]; };
   A.play = play; A.sounds = l => { for(const n of l) if(!NAMES.includes(n)) NAMES.push(n); };
-  gunshot = (k, vol, wait = 0) => { if(k === 'knife') return; if(!play(k === 'rocket' ? 'launch' : k, vol, wait, .97 + Math.random()*.06)) shot0(GUNS[k] && GUNS[k].auto ? 'rifle' : 'pistol', vol); if(k === 'sniper' && vol >= 1) play('bolt', .7, .33); };
+  gunshot = (k, vol, wait = 0) => { if(k === 'knife') return; if(GUNS[k] && GUNS[k].sil && vol >= 1){ play('sil', .8, wait, (k === 'sniper' ? .8 : 1)*(.96 + Math.random()*.08)); if(k === 'sniper') play('bolt', .7, .33); return; } if(!play(k === 'rocket' ? 'launch' : k, vol, wait, .97 + Math.random()*.06)) shot0(GUNS[k] && GUNS[k].auto ? 'rifle' : 'pistol', vol); if(k === 'sniper' && vol >= 1) play('bolt', .7, .33); };
   const cut = () => { later.forEach(s => { try{ s && s.stop(); }catch(e){} }); later = []; };
   reloadSound = sec => { cut(); const L = (n, at, v) => later.push(play(n, v, at*sec)); if(reloadGun === 'flint'){ L('pour', .08, .9); L('pour', .17, .6); for(let i = 0; i < 4; i++) L('ram', .4 + i*.105, .9); L('cock', .92, 1); } else if(reloadGun === 'revolver'){ for(let i = 0; i < 6; i++) L('cock', .15 + i*.11, .5); L('rack', .86, .9); } else if(reloadGun === 'bow'){ L('ram', .15, .8); L('cock', .72, 1); L('magin', .86, .6); } else if(reloadGun === 'pkm'){ L('rack', .05, .8); L('magout', .16, 1); L('magin', .46, 1); L('belt', .58, .9); L('cock', .78, 1); L('rack', .88, 1); } else if(reloadGun === 'rocket'){ L('ram', .2, 1); L('magin', .66, 1); L('rack', .82, 1); } else { L('magout', .1, .9); L('magin', .68, 1); L(reloadGun === 'sniper' ? 'bolt' : 'rack', reloadGun === 'sniper' ? .72 : .8, .9); } };
   switchSound = () => { play('rack', .5, .2, 1.15); };
@@ -124,8 +133,16 @@
 
   /* ---------- куда смотрит телефон ---------- */
   let sensor = null, V = {right:[1,0,0], up:[0,0,1], fwd:[0,1,0]};
-  addEventListener('deviceorientation', e => {
-    if(e.beta === null || e.gamma === null) return; const r = Math.PI/180, a = (e.alpha || 0)*r, b = e.beta*r, c = e.gamma*r, sa = Math.sin(a), ca = Math.cos(a), sb = Math.sin(b), cb = Math.cos(b), sc = Math.sin(c), cc = Math.cos(c);
+  /* В программе датчики читает она сама (LAN.pose: «вид;поворот экрана;матрица»), см. DuelSense.kt. kind: 3 — гироскоп, 2 — компас, 1 — только наклон, 0 — датчиков нет.
+     Без поворота (1 и 0) мир всегда перед игроком: sensor пуст, наклон вверх и вниз работает. */
+  const own = !!(window.LAN && LAN.pose); let kind = -1, raw = ''; A.sense = () => kind;
+  function sensePoll(){ if(!own) return; let s = ''; try{ s = String(LAN.pose()); }catch(e){} if(!s || s === raw) return; raw = s; const [k, ang, mt] = s.split(';'); kind = +k; if(kind === 0){ sensor = null; V = {right:[1,0,0], up:[0,0,1], fwd:[0,1,0]}; return; } const R = mt.split(',').map(Number); if(R.length !== 9 || R.some(x => !(x*0 === 0))) return; const o = (+ang)*Math.PI/180, so = Math.sin(o), co = Math.cos(o);
+    if(kind === 1){ const fz = clamp(-R[8], -1, 1), c = Math.sqrt(1 - fz*fz), rz = R[6]*co - R[7]*so, uz = R[6]*so + R[7]*co, l = hyp(rz, uz), sn = l > .2 ? rz/l : 0, cs = l > .2 ? uz/l : 1, u0 = [0, -fz, c]; let v = {right:[cs, u0[1]*sn, u0[2]*sn], up:[-sn, u0[1]*cs, u0[2]*cs], fwd:[0, c, fz]}; sensor = null; V = v; return; }
+    const col = i => [R[i], R[i + 3], R[i + 6]], X = col(0), Y = col(1), Z = col(2), mx = (p, q, u, v) => p.map((x, i) => x*u + q[i]*v); let v = {right:mx(X, Y, co, -so), up:mx(X, Y, so, co), fwd:Z.map(x => -x)}; if(turn) for(const k of ['right', 'up', 'fwd']) v[k] = spinZ(v[k], turn);
+    /* компас дрожит: мелкую дрожь сглаживаем сильно, быстрый поворот — почти нет */ if(kind === 2 && sensor){ const d = Math.acos(clamp(v.fwd[0]*sensor.fwd[0] + v.fwd[1]*sensor.fwd[1] + v.fwd[2]*sensor.fwd[2], -1, 1)), q = clamp(d*5, .06, .7), nz = a => { const l = hyp(...a) || 1; return a.map(x => x/l); }; const f = nz(sensor.fwd.map((x, i) => x + (v.fwd[i] - x)*q)), r1 = sensor.right.map((x, i) => x + (v.right[i] - x)*q), w = r1[0]*f[0] + r1[1]*f[1] + r1[2]*f[2], r = nz(r1.map((x, i) => x - f[i]*w)); v = {fwd:f, right:r, up:[r[1]*f[2] - r[2]*f[1], r[2]*f[0] - r[0]*f[2], r[0]*f[1] - r[1]*f[0]]}; }
+    sensor = V = v; }
+  let flatN = 0; addEventListener('deviceorientation', e => {
+    if(own || e.beta === null || e.gamma === null) return; if(!e.alpha && !e.beta && !e.gamma){ if(++flatN > 3) return; } else flatN = 0; const r = Math.PI/180, a = (e.alpha || 0)*r, b = e.beta*r, c = e.gamma*r, sa = Math.sin(a), ca = Math.cos(a), sb = Math.sin(b), cb = Math.cos(b), sc = Math.sin(c), cc = Math.cos(c);
     const X = [ca*cc - sa*sb*sc, sa*cc + ca*sb*sc, -cb*sc], Y = [-sa*cb, ca*cb, sb], Z = [ca*sc + sa*sb*cc, sa*sc - ca*sb*cc, cb*cc], o = ((screen.orientation && screen.orientation.angle) || 0)*r, so = Math.sin(o), co = Math.cos(o), mixv = (p, q, u, v) => p.map((x, i) => x*u + q[i]*v);
     sensor = {right:mixv(X, Y, co, -so), up:mixv(X, Y, so, co), fwd:Z.map(x => -x)}; if(turn) for(const k of ['right', 'up', 'fwd']) sensor[k] = spinZ(sensor[k], turn); V = sensor; });
   /* общий с напарником мир: оба навели телефоны на один предмет — это направление становится нулём */
@@ -225,11 +242,11 @@
   function drawWorld(now){
     for(const n of nades) step(n, now); const done = nades.filter(n => n.done); if(done.length){ nades = nades.filter(n => !n.done); done.forEach(n => burst(n, now)); check(); }
     A.nades = nades; A.cam = {...V, f:focal(), eye:EYE}; A.scoped = aiming && optic() && now - switchAt > SWITCH_MS*.5;
-    booms = booms.filter(b => now - b.t < 5400*(b.z > 1.5 ? 1.2 : 1)); A.booms = booms; if(!nades.length && !booms.length && !dirty && !A.camp) return; bd = A.lite ? A.camp && !booms.length ? 1 : .6 : Math.min(window.devicePixelRatio || 1, 1.25); const w = Math.round(W*bd), h = Math.round(H*bd); if(bc.width !== w || bc.height !== h){ bc.width = w; bc.height = h; } reset(); b2.clearRect(0, 0, W, H); dirty = nades.length + booms.length > 0; if($('game').classList.contains('hidden')) return;
+    booms = booms.filter(b => now - b.t < 5400*(b.z > 1.5 ? 1.2 : 1)); A.booms = booms; if(!nades.length && !booms.length && !dirty && !A.camp) return; bd = A.low ? .55 : A.lite ? A.camp && !booms.length ? 1 : .6 : Math.min(window.devicePixelRatio || 1, 1.25); const w = Math.round(W*bd), h = Math.round(H*bd); if(bc.width !== w || bc.height !== h){ bc.width = w; bc.height = h; } reset(); b2.clearRect(0, 0, W, H); dirty = nades.length + booms.length > 0; if($('game').classList.contains('hidden')) return;
     if(A.camp) A.camp.draw(b2, now);
     for(const n of nades){ const p = project(n.at), s = project([n.at[0], n.at[1], .005]); if(s){ const r = .07*s.k, tilt = clamp(EYE/hyp(n.at[0], n.at[1], EYE), .12, 1), h2 = 1 + n.at[2]*1.2; b2.globalAlpha = .5/h2; b2.fillStyle = '#000'; b2.beginPath(); b2.ellipse(s.x, s.y, r*h2, r*h2*tilt, 0, 0, 7); b2.fill(); }
       if(n.k !== 'hand'){ const big = n.k === 'rocket'; n.trail.forEach((q, i) => { if(i % 2) return; const c = project(q); if(c) sprite(WHITE, c, (big ? .5 : .22)*(1.5 - i/n.trail.length), (.15 + .5*i/n.trail.length)*(big ? 1 : .6), i); }); if(p && big){ b2.globalCompositeOperation = 'lighter'; sprite(HOT, p, .75 + Math.random()*.3, 1, 0); sprite(FIRE, p, 1.3, .8, 1); b2.globalCompositeOperation = 'source-over'; } reset(); }
-      else b2.strokeStyle = '#fff', n.trail.forEach((q, i) => { const a = i && project(n.trail[i - 1]), c = project(q); if(a && c){ b2.globalAlpha = i/n.trail.length*.3; b2.lineWidth = Math.max(1, .03*c.k); b2.beginPath(); b2.moveTo(a.x, a.y); b2.lineTo(c.x, c.y); b2.stroke(); } }); b2.globalAlpha = 1;
+      else b2.strokeStyle = '#fff', n.trail.forEach((q, i) => { const a = i && project(n.trail[i - 1]), c = project(q); if(a && c){ b2.globalAlpha = i/n.trail.length*.6; b2.lineWidth = Math.max(1, .03*c.k); b2.beginPath(); b2.moveTo(a.x, a.y); b2.lineTo(c.x, c.y); b2.stroke(); } }); b2.globalAlpha = 1;
       if(p && (A.lite || window.guns3d !== 'on')){ const q = clamp(.24*p.k, 20, H*.26); if(n.k === 'hand') { b2.save(); b2.translate(p.x, p.y); b2.rotate(n.floor ? n.at[0]*9 + n.at[1]*9 : (now - n.t0)/90); b2.drawImage(nb.querySelector('img'), -q/2, -q/2, q, q); b2.restore(); } } }
     booms.forEach(b => drawBoom(b, now));
   }
@@ -346,7 +363,7 @@
   function drawShield(now){ if(!cfg.sh) return; const t = clamp((now - shieldAt)/220, 0, 1), q = shield ? ease(t) : 1 - ease(t); if(q <= 0) return; const c = shieldPic(), hit = Math.max(0, 1 - (now - blkAt)/180); g.save(); g.translate(W/2 + Math.sin(now/40)*hit*7, H/2 + (1 - q)*H*1.15 + hit*9); g.rotate(hit*.012); g.drawImage(c, -c.width/2, -c.height/2); if(hit){ g.globalAlpha = hit*.35; g.fillStyle = '#ffd9a0'; g.fillRect(-c.width/2, -c.height/2, c.width, c.height); } g.restore(); }
   let drawn = 0;
   frame = now => {
-    volley(performance.now()); if(A.camp) A.camp.step(now); if(A.lite && now - drawn < 29){ requestAnimationFrame(frame); return; } drawn = now;
+    sensePoll(); volley(performance.now()); if(A.camp) A.camp.step(now); if(A.lite && now - drawn < 29){ requestAnimationFrame(frame); return; } drawn = now;
     g.clearRect(0, 0, W, H); if(reloadUntil && now >= reloadUntil){ const n = Math.min(GUNS[reloadGun].mag - ammo[reloadGun], res[reloadGun]); ammo[reloadGun] += n; res[reloadGun] -= n; reloadUntil = 0; later = []; hud(); }
     shotFlash *= .72; marker *= .84; drawWorld(now);
     if(!$('game').classList.contains('hidden')){
@@ -357,7 +374,7 @@
     }
     recoil *= .8; requestAnimationFrame(frame);
   };
-  let fn = 0, ft = performance.now(); requestAnimationFrame(function c(n){ fn++; if(n - ft > 1000){ A.fps = fn*1000/(n - ft); fn = 0; ft = n; } requestAnimationFrame(c); });
+  A.low = false; let slowN = 0, fn = 0, ft = performance.now(); requestAnimationFrame(function c(n){ fn++; if(n - ft > 1000){ A.fps = fn*1000/(n - ft); fn = 0; ft = n; /* и в быстрой графике кадров мало: рисуем мельче и с меньшим числом капель; вид тот же, отклик быстрее */ if(A.lite && A.camp && A.camp.on && !document.hidden){ slowN = A.fps < 24 ? slowN + 1 : Math.max(0, slowN - 1); if(slowN > 2 && !A.low && !window.GUNS3D_SOFT){ A.low = true; resize(); } } } requestAnimationFrame(c); });
   gb.onpointerdown = e => { e.preventDefault(); fireGl(); }; sb.onpointerdown = e => { e.preventDefault(); toggleShield(); }; Object.assign(A, {focal, zone, project, clamp, label, rnd, sprite, reset, puffs:{SMOKE, WHITE, HOT, FIRE}, view3:() => V, sensor3:() => !!sensor, cfgNow:() => cfg, hw, applied:() => css, swing:() => swingAt});
   nb.onpointerdown = e => { e.preventDefault(); throwNade(); };
   setKit(DEF); zoomLook();

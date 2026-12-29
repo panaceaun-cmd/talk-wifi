@@ -1,0 +1,32 @@
+'use strict';
+/* Новые противники «Прохождения»: жаба, паучок, летучая мышь, птеродактиль. Где тело и суставы в каждый миг. Без графики: общее для 3D, быстрой графики и проверки попаданий. Метры, z — вверх.
+   Поза: J — суставы, рамка r, f, u (вправо, вперёд, вверх), s — размер. BODY — части для попаданий [сустав, сустав, радиус, зона]: 0 — голова, 1 — центр, 2 — край. */
+(function(root){
+  const nrm = a => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0]/l, a[1]/l, a[2]/l]; }, crs = (a, b) => [a[1]*b[2] - a[2]*b[1], a[2]*b[0] - a[0]*b[2], a[0]*b[1] - a[1]*b[0]], mix = (a, b, k) => a + (b - a)*k, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), TAU = Math.PI*2;
+  /* yaw — куда смотрит (0 — на +y), pitch — нос вверх, roll — крен */
+  const frame = (c, yaw, pitch = 0, roll = 0, s = 1) => { const f = [Math.sin(yaw)*Math.cos(pitch), Math.cos(yaw)*Math.cos(pitch), Math.sin(pitch)], r0 = [Math.cos(yaw), -Math.sin(yaw), 0], u0 = crs(r0, f), cr = Math.cos(roll), sr = Math.sin(roll), r = r0.map((x, i) => x*cr - u0[i]*sr), u = u0.map((x, i) => x*cr + r0[i]*sr); return {c, r, f, u, s, w:(x, y, z) => [c[0] + (r[0]*x + f[0]*y + u[0]*z)*s, c[1] + (r[1]*x + f[1]*y + u[1]*z)*s, c[2] + (r[2]*x + f[2]*y + u[2]*z)*s]}; };
+  /* сустав посередине конечности: длины a и b, сгиб в сторону p */
+  const knee = (A, B, a, b, p) => { const v = B.map((x, i) => x - A[i]), d = Math.max(.02, Math.hypot(...v)), n = v.map(x => x/d), D = Math.min(d, (a + b)*.999), x = (a*a - b*b + D*D)/(2*D), h = Math.sqrt(Math.max(0, a*a - x*x)), k = p[0]*n[0] + p[1]*n[1] + p[2]*n[2], q = nrm(p.map((x, i) => x - n[i]*k)); return A.map((y, i) => y + n[i]*x + q[i]*h); };
+  /* жаба: leap 0 — сидит, 1 — вытянулась в прыжке; mouth — раскрытая пасть; c — точка на полу под серединой тела */
+  function toad({c, yaw, t, leap = 0, mouth = 0, pitch = 0, dead = 0, s = 1}){
+    const br = Math.sin(t*5)*.008*(1 - leap), F = frame([c[0], c[1], c[2] + s*(mix(.2, .24, leap) - .07*dead)], yaw, pitch, dead*2.9, s), w = F.w, J = [w(0, 0, br), w(0, -.17, -.02), w(0, .19, .06), w(0, .33, .05)], P = {t, leap, mouth, ...F}, down = [-F.u[0], -F.u[1], -F.u[2]];
+    for(const q of [-1, 1]){ const a = w(q*.13, .13, -.03), h = leap ? w(q*mix(.2, .15, leap), mix(.2, .36, leap), mix(-.2, -.1, leap)) : [...w(q*.2, .2, 0).slice(0, 2), c[2] + .015]; if(dead) h[2] = c[2] + .3*s; J.push(a, knee(a, h, .13*s, .13*s, F.r.map((x, i) => x*q + F.f[i]*-.4)), h); }
+    for(const q of [-1, 1]){ const a = w(q*.12, -.17, -.05), toe = leap ? w(q*mix(.24, .13, leap), mix(-.02, -.66, leap), mix(-.2, -.14, leap)) : [...w(q*.27, -.02, 0).slice(0, 2), c[2] + .012], an = leap ? w(q*mix(.2, .12, leap), mix(-.22, -.5, leap), mix(-.18, -.12, leap)) : [...w(q*.21, -.22, 0).slice(0, 2), c[2] + .05]; if(dead){ toe[2] = c[2] + .34*s; an[2] = c[2] + .3*s; } J.push(a, knee(a, an, .21*s, .22*s, F.r.map((x, i) => x*q*.8 + F.f[i]*.8 + F.u[i]*.35)), an, toe); } void down;
+    P.J = J; return P; }
+  const TOAD = [[2, 3, .125, 0], [0, 1, .19, 1], [0, 2, .17, 1]]; for(const i of [4, 7]) TOAD.push([i, i + 1, .05, 2], [i + 1, i + 2, .05, 2]); for(const i of [10, 14]) TOAD.push([i, i + 1, .075, 2], [i + 1, i + 2, .06, 2], [i + 2, i + 3, .045, 2]);
+  /* крылатые: flap — взмах −1…1 (вверх положительный), fold — сложенные крылья, mouth — пасть; W — размах и пропорции */
+  const WING = {bat:{body:.1, neck:.085, arm:.13, fore:.2, fin:[.3, .26, .19], leg:.1, beak:0}, ptero:{body:.3, neck:.36, arm:.32, fore:.52, fin:[1.05, .3, .2], leg:.34, beak:.52}};
+  function wing(kind, {c, yaw, pitch = 0, roll = 0, flap = 0, fold = 0, mouth = 0, t = 0, s = 1, look = 0}){
+    const W = WING[kind], F = frame(c, yaw, pitch, roll, s), w = F.w, pt = kind === 'ptero', hd = pt ? w(Math.sin(look)*W.neck*.6, W.body*.75 + W.neck*Math.cos(look), .1 + W.neck*.12) : w(0, W.neck + .03, .03), J = [w(0, 0, 0), hd, w(0, -W.body*1.15, -.02)], P = {t, mouth, look, ...F};
+    for(const q of [-1, 1]){ const a = flap*.75 + .1, b = flap*1.05 - .12, d = flap*1.15 - .3*(1 - Math.abs(flap)), k = 1 - .62*fold, x0 = W.body*.42, sh = [x0, W.body*.42, .02], el = [sh[0] + Math.cos(a)*W.arm*k, sh[1] - W.arm*.32, sh[2] + Math.sin(a)*W.arm], wr = [el[0] + Math.cos(b)*W.fore*k, el[1] + W.fore*(.5 + .3*fold), el[2] + Math.sin(b)*W.fore], tip = (l, back, e) => [wr[0] + Math.cos(d*e)*Math.cos(back)*l*k, wr[1] - Math.sin(back)*l, wr[2] + Math.sin(d*e)*l*.8];
+      const T = pt ? [tip(W.fin[0], .5 + .9*fold, 1), [mix(x0, wr[0], .62), -W.body*.25, mix(0, wr[2], .55)], [mix(x0, wr[0], .3), -W.body*.95, mix(-.02, wr[2], .22)]] : [tip(W.fin[0], .18 + fold, 1), tip(W.fin[1], .95 + .4*fold, .85), tip(W.fin[2], 1.7, .5)]; for(const p of [sh, el, wr, ...T]) J.push(w(p[0]*q, p[1], p[2])); }
+    const l = Math.sin(t*3)*.02; J.push(w(-W.body*.25, -W.body - W.leg*.7, -W.leg*.35 + l), w(W.body*.25, -W.body - W.leg*.7, -W.leg*.35 - l)); if(pt){ const dir = nrm([Math.sin(look), Math.cos(look), -.12]), up = [0, -.55, .75]; J.push(w(...hd.map((_, i) => [Math.sin(look)*W.neck*.6, W.body*.75 + W.neck*Math.cos(look), .1 + W.neck*.12][i] + dir[i]*W.beak)), w(Math.sin(look)*W.neck*.6 + up[0]*.36, W.body*.75 + W.neck*Math.cos(look) + up[1]*.4, .1 + W.neck*.12 + up[2]*.3)); }
+    P.J = J; return P; }
+  /* 0 тело, 1 голова, 2 хвост, крылья 3–8 и 9–14 (плечо, локоть, кисть, три кончика), 15–16 лапы, у птеродактиля 17 клюв, 18 гребень */
+  const wingBody = k => { const p = k === 'ptero', B = p ? [[1, 17, .1, 0], [1, 1, .15, 0], [0, 1, .13, 1], [0, 2, .19, 1]] : [[1, 1, .1, 0], [0, 2, .12, 1]]; for(const i of [3, 9]) B.push([i, i + 1, p ? .1 : .055, 2], [i + 1, i + 2, p ? .1 : .06, 2], [i + 2, i + 3, p ? .1 : .05, 2], [i + 2, i + 4, p ? .12 : .05, 2]); return B; };
+  /* перепонка: многоугольник по суставам одного крыла (i — плечо) */
+  const MEM = {bat:i => [i, i + 1, i + 2, i + 3, i + 4, i + 5, 2, 0], ptero:i => [i, i + 1, i + 2, i + 3, i + 4, i + 5, 2, 0]};
+  /* паучок — тот же паук, но мелкий */
+  const crawl = o => { const S = root.SPIDER, k = o.s || .42, P = S.pose({...o, c:[0, 0, 0], h:o.h === undefined ? .27 : o.h}), m = p => p.map((x, i) => x*k + o.c[i]), Q = {...P, c:m(P.c), mouth:m(P.mouth), abd:m(P.abd), head:m(P.head), legs:P.legs.map(l => l.map(m)), s:k}; Q.J = S.joints(Q); return Q; };
+  root.BEASTS = {frame, toad, wing, crawl, WING, MEM, BODY:{toad:TOAD, bat:wingBody('bat'), ptero:wingBody('ptero'), crawl:root.SPIDER.BODY}, mix, clamp, TAU};
+})(typeof window !== 'undefined' ? window : globalThis);

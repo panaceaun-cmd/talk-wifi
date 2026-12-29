@@ -1049,10 +1049,10 @@ fun CallButtons(t: Map<String, String>, share: (() -> Unit)? = null) {
             if (!ctx.getSystemService(android.app.KeyguardManager::class.java).isKeyguardLocked && !c.locked) Tool(false, "👤＋ " + t["addp"]!!, Modifier.weight(1f)) { add = true }
         }
         val act = ctx as? MainActivity; val pipOk = act != null && share != null && c.remoteVideos.isNotEmpty() && Build.VERSION.SDK_INT >= 26 && ctx.packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)
-        // «Экран» вдвое уже прежней кнопки: рядом помещается «Игра» (только вдвоём)
-        if (share != null && c.canCam()) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { val duo = c.gcall == null; val small = PaddingValues(4.dp, 9.dp)
-            GButton({ share() }, Modifier.weight(if (duo) 0.55f else 1.1f).semantics { contentDescription = t[if (c.scrOn) "scrStop" else "scrShow"]!! }, kind = if (c.scrOn) GKind.Orange else GKind.Light, contentPadding = small) { Text("🖥 " + t[if (c.scrOn) "scr2off" else "scr2"], maxLines = 1, softWrap = false, fontSize = 13.sp) }
-            if (duo) GButton({ if (c.duel.inp != null) c.duel.accept() else c.duel.setup = true }, Modifier.weight(0.55f), enabled = c.duel.mate() != null, contentPadding = small) { Text("🎮 " + t["duel"], maxLines = 1, softWrap = false, fontSize = 13.sp) }
+        // «Экран» вдвое уже прежней кнопки: рядом помещается «Игра» (в общем разговоре — против монстров, до 4 человек)
+        if (share != null && c.canCam()) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { val small = PaddingValues(4.dp, 9.dp)
+            GButton({ share() }, Modifier.weight(0.55f).semantics { contentDescription = t[if (c.scrOn) "scrStop" else "scrShow"]!! }, kind = if (c.scrOn) GKind.Orange else GKind.Light, contentPadding = small) { Text("🖥 " + t[if (c.scrOn) "scr2off" else "scr2"], maxLines = 1, softWrap = false, fontSize = 13.sp) }
+            GButton({ if (c.duel.inp != null) c.duel.accept() else c.duel.setup = true }, Modifier.weight(0.55f), enabled = c.duel.mates().isNotEmpty(), contentPadding = small) { Text("🎮 " + t["duel"], maxLines = 1, softWrap = false, fontSize = 13.sp) }
             if (pipOk) Tool(false, "📌 " + t["pip"]!!, Modifier.weight(1f)) { act!!.goPip() } }
         if (share != null) RcTools(t)
     }

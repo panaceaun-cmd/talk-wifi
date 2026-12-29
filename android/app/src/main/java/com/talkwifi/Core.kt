@@ -127,10 +127,11 @@ object Core {
     /** «Прохождение»: опыт, открытый уровень (1…11) и купленное. Хранится только на этом телефоне. */
     var prog by mutableStateOf(JSONObject("{\"xp\":0,\"lvl\":1,\"own\":[]}")); private set
     fun progOwn(k: String): Boolean = prog.optJSONArray("own")?.let { a -> (0 until a.length()).any { a.optString(it) == k } } == true
-    private fun progSet(xp: Int, lvl: Int, own: List<String>) { prog = JSONObject().put("xp", xp.coerceIn(0, 99_999_999)).put("lvl", lvl.coerceIn(1, 21)).put("own", org.json.JSONArray(own)); prefs.edit().putString("prog", prog.toString()).apply() }
-    private fun progList() = Duel.PRICE.keys.filter { progOwn(it) }
-    @Synchronized fun gameEarn(n: Int, lvl: Int): String { progSet(prog.optInt("xp") + n.coerceIn(0, 5000), maxOf(prog.optInt("lvl", 1), minOf(lvl, prog.optInt("lvl", 1) + 1)), progList()); return prog.toString() }
-    @Synchronized fun gameBuy(k: String): String { val p = Duel.PRICE[k]; if (p != null && !progOwn(k) && prog.optInt("xp") >= p) progSet(prog.optInt("xp") - p, prog.optInt("lvl", 1), progList() + k); return prog.toString() }
+    /** tot — всего заработано: по нему звание, покупки его не уменьшают. */
+    private fun progSet(xp: Int, lvl: Int, own: List<String>, plus: Int = 0) { val tot = (if (prog.has("tot")) prog.optInt("tot") else prog.optInt("xp") + progList().sumOf { Duel.PRICE[it] ?: 0 }) + plus; prog = JSONObject().put("xp", xp.coerceIn(0, 99_999_999)).put("tot", tot.coerceIn(0, 99_999_999)).put("lvl", lvl.coerceIn(1, 21)).put("own", org.json.JSONArray(own)); prefs.edit().putString("prog", prog.toString()).apply() }
+    private fun progList() = (Duel.PRICE.keys + Duel.UPS.keys).filter { progOwn(it) }
+    @Synchronized fun gameEarn(n: Int, lvl: Int): String { progSet(prog.optInt("xp") + n.coerceIn(0, 5000), maxOf(prog.optInt("lvl", 1), minOf(lvl, prog.optInt("lvl", 1) + 1)), progList(), n.coerceIn(0, 5000)); return prog.toString() }
+    @Synchronized fun gameBuy(k: String): String { val p = Duel.PRICE[k] ?: Duel.UPS[k]; if (p != null && Duel.need(k).all { progOwn(it) } && !progOwn(k) && prog.optInt("xp") >= p) progSet(prog.optInt("xp") - p, prog.optInt("lvl", 1), progList() + k); return prog.toString() }
     /** Вибрация в игре — только на этом телефоне. */
     var duelVib by mutableStateOf(true); private set
     fun vibrateInDuel(on: Boolean) { duelVib = on; prefs.edit().putBoolean("duelVib", on).apply() }
@@ -529,6 +530,9 @@ object Core {
     // ---- снимок камерой: полный снимок, как его сделала камера; лежит во внутренней памяти программы ----
     private fun shots() = java.io.File(app.filesDir, "shots").apply { mkdirs() }
     fun newShot() = java.io.File(shots(), Notifs.s("photo") + " " + java.text.SimpleDateFormat("yyyy-MM-dd HH-mm-ss", java.util.Locale.US).format(java.util.Date()) + ".jpg")
+    /** Карточка результата игры: в чат k или, если k пуст, в другую программу. */
+    fun gameFriends(): List<Pair<String, String>> { val now = callWith().map { "c:$it" }; val rows = chatRows().filter { it.key.startsWith("c:") || it.key.startsWith("g:") }.map { it.key }; return (now + rows + contacts.keys.map { "c:$it" }).distinct().filter { fileTo(it).isNotEmpty() }.take(8).map { it to titleOf(it) } }
+    fun gameCard(b: ByteArray, k: String): android.net.Uri? { if (b.size < 1000 || b.size > 4_000_000) return null; val f = java.io.File(shots(), (if (lang == "ru") "Игра " else "Game ") + java.text.SimpleDateFormat("yyyy-MM-dd HH-mm-ss", java.util.Locale.US).format(java.util.Date()) + ".jpg"); f.writeBytes(b); if (k.isNotEmpty()) sendShot(f, k); return androidx.core.content.FileProvider.getUriForFile(app, app.packageName + ".fileprovider", f) }
     fun sendShot(f: java.io.File, k: String) { if (f.length() > 0) files?.offer(androidx.core.content.FileProvider.getUriForFile(app, app.packageName + ".fileprovider", f), fileTo(k)) else f.delete() }
     /** Снимки, на которые больше не ссылается ни переписка, ни передача, удаляем. */
     private fun shotsGc() {

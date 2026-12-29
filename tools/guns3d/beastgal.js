@@ -1,0 +1,1 @@
+import {Toad,Wing,Brute,generator,loot} from './beasts3d.js';import {Spider} from './spider3d.js';import {loadFoe} from './foes3d.js';import * as T from 'three';import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';window.G={Toad,Wing,Brute,generator,loot,Spider,loadFoe,T,RoomEnvironment};
