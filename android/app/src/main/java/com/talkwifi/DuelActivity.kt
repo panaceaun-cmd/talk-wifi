@@ -26,7 +26,9 @@ import org.json.JSONObject
 class DuelActivity : ComponentActivity() {
     private val host = "appassets.androidplatform.net"; private var web: WebView? = null; private var eye: DuelCam? = null; private var camUsed = false; private var camp = false
     private val cam = registerForActivityResult(ActivityResultContracts.RequestPermission()) { load() }
-    private fun load() { web?.loadUrl("https://$host/index.html" + (if (camp) "?camp=1" else "?duel=1") + if (BuildConfig.SHOTS) "&soft=1" else "") }
+    private fun load() { web?.loadUrl("https://$host/index.html" + (if (camp) "?camp=1" else "?duel=1") + (if (again > 0) "&lite=1&again=$again" else "") + if (BuildConfig.SHOTS) "&soft=1" else "") }
+    /** Сколько раз игру пришлось открывать заново. */
+    private var again = 0
     private fun event(o: JSONObject) { web?.evaluateJavascript("window.lanEvent&&lanEvent($o)", null) }
 
     /** Что может вызвать страница игры. Вызовы приходят не из главного потока. */
@@ -65,7 +67,7 @@ class DuelActivity : ComponentActivity() {
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(b: Bundle?) {
-        super.onCreate(b); camp = intent.getBooleanExtra("camp", false); if (!camp && Core.duel.live == null) { finish(); return }
+        super.onCreate(b); camp = intent.getBooleanExtra("camp", false); again = intent.getIntExtra("again", 0); if (!camp && Core.duel.live == null) { finish(); return }
         enableEdgeToEdge(); window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); if (Build.VERSION.SDK_INT >= 28) window.attributes = window.attributes.apply { layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES }
         val w = try { WebView(this) } catch (e: Exception) { Core.duel.note = "duWeb"; Core.duel.quit(); finish(); return }; web = w
         if (BuildConfig.SHOTS) WebView.setWebContentsDebuggingEnabled(true)                     // только проверочная сборка: робот заглядывает внутрь игры
@@ -81,7 +83,12 @@ class DuelActivity : ComponentActivity() {
                 return try { WebResourceResponse(mime, "utf-8", assets.open("duel/$n")) } catch (e: Exception) { none() }
             }
             override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest) = r.url.host != host
-            override fun onRenderProcessGone(v: WebView, d: RenderProcessGoneDetail): Boolean { web = null; Core.duel.note = "duWeb"; Core.duel.quit(); finish(); return true }      // не хватило памяти: игра закрылась, разговор продолжается
+            override fun onRenderProcessGone(v: WebView, d: RenderProcessGoneDetail): Boolean {
+                android.util.Log.w("talkwifi", "страница игры остановлена: crash=${d.didCrash()} again=$again"); eye?.stop()
+                // не хватило памяти: «Прохождение» открывается заново в быстрой графике, дуэль заканчивается, разговор продолжается
+                if (camp && again < 2) { intent.putExtra("again", again + 1); recreate(); return true }
+                web = null; Core.duel.note = "duWeb"; Core.duel.quit(); finish(); return true
+            }
         }
         w.webChromeClient = object : WebChromeClient() { override fun onPermissionRequest(r: PermissionRequest) { if (r.origin.host == host && PermissionRequest.RESOURCE_VIDEO_CAPTURE in r.resources) r.grant(arrayOf(PermissionRequest.RESOURCE_VIDEO_CAPTURE)) else r.deny() } }
         setContentView(FrameLayout(this).apply { setBackgroundColor(Color.BLACK); addView(e.view, FrameLayout.LayoutParams(-1, -1)); addView(w, FrameLayout.LayoutParams(-1, -1)) }); hideBars()
