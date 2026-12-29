@@ -65,13 +65,15 @@ class DuelCam(private val act: Activity) : TextureView.SurfaceTextureListener {
         val all = info!![CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP]!!.getOutputSizes(ImageFormat.YUV_420_888).filter { it.width in 160..720 }; val z = all.filter { kotlin.math.abs(it.width * ph - it.height * pw) <= pw * 12 }.minByOrNull { it.width } ?: all.minByOrNull { it.width }
         if (z == null) { noReader = true; null } else { val h = android.os.HandlerThread("eye").apply { start() }; thr = h; android.media.ImageReader.newInstance(z.width, z.height, ImageFormat.YUV_420_888, 2).also { q -> eyes = q; q.setOnImageAvailableListener({ x -> try { x.acquireLatestImage()?.use { grab(it) } } catch (e: Exception) { } }, Handler(h.looper)) } }
     } catch (e: Exception) { noReader = true; null }
+    /** Только проверочная сборка: последний маленький кадр, чтобы сравнить его с экраном. */
+    @Volatile var seen: FloatArray? = null
     private val grid = FloatArray(EyeTurn.W * EyeTurn.H); private var bytes = ByteArray(0)
     /** Кадр → точки, равномерные по углу. Поток может быть другой формы, чем экран: длинная сторона у них общая. */
     private fun sample(w: Int, h: Int, rel: Int, get: (Int, Int) -> Float) {
         val W = EyeTurn.W; val H = EyeTurn.H; val odd = rel % 180 != 0; val lw = if (odd) h else w; val lh = if (odd) w else h; val half = maxOf(lw, lh) / 2f; val kx = half * (if (lw >= lh) 1f else lw.toFloat() / lh); val st = maxOf(1, lw / W / 2)
         for (y in 0 until H) { val b = (lh / 2f + EyeTurn.at(y, H).toFloat() * half); for (x in 0 until W) { val a = (lw / 2f + EyeTurn.at(x, W).toFloat() * kx); var s = 0f
             for (q in 0..1) for (p in 0..1) { val u = (a + (p * 2 - 1) * st * 0.5f).toInt().coerceIn(0, lw - 1); val v = (b + (q * 2 - 1) * st * 0.5f).toInt().coerceIn(0, lh - 1); s += when (rel) { 0 -> get(u, v); 180 -> get(w - 1 - u, h - 1 - v); 90 -> get(v, h - 1 - u); else -> get(w - 1 - v, u) } }; grid[y * W + x] = s * 0.25f } }
-        onEye?.invoke(grid, zoom)
+        if (BuildConfig.SHOTS) seen = grid.copyOf(); onEye?.invoke(grid, zoom)
     }
     private fun grab(i: android.media.Image) { val p = i.planes[0]; val b = p.buffer; val n = b.remaining(); if (bytes.size < n) bytes = ByteArray(n); b.get(bytes, 0, n); val rs = p.rowStride; val ps = p.pixelStride; val so = info?.get(CameraCharacteristics.SENSOR_ORIENTATION) ?: 90; val rel = (so - maxOf(0, turn) * 90 + 360) % 360; sample(i.width, i.height, rel) { x, y -> val o = y * rs + x * ps; if (o < n) (bytes[o].toInt() and 255).toFloat() else 0f } }
     /** Запасной путь, если второй поток камера не дала: снимок с экранной картинки. */
