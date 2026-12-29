@@ -22,7 +22,8 @@ class DuelSense(private val act: Activity) : SensorEventListener {
     private val man = act.getSystemService(Context.SENSOR_SERVICE) as SensorManager; private val main = Handler(Looper.getMainLooper())
     private class Way(val kind: Int, val name: String, val list: List<Sensor>)
     private val ways: List<Way> = run {
-        fun s(t: Int) = man.getDefaultSensor(t); val gyro = s(Sensor.TYPE_GYROSCOPE) != null; val acc = s(Sensor.TYPE_ACCELEROMETER) ?: s(Sensor.TYPE_GRAVITY); val mag = s(Sensor.TYPE_MAGNETIC_FIELD)
+        fun s(t: Int): Sensor? { return man.getDefaultSensor(t) }
+        val gyro = s(Sensor.TYPE_GYROSCOPE) != null; val acc = s(Sensor.TYPE_ACCELEROMETER) ?: s(Sensor.TYPE_GRAVITY); val mag = s(Sensor.TYPE_MAGNETIC_FIELD)
         listOfNotNull(if (gyro) s(Sensor.TYPE_GAME_ROTATION_VECTOR)?.let { Way(3, "game", listOf(it)) } else null, if (gyro) s(Sensor.TYPE_ROTATION_VECTOR)?.let { Way(3, "rotation", listOf(it)) } else null,
             if (!gyro) s(Sensor.TYPE_GEOMAGNETIC_ROTATION_VECTOR)?.let { Way(2, "geomagnetic", listOf(it)) } else null, if (acc != null && mag != null) Way(2, "compass", listOf(acc, mag)) else null, if (acc != null) Way(1, "tilt", listOf(acc)) else null)
     }
