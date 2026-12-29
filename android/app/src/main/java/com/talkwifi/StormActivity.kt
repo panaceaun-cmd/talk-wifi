@@ -34,7 +34,7 @@ class StormActivity : ComponentActivity() {
         @JavascriptInterface fun near(a: String): Boolean = try { Core.reach(a) == 0 } catch (e: Exception) { false }
         /** Адрес телефона в сети Wi-Fi: WebView прячет его за именем *.local, которое другие устройства не поймут. */
         @JavascriptInterface fun ip(): String = try { val l = java.net.NetworkInterface.getNetworkInterfaces().toList().filter { it.isUp && !it.isLoopback }.flatMap { n -> n.inetAddresses.toList().filter { it is java.net.Inet4Address && it.isSiteLocalAddress }.map { n.name to it.hostAddress!! } }; (l.firstOrNull { it.first.startsWith("wlan") } ?: l.firstOrNull { Regex("^(ap|swlan|softap|eth)").containsMatchIn(it.first) } ?: l.firstOrNull())?.second ?: "" } catch (e: Exception) { "" }
-        @JavascriptInterface fun inet(): Boolean = Core.inet
+        @JavascriptInterface fun inet(): Boolean = Core.inetOn
         @JavascriptInterface fun heat(): Int = if (Build.VERSION.SDK_INT >= 29) try { getSystemService(android.os.PowerManager::class.java).currentThermalStatus } catch (e: Exception) { 0 } else 0
         @Suppress("DEPRECATION")
         @JavascriptInterface fun vibrate(ms: Int) { if (Core.duelVib) try { val v = getSystemService(VIBRATOR_SERVICE) as Vibrator; val t = ms.coerceIn(1, 500).toLong(); if (Build.VERSION.SDK_INT >= 26) v.vibrate(VibrationEffect.createOneShot(t, VibrationEffect.DEFAULT_AMPLITUDE)) else v.vibrate(t) } catch (e: Exception) { } }
