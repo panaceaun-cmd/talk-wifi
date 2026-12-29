@@ -84,7 +84,7 @@ class DuelActivity : ComponentActivity() {
             }
             override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest) = r.url.host != host
             override fun onRenderProcessGone(v: WebView, d: RenderProcessGoneDetail): Boolean {
-                android.util.Log.w("talkwifi", "страница игры остановлена: crash=${d.didCrash()} again=$again"); eye?.stop()
+                android.util.Log.w("talkwifi", "GAMEGONE crash=${d.didCrash()} again=$again"); eye?.stop()
                 // не хватило памяти: «Прохождение» открывается заново в быстрой графике, дуэль заканчивается, разговор продолжается
                 if (camp && again < 2) { intent.putExtra("again", again + 1); recreate(); return true }
                 web = null; Core.duel.note = "duWeb"; Core.duel.quit(); finish(); return true
