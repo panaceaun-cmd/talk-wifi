@@ -118,6 +118,8 @@ object Core {
     // ---- игра «AR Дуэль»: правила в Duel.kt ----
     /** Только проверочная сборка: считать, что гироскопа нет. */
     var noGyro = false
+    /** Игра «Штурм»: см. Storm.kt. */
+    val storm = Storm(this); internal fun stormSay(a: String, m: JSONObject) = sendToAddr(a, m)
     val duel = Duel(this); private var duelCam = false; private var duelMic = false; private var duelSpk = false
     /** Началась игра: камеру отдаём ей, звук на громкую; рядом друг с другом микрофон выключаем, иначе телефоны засвистят. */
     internal fun duelOn(a: String) {
@@ -255,7 +257,7 @@ object Core {
     private fun cid(id: String) = addrOf(id)?.let { "m:$it" } ?: id
     private fun csend(id: String, j: JSONObject) = sendToAddr(id.removePrefix("m:"), j)
     private fun sendToAddr(a: String, j: JSONObject): Boolean { val t = targetFor(a) ?: return j.optString("t") in LIVE && mesh?.tunJson(a, j) == true; net?.send(t, j); return true }
-    private val LIVE = setOf("yes", "no", "bye", "gj", "gl", "up", "nd", "bz")          // сервера сейчас нет, а канал через соседа есть: сигналы разговора идут по нему
+    private val LIVE = setOf("yes", "no", "bye", "gj", "gl", "up", "nd", "bz", "ar")          // сервера сейчас нет, а канал через соседа есть: сигналы разговора идут по нему
     /** Важное сообщение: рядом — сразу; издалека или не в сети — «запечатанным» с подтверждением, чтобы не пропало. null — отправить нельзя, "" — ушло, иначе id для ⏳/✓. */
     private fun deliver(a: String, j: JSONObject): String? {
         if (reach(a) != 0) { val mid = outboxAdd(a, j); if (mid.isNotEmpty()) return mid }
@@ -741,7 +743,7 @@ object Core {
         m.onJson = { addr, j -> ui { try { handle("m:$addr", j) } catch (e: Exception) { } } }
         m.onAudio = { addr, b -> onAudio(addr, b) }
         m.onChange = { tick++ }
-        m.onTick = { tun?.tick(); profTick(); qrTell(false); lookup(false); autoDial(); relayKb = m.relayedBytes / 1024; retryWipes(); pumpOutbox(); rc.tick(); duel.tick(); pipes.toMap().forEach { (a, p) -> if (p.pipe?.open == true && files?.busy(a) != true && now() - p.used > 120000) pipeEnd(a) } }
+        m.onTick = { tun?.tick(); profTick(); qrTell(false); lookup(false); autoDial(); relayKb = m.relayedBytes / 1024; retryWipes(); pumpOutbox(); rc.tick(); duel.tick(); storm.tick(); pipes.toMap().forEach { (a, p) -> if (p.pipe?.open == true && files?.busy(a) != true && now() - p.used > 120000) pipeEnd(a) } }
         n.onAuthed = { id, pub -> ui {
             val a = Ident.addr(pub); val e = n.encPubs[id]
             contacts[a]?.let { c -> if (e != null && c.ek != e) { contacts[a] = c.copy(ek = e); persist(); wan?.sync() } }   // обновить ключ шифрования знакомого устройства
@@ -1428,6 +1430,7 @@ object Core {
             "chat" -> keyFor(id)?.let { if (a != null) quietTy(it, a); addMsg(it, false, m.getString("x").take(2000), ex = extra(m, a ?: "")); if (a != null) rc.onChat(a, m.optJSONObject("rk")) }
             "rc" -> if (a != null) rc.on(a, m)
             "du" -> if (a != null) duel.on(a, m)
+            "ar" -> if (a != null) storm.on(a, m)
             "rd" -> if (a != null) onRead(a, m)
             "ty" -> if (a != null) onTyping(a, m)
             "tq", "tr" -> if (a != null) onTr(a, m)

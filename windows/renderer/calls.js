@@ -311,6 +311,7 @@ async function onSignal(m) {
   if (m.pipe) { onPipe(m); return; }
   if (m.net) { if (call) call.peers.forEach(restart); return; }                       // сеть изменилась
   if (m.voice) { if (call && call.voice && call.vparts.has(m.addr)) call.voice.play(m.addr, m.data); return; }
+  if (m.arena) { ui.game = m.arena; ui.gameT = Date.now(); beep(); setTimeout(() => { if (ui.game && Date.now() - ui.gameT > 80000) { ui.game = null; render(); } }, 81000); render(); return; }
   if (m.duel) { if (m.duel.k === 'i') say('🎮 ' + nameOf(m.addr) + ': ' + t('duelPc')); return; }
   const o = m.obj || {}; const c = call;
   if (!c && !incoming && m.addr && !m.gid && ['offer', 'ice', 'ri', 'far', 'vq', 'cam'].includes(o.t) && Date.now() - (byeAt.get(m.addr) || 0) > 1000) { byeAt.set(m.addr, Date.now()); sendAddr(m.addr, { t: 'bye' }); }      // собеседник думает, что разговор идёт: наше «положил трубку» потерялось

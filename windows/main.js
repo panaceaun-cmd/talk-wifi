@@ -6,6 +6,7 @@ const { Controller } = require('./src/controller');
 const { Updater } = require('./src/updater');
 const firewall = require('./src/firewall');
 const { Control } = require('./src/control');
+const arenaLib = require('./src/arena'); arenaLib.early(); let arena = null;
 
 // Chromium по умолчанию прячет локальные адреса компьютера в WebRTC — для звонков по Wi-Fi они нужны.
 app.commandLine.appendSwitch('disable-features', 'WebRtcHideLocalIpsWithMdns');
@@ -78,6 +79,7 @@ else app.whenReady().then(() => {
     const id = shareId; if (id === null) { cb({}); return; } shareId = null;
     try { const l = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: 0, height: 0 } }); const s = l.find((x) => x.id === id) || l[0]; cb(s ? { video: s, ...(req.audioRequested && shareSnd ? { audio: shareSnd } : {}) } : {}); } catch (e) { cb({}); }
   });
+  arena = new arenaLib.Arena(() => ctl, ICON);
   let au = null;
   try { if (app.isPackaged) au = require('electron-updater').autoUpdater; } catch (e) { au = null; }
   const updater = new Updater({ au, packaged: app.isPackaged, portable: !!process.env.PORTABLE_EXECUTABLE_DIR, version: app.getVersion(),
@@ -98,6 +100,8 @@ else app.whenReady().then(() => {
         if (Notification.isSupported()) { const n = new Notification({ title, body, silent: true }); n.on('click', show); n.show(); }
         if (alive()) win.flashFrame(true);
       },
+      arena: (addr, name, o) => { if (!arena.on(addr, name, o)) return; if (alive()) win.webContents.send('signal', { arena: { addr, name } }); if (!alive() || !win.isFocused()) { if (Notification.isSupported()) { const n = new Notification({ title: name, body: ctl.ru('🎮 Зовёт вас в игру «Штурм»', '🎮 Invites you to play Storm') }); n.on('click', show); n.show(); } if (alive()) win.flashFrame(true); } },
+      arenaOpen: (join) => arena.open(join), arenaNo: () => arena.refuse(),
       ringEnd: () => { if (alive()) { win.setAlwaysOnTop(false); win.flashFrame(false); } },
       full: (on) => { if (alive() && win.isFullScreen() !== on) win.setFullScreen(on); },
       screens: async () => { const m = String(screen.getPrimaryDisplay().id); return (await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: 320, height: 200 } })).map((s) => { shown.set(s.id, s.display_id); return { id: s.id, img: s.thumbnail.toDataURL(), main: s.display_id === m }; }); },

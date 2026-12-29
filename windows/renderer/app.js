@@ -85,6 +85,7 @@ nodirect: "Соединиться напрямую не удалось: сеть
     hold: '🎙 ДЕРЖИТЕ И ГОВОРИТЕ (или пробел)', speak: '🔴 ГОВОРИТЕ…', wmode: 'Режим рации: микрофон включён, пока держите кнопку',
     vt: '🔒 Подтвердите подключение', vq: 'Код должен совпадать на обоих устройствах:', vy: 'Совпадает', vn: 'Не совпадает', rem: 'Запомнить устройство (потом без кода)',
     alertT: '⚠ Проверка подлинности не пройдена', alertQ: 'не смог подтвердить личность. Возможна подмена, соединение разорвано. Если на том устройстве переустановили программу, нажмите зелёную кнопку и сверьте код ещё раз.', retrust: 'Он переустановил — сверить код', ok: 'OK',
+    storm: '🎮 Игра «Штурм» — одному или командой', stormAsk: 'Зовёт вас в игру «Штурм»', stormYes: 'Принять и играть',
     fp: 'Ваш отпечаток', trusted: 'Доверенные устройства', none: '—', clear: '🗑 Очистить всю историю', clq: 'Удалить всю переписку с этого компьютера?', encOn: 'Данные на компьютере зашифрованы средствами Windows.', encOff: '⚠ Шифрование Windows недоступно: данные хранятся без шифрования.',
     privnote: 'Контакты и переписка хранятся только на этом компьютере. Рядом связь идёт по общей Wi-Fi сети, далеко — через интернет (если включено).', back: 'Назад', nocam: 'Камера недоступна — звонок только со звуком.',
     upd_title: 'Обновление', upd_ver: 'Версия', upd_btn: 'Обновить приложение', upd_restart: 'Перезапустить и установить', upd_checking: 'Проверяем наличие новой версии…', upd_none: 'Установлена последняя версия', upd_down: 'Скачиваем версию', upd_ready: 'Скачано. Программа сейчас сама перезапустится с новой версией (если идёт разговор — после него).', upd_portable: 'Это версия без установки: кнопка откроет страницу, где можно скачать новую.', upd_dev: 'Обновление недоступно в этой сборке (запуск из исходников или сборка не через GitHub).', upd_err: 'Не удалось обновиться:',
@@ -177,6 +178,7 @@ nodirect: "Could not connect directly: the network of one of you does not allow 
     hold: '🎙 HOLD TO TALK (or Space)', speak: '🔴 TALKING…', wmode: 'Walkie-talkie: the mic is on only while you hold the button',
     vt: '🔒 Confirm connection', vq: 'The code must match on both devices:', vy: 'It matches', vn: 'Does not match', rem: 'Remember device (no code next time)',
     alertT: '⚠ Authentication failed', alertQ: 'could not prove its identity. It may be an impostor; the connection was dropped. If the app was reinstalled on that device, press the green button and compare the code again.', retrust: 'Reinstalled — compare code', ok: 'OK',
+    storm: '🎮 Storm — play alone or as a team', stormAsk: 'Invites you to play Storm', stormYes: 'Accept and play',
     fp: 'Your fingerprint', trusted: 'Trusted devices', none: '—', clear: '🗑 Clear all history', clq: 'Delete all conversations from this computer?', encOn: 'Data on this computer is encrypted with Windows.', encOff: '⚠ Windows encryption is unavailable: data is stored unencrypted.',
     privnote: 'Contacts and chats are stored only on this computer. Nearby, the link uses the shared Wi-Fi network; far away, the internet (if enabled).', back: 'Back', nocam: 'Camera unavailable — audio-only call.',
     upd_title: 'Update', upd_ver: 'Version', upd_btn: 'Update the app', upd_restart: 'Restart and install', upd_checking: 'Checking for a new version…', upd_none: 'You have the latest version', upd_down: 'Downloading version', upd_ready: 'Downloaded. The app will now restart with the new version (after the call, if there is one).', upd_portable: 'This is the portable version: the button opens the page with the new one.', upd_dev: 'Updating is unavailable in this build (run from source or not built on GitHub).', upd_err: 'Update failed:',
@@ -470,6 +472,7 @@ function dialogs() {
     h('label', null, h('input', { type: 'checkbox', checked: ui.remember, onchange: (e) => { ui.remember = e.target.checked; } }), ' ' + t('rem'))),
     [btn(t('vn'), 'red', () => cmd('verify', { accept: false })), btn(t('vy'), 'green', () => cmd('verify', { accept: true, remember: ui.remember }))]));
   rcDialogs(out);
+  if (ui.game) out.push(dialog('🎮 ' + ui.game.name, h('p', null, t('stormAsk')), [btn(t('no'), 'red', () => { ui.game = null; cmd('arena', { no: true }); render(); }), btn(t('stormYes'), 'green', () => { ui.game = null; cmd('arena', { join: true }); render(); })]));
   if (incoming) out.push(dialog(t('inc_' + incoming.mode) + ': ' + incoming.name, h('p', null, incoming.gid ? t('from') + ': ' + incoming.from : '📞'), [btn(t('no'), 'red', declineCall), btn(t('yes'), 'green', acceptCall)]));
   out.slice(sys).forEach(topmost); return out;
 }
@@ -487,6 +490,7 @@ function render() {
     const body = h('div', { class: 'body' }, tabsBar());
     if (S.fw && ui.tab < 2) body.append(h('div', { class: 'card', id: 'fw' }, h('div', { class: 'grow' }, '🛡 ' + t('fwQ')), btn(t('fwNo'), 'light', () => cmd('fw', {}), { cls: 'small' }), btn(t('fwYes'), 'green', () => cmd('fw', { allow: true }), { cls: 'small' })));
     if (ui.tab < 2) body.append(pic('refresh*', t('refresh'), doRefresh, { cls: 'wide', disabled: ui.refreshing }), ui.refreshing ? h('div', { class: 'note', style: 'text-align:center' }, t('refreshing')) : '');
+    if (ui.tab === 0) body.append(btn(t('storm'), 'green', () => cmd('arena', {}), { cls: 'storm' }));
     body.append([nearTab, contactsTab, callsTab, moreTab][ui.tab]());
     kids.push(body);
   }

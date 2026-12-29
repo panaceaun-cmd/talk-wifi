@@ -45,6 +45,10 @@
     soldier(s, t, o){
       const g = o.short ? {r:[.05, .5, 1.46], l:[-.03, .47, 1.43]} : {r:[.13, .2, 1.37], l:[.1, .53, 1.42]}, br = .006*wave(t*2), k = o.kick || 0, c = clamp(o.down || 0, 0, 1);   // c — присел за укрытие
       const drop = .46*c, b = {root:[0, -.02, .9 - drop], hips:E(-.05 - .35*c, 0, o.short ? 0 : -.35), spine:E(-.06 - .1*c, 0, .05), chest:E(-.1 + .04*k - .12*c, 0, o.short ? 0 : .12), neck:E(.05 + .1*c, 0, o.short ? 0 : .1), head:E(.12 + .3*c, o.short ? 0 : -.12, o.short ? 0 : .08), hR:add(g.r, [0, -.045*k, br - drop*1.05 + .02*k]), hL:add(g.l, [0, -.045*k, br - drop*1.05 + .02*k]), eR:[.7, -.3, -1], eL:[-.55, .1, -1], fL:[-.16, .2, .085], fR:[.17, -.22, .085], kL:[-.25, 1, 0], kR:[.35, 1, 0], aL:E(0, 0, .1), aR:E(0, 0, -.45)};
+      /* «Штурм»: шаг в любую сторону (mv — вбок и вперёд, м/с; ph — фаза), прыжок, взгляд вверх и вниз (pit) */
+      if(o.mv){ const v = Math.hypot(o.mv[0], o.mv[1]); if(v > .15){ const st = Math.min(.4, .16 + v*.055)*(1 - .35*c), dx = o.mv[0]/v, dy = o.mv[1]/v, w = Math.min(1, v/1.2), at = (x, y, ph) => { const q = foot(0, ph, st, .07 + .03*Math.min(5, v)); return [mix(b.fL === 0 ? 0 : x, x + dx*q[1], w), y + dy*q[1]*w, q[2]]; }; b.fL = at(-.12, .06, o.ph); b.fR = at(.13, -.05, o.ph + .5); const bob = Math.cos(o.ph*2*TAU)*.022*w; b.root = [0, -.02, .9 - drop + bob]; b.hips = E(-.05 - .35*c - .035*o.mv[1], .05*dx*w, o.short ? 0 : -.3); b.hR[2] += bob; b.hL[2] += bob; b.aL = b.aR = E(0, 0, .05); } }
+      if(o.air){ const a = o.air; b.fL = mixv(b.fL, [-.14, .16, .34], a); b.fR = mixv(b.fR, [.15, -.2, .24], a); }
+      if(o.pit){ const a = o.pit, sn = Math.sin(a), cs = Math.cos(a), z0 = 1.36 - drop, rt = p => { const y = p[1], z = p[2] - z0; return [p[0], y*cs - z*sn, z0 + y*sn + z*cs]; }; b.hR = rt(b.hR); b.hL = rt(b.hL); b.chest = qm(b.chest, E(a*.35)); b.head = qm(b.head, E(a*.45)); }
       if(s === 'hurt'){ const f = Math.sin(clamp(o.u, 0, 1)*Math.PI); b.root[1] -= .1*f; b.chest = E(.2*f, .1*f, -.4*f); b.head = E(.3*f, .2*f); b.hR = add(b.hR, [.05*f, -.05*f, -.14*f]); b.hL = add(b.hL, [0, -.06*f, -.16*f]); }
       return b;
     }

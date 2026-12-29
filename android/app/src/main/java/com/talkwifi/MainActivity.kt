@@ -569,7 +569,11 @@ val page = c.started && c.open == null                    // вкладки: в�
                         }
                     }
                     // «Игра» — прохождение без собеседника; во время разговора камера занята звонком
-                    if (!c.finding) GButton({ if (c.state != "idle") toast(ctx, t["duIdle"]!!) else try { ctx.startActivity(Intent(ctx, DuelActivity::class.java).putExtra("camp", true).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)) } catch (e: Exception) { toast(ctx, t["duWeb"]!!) } }, Modifier.fillMaxWidth().padding(bottom = 6.dp), kind = GKind.Orange) { Text("🎮 " + t["duel"], fontWeight = FontWeight.Bold) }
+                    if (!c.finding) Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        GButton({ if (c.state != "idle") toast(ctx, t["duIdle"]!!) else try { ctx.startActivity(Intent(ctx, DuelActivity::class.java).putExtra("camp", true).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)) } catch (e: Exception) { toast(ctx, t["duWeb"]!!) } }, Modifier.weight(1f), kind = GKind.Orange) { Text("🎮 " + t["duel"], fontWeight = FontWeight.Bold) }
+                        // «Штурм»: вид от первого лица, играть можно вместе с компьютерами
+                        GButton({ if (c.state != "idle") toast(ctx, t["duIdle"]!!) else try { ctx.startActivity(Intent(ctx, StormActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)) } catch (e: Exception) { toast(ctx, t["duWeb"]!!) } }, Modifier.weight(1f), kind = GKind.Green) { Text("⚔ " + t["storm"], fontWeight = FontWeight.Bold) }
+                    }
                     if (c.tab == 0 || c.tab == 1) {
                         Image(painterResource(byLang(c.lang, R.drawable.btn_refresh_n_ru, R.drawable.btn_refresh_n_en)), t["refresh"]!!, Modifier.widthIn(max = 420.dp).fillMaxWidth().align(Alignment.CenterHorizontally).alpha(if (c.refreshing) 0.45f else 1f)
                             .clip(CircleShape).clickable(enabled = !c.refreshing) { c.refreshLinks() }, contentScale = ContentScale.FillWidth)

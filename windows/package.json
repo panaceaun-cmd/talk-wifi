@@ -43,6 +43,20 @@
         {
           "from": "helper/TalkControl.exe",
           "to": "TalkControl.exe"
+        },
+        {
+          "from": "../android/app/src/main/assets/duel",
+          "to": "duel",
+          "filter": [
+            "arena.html",
+            "arena.js",
+            "foes.js",
+            "foe-*.bin",
+            "hands.bin",
+            "s-*.ogg",
+            "!s-r[0-9]*.ogg",
+            "i-*.webp"
+          ]
         }
       ]
     },

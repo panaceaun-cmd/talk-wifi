@@ -9,7 +9,7 @@ HERE="$(cd "$(dirname "$0")" && pwd)"; K="$HERE/../app/src/main/java/com/talkwif
 [ -d ap ] || { git clone -q --depth 1 --filter=blob:none --sparse https://github.com/Sable/android-platforms ap; git -C ap sparse-checkout set android-37; }
 rm -rf kt2 classes; mkdir kt2 classes; JAR=ap/android-37/android.jar
 javac -nowarn -d classes -cp $JAR $(find "$HERE/android-src" json/src/main/java -name '*.java')
-for f in Vq Fetch Wan Tun Phone Place Pipe Net LanLink Core Call Files Mesh Sealed Secure Ident Store Updater AudioRoute Remote Duel; do cp "$K/$f.kt" kt2/; done
+for f in Vq Fetch Wan Tun Phone Place Pipe Net LanLink Core Call Files Mesh Sealed Secure Ident Store Updater AudioRoute Remote Duel Storm; do cp "$K/$f.kt" kt2/; done
 python3 -I - "$K" <<'P'
 import sys,re
 K=sys.argv[1]
@@ -65,6 +65,10 @@ fun main() {
       "prog" -> c.prog.toString()
       "earn" -> c.gameEarn(j.getInt("n"), j.getInt("l"))
       "buy" -> c.gameBuy(j.getString("k"))
+      "storm" -> JSONObject().put("in", c.storm.inp ?: "").put("ev", duEv.joinToString("|")).toString()
+      "stGo" -> { val a = c.storm.accept(); c.storm.open = true; c.storm.ready { x, m -> duEv.add(x.take(6) + m) }; a ?: "" }
+      "stNo" -> { c.storm.refuse(); "ok" }
+      "stSend" -> c.storm.send(j.getString("a"), j.getJSONObject("m")).toString()
       "duKit" -> { c.duel.mine = Duel.clean(j.getJSONObject("kit")); "ok" }
       "du" -> JSONObject().put("kit", c.duel.theirs?.toString() ?: "").put("out", c.duel.out ?: "").put("in", c.duel.inp ?: "").put("live", c.duel.live ?: "").put("host", c.duel.host).put("note", c.duel.note).put("ev", duEv.joinToString("|")).put("mic", c.muted).toString()
       "duGo" -> { c.duel.duo = false; c.duel.invite(); "ok" }

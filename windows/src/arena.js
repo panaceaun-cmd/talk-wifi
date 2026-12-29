@@ -1,0 +1,40 @@
+'use strict';
+/**
+ * Игра «Штурм» на компьютере: отдельное окно с той же страницей, что и на телефонах (android/app/src/main/assets/duel/arena.html).
+ * Страница лежит внутри программы (протокол arena://) и сама в интернет не ходит, кроме прямого соединения с игроками. О соединении устройства
+ * договариваются сообщениями {t:'ar'} через ту же защищённую связь, что и чат. Начинать бой могут только контакты и доверенные устройства рядом.
+ */
+const { app, BrowserWindow, ipcMain, protocol } = require('electron'); const fs = require('fs'), os = require('os'), path = require('path');
+const DIR = () => (app.isPackaged ? path.join(process.resourcesPath, 'duel') : path.join(__dirname, '../../android/app/src/main/assets/duel'));
+const MIME = { js: 'text/javascript', html: 'text/html', webp: 'image/webp', ogg: 'audio/ogg' };
+/** До готовности приложения: страница считается безопасной (нужно для микрофона рации). */
+const early = () => protocol.registerSchemesAsPrivileged([{ scheme: 'arena', privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
+/** Адрес, по которому нас видно в сети: Wi-Fi и кабель важнее виртуальных адаптеров. */
+function myIp() { const l = Object.entries(os.networkInterfaces()).flatMap(([n, a]) => (a || []).filter((i) => !i.internal && i.family === 'IPv4' && !i.address.startsWith('169.254.')).map((i) => ({ n, a: i.address }))); const w = (x) => (/virtual|vethernet|vmware|hyper|docker|wsl|vpn|tap|tun/i.test(x.n) ? 2 : /^192\.168\.|^10\.|^172\./.test(x.a) ? 0 : 1); l.sort((x, y) => w(x) - w(y)); return l.length ? l[0].a : ''; }
+class Arena {
+  /** get: () => controller; icon; blocked — нельзя играть (идёт разговор) */
+  constructor(get, icon) {
+    this.get = get; this.icon = icon; this.win = null; this.ready = false; this.wait = []; this.ask = null;
+    protocol.handle('arena', (r) => { const n = decodeURIComponent(new URL(r.url).pathname.slice(1)); if (!/^[\w-]+\.(html|js|webp|ogg|bin)$/.test(n)) return new Response('', { status: 404 }); try { return new Response(fs.readFileSync(path.join(DIR(), n)), { headers: { 'content-type': MIME[n.split('.').pop()] || 'application/octet-stream' } }); } catch (e) { return new Response('', { status: 404 }); } });
+    const own = (e) => this.alive() && e.sender === this.win.webContents, on = (k, f) => ipcMain.on('arena:' + k, (e, ...a) => { let v = null; try { if (own(e)) v = f(...a); } catch (x) { console.warn('штурм ' + k + ': ' + x); } e.returnValue = v; });
+    on('me', () => ({ a: this.get().me, n: this.get().d.nick || 'Игрок' })); on('people', () => this.people()); on('ip', myIp); on('inet', () => !!this.get().d.inet);
+    on('send', (a, o) => !!(this.get().net && o && o.t === 'ar' && this.get()._sendTo(String(a), o))); on('near', (a) => !!this.get().directId(String(a)));
+    on('ready', () => { this.ready = true; for (const m of this.wait.splice(0)) this.pass(m); return true; }); on('exit', () => { setImmediate(() => this.alive() && this.win.close()); return true; });
+  }
+  alive() { return this.win && !this.win.isDestroyed(); }
+  people() { const c = this.get(); if (c.locked) return []; const l = Object.values(c.d.contacts).filter((x) => !x.implicit).map((x) => ({ k: x.addr, n: x.name, on: c.reach(x.addr) >= 0 })), has = new Set(l.map((x) => x.k)); if (c.net) for (const [id, a] of c.net.linkAddr) if (c.net.connected.has(id) && !has.has(a)) { has.add(a); l.push({ k: a, n: c.net.names.get(id) || '?', on: true }); } return l.sort((a, b) => b.on - a.on || a.n.localeCompare(b.n)).slice(0, 60); }
+  pass(m) { if (this.alive()) this.win.webContents.send('arena:msg', m.addr, m.obj, m.name); }
+  /** Сообщение игры от другого устройства. */
+  on(addr, name, obj) {
+    if (this.alive()) { if (this.ready) this.pass({ addr, name, obj }); else if (this.wait.length < 40) this.wait.push({ addr, name, obj }); if (obj.k === 'i' && !this.win.isFocused()) this.win.flashFrame(true); return false; }
+    if (obj.k === 'i') { this.ask = { addr, name, obj, t: Date.now() }; return true; } if (obj.k === 'x' && this.ask && this.ask.addr === addr) this.ask = null; return false; }
+  open(join) {
+    if (this.alive()) { this.win.show(); this.win.focus(); return; } const q = join && this.ask && Date.now() - this.ask.t < 90000 ? this.ask : null; this.ask = null; this.ready = false; this.wait = q ? [q] : [];
+    const w = this.win = new BrowserWindow({ width: 1280, height: 760, minWidth: 640, minHeight: 400, title: 'Штурм — Talk Wi-Fi', icon: this.icon, backgroundColor: '#0b0e12', autoHideMenuBar: true, fullscreen: !process.env.TALKWIFI_DATA, webPreferences: { preload: path.join(__dirname, 'arena_preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false, spellcheck: false, autoplayPolicy: 'no-user-gesture-required' } });
+    w.removeMenu();                                                          // иначе Ctrl+W (присесть и идти вперёд) закрыл бы окно
+    w.webContents.on('before-input-event', (e, i) => { if (i.type === 'keyDown' && i.key === 'F11') { w.setFullScreen(!w.isFullScreen()); e.preventDefault(); } }); w.webContents.setWindowOpenHandler(() => ({ action: 'deny' })); w.webContents.on('will-navigate', (e, u) => { if (!String(u).startsWith('arena://g/')) e.preventDefault(); });
+    w.on('closed', () => { if (this.win === w) { this.win = null; this.ready = false; } }); w.loadURL('arena://g/arena.html?pc=1' + (q ? '&join=' + encodeURIComponent(q.addr) : ''));
+  }
+  refuse() { const q = this.ask; this.ask = null; if (q && this.get().net) this.get()._sendTo(q.addr, { t: 'ar', k: 'n', g: q.obj.g, e: 'no' }); }
+}
+module.exports = { Arena, early, myIp };
