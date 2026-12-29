@@ -5,7 +5,7 @@
   const RULES = 27, HEAD = 100, PIERCE = {sniper:1, heavy:1, rocket:1}, EYE = 1.4, NR = .05, LIMIT = 7;                          // RULES — номер правил: у обоих должен совпадать
   for(const k in GUNS) delete GUNS[k]; Object.assign(GUNS, window.ARMS);
   const DEF = {w:{pistol:48, rifle:120, sniper:15, heavy:10, flint:5}, n:3, s:'ring', r:6, h:100, g:0, sh:0};
-  let cfg = DEF, res = {}, left = 0, css = 1, zoom = 4, nadeAt = -1e9, nades = [], booms = [], puffs = [], nadeId = 0, warnAt = -1e9, glLeft = 0, glAt = -1e9, shield = false, shieldAt = -1e9, swingAt = -1e9, tipAt = -1e9, tip = '', dryMe = false, dryFoe = false, settle = 0;
+  let FC = 0, cfg = DEF, res = {}, left = 0, css = 1, zoom = 4, nadeAt = -1e9, nades = [], booms = [], puffs = [], nadeId = 0, warnAt = -1e9, glLeft = 0, glAt = -1e9, shield = false, shieldAt = -1e9, swingAt = -1e9, tipAt = -1e9, tip = '', dryMe = false, dryFoe = false, settle = 0;
   const A = window.ARSENAL = {light:{dark:0, torch:0}, ceil:2.6, booms:[], rate:[], kit:Object.keys(DEF.w), nades:[], cam:null, scoped:false, camp:null};
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), hyp = Math.hypot, dot = (a, b) => a[0]*b[0] + a[1]*b[1] + a[2]*b[2];
 
@@ -25,7 +25,7 @@
   A.raise = () => { const v = window.guns3dView; if(A.gfx === 'auto' && !A.lite && learned < 3 && v && v.gpu && v.gpu < 6 && (v.scale || 1) > .99 && pace < 17.5 && !(A.heat >= 1)){ learned++; keep('gfxAuto', learned); if(learned === 3 && window.guns3dAgain) guns3dAgain(); return true; } return false; };
   /* нагрев: Android сам сообщает ступень (0 — холодный … 3 — сильно горячий) */
   A.heat = 0; const heatAsk = () => { try{ if(window.LAN && LAN.heat) A.heat = +LAN.heat() || 0; }catch(e){} }; setInterval(heatAsk, 5000); heatAsk();
-  resize = () => { W = innerWidth; H = innerHeight; const d = A.low ? .75 : A.lite ? 1 : Math.min(window.devicePixelRatio || 1, 1.5); cv.width = W*d; cv.height = H*d; g.setTransform(d, 0, 0, d, 0, 0); }; addEventListener('resize', () => resize()); resize();
+  resize = () => { FC = 0; W = innerWidth; H = innerHeight; const d = A.low ? .75 : A.lite ? 1 : Math.min(window.devicePixelRatio || 1, 1.5); cv.width = W*d; cv.height = H*d; g.setTransform(d, 0, 0, d, 0, 0); }; addEventListener('resize', () => resize()); resize();
   const liteBtn = document.createElement('button'); liteBtn.id = 'liteBtn'; liteBtn.className = 'alt'; liteBtn.onclick = () => A.setLite(!A.lite, true); $('status').after(liteBtn); liteBtn.textContent = A.lite ? '⚡ Графика: быстрая' : '✨ Графика: красивая';
 
   /* ---------- распознавание людей: всегда в отдельном потоке, на процессоре — тогда ни стрельба, ни картинка его не ждут ---------- */
@@ -122,9 +122,9 @@
   /* ---------- зум камеры: сначала сама камера, остальное — увеличением кадра ---------- */
   const hw = {max:1, now:1};
   function maxZoom(){ if(window.EYE) hw.max = clamp(+LAN.maxZoom() || 1, 1, 200); return hw.max >= 2 ? hw.max : 8; }
-  function pushHw(z){ if(!window.EYE) return; try{ hw.now = +LAN.setZoom(clamp(z, 1, maxZoom())) || 1; }catch(e){ hw.now = 1; } }
+  function pushHw(z){ FC = 0; if(!window.EYE) return; try{ hw.now = +LAN.setZoom(clamp(z, 1, maxZoom())) || 1; }catch(e){ hw.now = 1; } }
   const optic = () => !!GUNS[gun].optic, total = () => aiming ? (optic() ? zoom : ZOOM) : 1;
-  function look(){ css = Math.max(1, total()/hw.now); video.style.transform = css > 1.001 ? 'scale(' + css + ')' : 'none'; }
+  function look(){ css = Math.max(1, total()/hw.now); FC = 0; video.style.transform = css > 1.001 ? 'scale(' + css + ')' : 'none'; }
   applyAim = () => { pushHw(total()); look(); $('aimBtn').classList.toggle('on', aiming); zb.classList.toggle('hidden', !(aiming && optic())); kb.classList.toggle('hidden', !A.blade || aiming && optic()); zoomLook(); };
   function setZoom(z){ zoom = clamp(z, 1, maxZoom()); if(aiming && optic()){ pushHw(zoom); look(); } zoomLook(); } A.setZoom = setZoom;
   function zoomLook(){ const M = maxZoom(), p = Math.log(zoom)/Math.log(M), u = zb.querySelectorAll('u'), b = zb.querySelector('b'); u[0].textContent = '×' + Math.round(M); b.textContent = '×' + (zoom < 10 ? zoom.toFixed(1) : Math.round(zoom)); b.style.top = `calc(28px + (100% - 56px)*${1 - p})`; }
@@ -179,7 +179,8 @@
     sensor = {right:mixv(X, Y, co, -so), up:mixv(X, Y, so, co), fwd:Z.map(x => -x)}; if(turn) for(const k of ['right', 'up', 'fwd']) sensor[k] = spinZ(sensor[k], turn); V = sensor; });
   /* общий с напарником мир: оба навели телефоны на один предмет — это направление становится нулём */
   let turn = 0; const spinZ = ([x, y, z], a) => [x*Math.cos(a) - y*Math.sin(a), x*Math.sin(a) + y*Math.cos(a), z]; A.align = () => { const h = Math.atan2(V.fwd[0], V.fwd[1]); turn += h; if(sensor) sensor = V = {right:spinZ(V.right, h), up:spinZ(V.up, h), fwd:spinZ(V.fwd, h)}; }; A.unalign = () => { turn = 0; };
-  const focal = () => { const w = video.videoWidth || 1280, h = video.videoHeight || 720; return Math.max(w, h)/2/Math.tan(33*Math.PI/180)*Math.max(W/w, H/h)*css*hw.now; };
+  /* Фокусное расстояние нужно тысячи раз за кадр: считается один раз на кадр и заново после смены увеличения */
+  const focal = () => { if(FC) return FC; const w = video.videoWidth || 1280, h = video.videoHeight || 720; return FC = Math.max(w, h)/2/Math.tan(33*Math.PI/180)*Math.max(W/w, H/h)*css*hw.now; };
   function project(p){ const x = p[0], y = p[1], h = p[2] - EYE, F = V.fwd, z = x*F[0] + y*F[1] + h*F[2]; if(z < .12) return null; const k = focal()/z, R = V.right, U = V.up; return {x:W/2 + (x*R[0] + y*R[1] + h*R[2])*k, y:H/2 - (x*U[0] + y*U[1] + h*U[2])*k, k, z}; }
   const flat = v => { const l = hyp(v[0], v[1]); return l < 1e-3 ? [0, 1] : [v[0]/l, v[1]/l]; };
   A.view = v => { V = v; sensor = v; };                                        // для проверок без датчиков
@@ -436,7 +437,7 @@
   let hz = 16.7, lastT = 0, turnN = 0, lite60 = false, okFor = 0, retry = 3000, cost = 8; A.every = 1; const due = now => { const dt = now - lastT; lastT = now; if(dt > 3 && dt < 60) hz += (dt - hz)*(dt < hz ? .1 : .004); const div = Math.max(1, Math.floor(16.9/hz + .03))*(A.heat >= 3 ? 2 : 1); A.every = A.heat >= 3 ? 2 : 1;
     if(!A.lite) return ++turnN % div === 0; if(lite60){ if(pace > 20.5){ lite60 = false; okFor = 0; retry = Math.min(60000, retry*2); } } else { okFor = cost < 6 && pace < 18 && !(A.heat >= 2) ? okFor + dt : 0; if(okFor > retry) lite60 = true; } return lite60 ? ++turnN % div === 0 : now - drawn >= 29; }; A.is60 = () => lite60;
   const tick = now => {
-    pacing(now); sensePoll(); volley(performance.now()); if(A.camp) A.camp.step(now); if(!due(now)) return; const t0 = performance.now(); drawn = now; if(hudQ) hudNow();
+    FC = 0; pacing(now); sensePoll(); volley(performance.now()); if(A.camp) A.camp.step(now); if(!due(now)) return; const t0 = performance.now(); drawn = now; if(hudQ) hudNow();
     g.clearRect(0, 0, W, H); if(reloadUntil && now >= reloadUntil){ const n = Math.min(GUNS[reloadGun].mag - ammo[reloadGun], res[reloadGun]); ammo[reloadGun] += n; res[reloadGun] -= n; reloadUntil = 0; later = []; hud(); }
     if(A.fl) A.fl.step(now); shotFlash *= .72; marker *= .84; drawWorld(now);
     if(!$('game').classList.contains('hidden')){
