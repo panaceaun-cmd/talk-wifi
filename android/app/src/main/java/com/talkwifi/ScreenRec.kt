@@ -43,7 +43,7 @@ import kotlin.math.abs
  * Запись экрана телефона в MP4: картинка, звук программ и игр (Android 10+), рация команды, голоса в разговоре и, по настройке, свой голос.
  * Включает только хозяин телефона, согласие каждый раз спрашивает сам Android; пока запись идёт, в шторке висит уведомление с кнопкой «Выключить и сохранить».
  */
-object Rec {
+object ScreenRec {
     var on by mutableStateOf(false); var busy by mutableStateOf(false); var err by mutableStateOf(""); var last by mutableStateOf(""); var tick by mutableStateOf(0)
     /** Звук программ пишется напрямую; false — Android старше 10 или нет разрешения, тогда всё слышит микрофон. */
     @Volatile var inner = true; @Volatile var lastUri: Uri? = null; @Volatile private var t0 = 0L; @Volatile private var tape: Tape? = null
@@ -130,12 +130,12 @@ class Tape(private val ctx: Context, private val mp: MediaProjection, size: Int,
     var w0 = 0; var h0 = 0
     @SuppressLint("MissingPermission")
     fun start() {
-        if (free() < 300_000_000L) throw Rec.Bad("space"); ran = true
+        if (free() < 300_000_000L) throw ScreenRec.Bad("space"); ran = true
         mux = out.open(); val s = codec()
         ac = MediaCodec.createEncoderByType("audio/mp4a-latm").also { val f = MediaFormat.createAudioFormat("audio/mp4a-latm", 48000, 2); f.setInteger(MediaFormat.KEY_AAC_PROFILE, MediaCodecInfo.CodecProfileLevel.AACObjectLC); f.setInteger(MediaFormat.KEY_BIT_RATE, 160000); f.setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, 16384); it.configure(f, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE); it.start() }
-        mp.registerCallback(object : MediaProjection.Callback() { override fun onStop() { main.post { Rec.stop() } } }, main)                // остановили из шторки, погас экран или начался показ собеседнику — сохраняем
+        mp.registerCallback(object : MediaProjection.Callback() { override fun onStop() { main.post { ScreenRec.stop() } } }, main)                // остановили из шторки, погас экран или начался показ собеседнику — сохраняем
         base = System.nanoTime(); vd = mp.createVirtualDisplay("rec", w0, h0, dm.densityDpi, DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, s, null, null)
-        val micOk = Rec.may(ctx, Manifest.permission.RECORD_AUDIO)
+        val micOk = ScreenRec.may(ctx, Manifest.permission.RECORD_AUDIO)
         if (Build.VERSION.SDK_INT >= 29 && micOk) play = try { AudioRecord.Builder().setAudioPlaybackCaptureConfig(AudioPlaybackCaptureConfiguration.Builder(mp).addMatchingUsage(AudioAttributes.USAGE_MEDIA).addMatchingUsage(AudioAttributes.USAGE_GAME).addMatchingUsage(AudioAttributes.USAGE_UNKNOWN).build())
             .setAudioFormat(AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT).setSampleRate(48000).setChannelMask(AudioFormat.CHANNEL_IN_STEREO).build()).setBufferSizeInBytes(48000 / 5 * 4).build().also { it.startRecording(); check(it.recordingState == AudioRecord.RECORDSTATE_RECORDING) } } catch (e: Throwable) { null }
         inner = play != null; play?.let { r -> run("rec-in") { val b = ShortArray(960 * 2); while (go) { val n = r.read(b, 0, b.size); if (n < 0) break; if (n > 0) inn.put(b, n / 2, 2, 48000) } } }
@@ -146,7 +146,7 @@ class Tape(private val ctx: Context, private val mp: MediaProjection, size: Int,
     private fun openMic() { voice = try { AudioRecord(MediaRecorder.AudioSource.MIC, 48000, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, maxOf(AudioRecord.getMinBufferSize(48000, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT), 19200)).also { it.startRecording(); check(it.recordingState == AudioRecord.RECORDSTATE_RECORDING) } } catch (e: Throwable) { Thread.sleep(500); null } }
     private fun closeMic() { val r = voice ?: return; voice = null; try { r.stop() } catch (e: Throwable) { }; r.release(); own.clear() }
     private fun run(n: String, f: () -> Unit) { th += Thread({ Process.setThreadPriority(if (n == "rec-avc") Process.THREAD_PRIORITY_DEFAULT else Process.THREAD_PRIORITY_AUDIO); try { f() } catch (e: Throwable) { android.util.Log.w("talkwifi", "REC $n $e"); if (go && n != "rec-in" && n != "rec-mic") die("write") } }, n).also { it.start() } }
-    private fun die(w: String) { if (fail.isEmpty()) { fail = w; main.post { Rec.stop(w) } } }
+    private fun die(w: String) { if (fail.isEmpty()) { fail = w; main.post { ScreenRec.stop(w) } } }
     private fun free() = try { StatFs((ctx.getExternalFilesDir(null) ?: ctx.filesDir).path).availableBytes } catch (e: Exception) { Long.MAX_VALUE }
     /** Голос рации из «Штурма»: 8 кГц, байт на отсчёт (arena/net.js), два первых байта служебные. */
     fun radio(d: String) { if (mode != "talk" || !inner || inCall || d.length > 1400) return; val b = try { Base64.decode(d, Base64.DEFAULT) } catch (e: Exception) { return }; if (b.size < 10) return; rad.put(ShortArray(b.size - 2) { DEC[b[it + 2].toInt() and 255] }, b.size - 2, 1, 8000) }
@@ -192,15 +192,15 @@ class Tape(private val ctx: Context, private val mp: MediaProjection, size: Int,
 class RecOut(private val ctx: Context) {
     private var pfd: ParcelFileDescriptor? = null; private var uri: Uri? = null; private var tmp: File? = null; private var file: File? = null; private var name = ""; private var pend = false; private val cr = ctx.contentResolver; private var where = ""
     fun open(): MediaMuxer {
-        name = "Talk Wi-Fi " + java.text.SimpleDateFormat("yyyy-MM-dd HH-mm-ss", java.util.Locale.US).format(java.util.Date()) + ".mp4"; val d = Rec.dir(ctx); where = Rec.folder(ctx)
+        name = "Talk Wi-Fi " + java.text.SimpleDateFormat("yyyy-MM-dd HH-mm-ss", java.util.Locale.US).format(java.util.Date()) + ".mp4"; val d = ScreenRec.dir(ctx); where = ScreenRec.folder(ctx)
         if (d.isNotEmpty()) try { val t = Uri.parse(d); uri = DocumentsContract.createDocument(cr, DocumentsContract.buildDocumentUriUsingTree(t, DocumentsContract.getTreeDocumentId(t)), "video/mp4", name)
             // Обычная папка пишется напрямую. Облако и старый Android — сначала в память программы, потом копией.
             if (uri != null && Build.VERSION.SDK_INT >= 26 && t.authority == "com.android.externalstorage.documents") try { pfd = cr.openFileDescriptor(uri!!, "rw"); return MediaMuxer(pfd!!.fileDescriptor, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4) } catch (e: Exception) { pfd?.close(); pfd = null }
         } catch (e: Exception) { uri = null }                                   // папку удалили или вынули карту — пишем в папку по умолчанию
         if (uri != null) { tmp = File(ctx.getExternalFilesDir(null) ?: ctx.filesDir, "rec.tmp"); return MediaMuxer(tmp!!.path, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4) }
         if (d.isNotEmpty()) where = "Movies / Talk Wi-Fi"
-        if (Build.VERSION.SDK_INT >= 29) { uri = cr.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, ContentValues().apply { put(MediaStore.Video.Media.DISPLAY_NAME, name); put(MediaStore.Video.Media.MIME_TYPE, "video/mp4"); put(MediaStore.Video.Media.RELATIVE_PATH, "Movies/Talk Wi-Fi"); put(MediaStore.Video.Media.IS_PENDING, 1) }) ?: throw Rec.Bad("write"); pend = true; pfd = cr.openFileDescriptor(uri!!, "rw"); return MediaMuxer(pfd!!.fileDescriptor, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4) }
-        @Suppress("DEPRECATION") val dir = File(if (Rec.may(ctx, Manifest.permission.WRITE_EXTERNAL_STORAGE)) Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES) else ctx.getExternalFilesDir(Environment.DIRECTORY_MOVIES), "Talk Wi-Fi"); dir.mkdirs(); file = File(dir, name); return MediaMuxer(file!!.path, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+        if (Build.VERSION.SDK_INT >= 29) { uri = cr.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, ContentValues().apply { put(MediaStore.Video.Media.DISPLAY_NAME, name); put(MediaStore.Video.Media.MIME_TYPE, "video/mp4"); put(MediaStore.Video.Media.RELATIVE_PATH, "Movies/Talk Wi-Fi"); put(MediaStore.Video.Media.IS_PENDING, 1) }) ?: throw ScreenRec.Bad("write"); pend = true; pfd = cr.openFileDescriptor(uri!!, "rw"); return MediaMuxer(pfd!!.fileDescriptor, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4) }
+        @Suppress("DEPRECATION") val dir = File(if (ScreenRec.may(ctx, Manifest.permission.WRITE_EXTERNAL_STORAGE)) Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES) else ctx.getExternalFilesDir(Environment.DIRECTORY_MOVIES), "Talk Wi-Fi"); dir.mkdirs(); file = File(dir, name); return MediaMuxer(file!!.path, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
     }
     fun done(ok: Boolean): Pair<String, Uri>? {
         try { pfd?.close() } catch (e: Exception) { }; var good = ok; val u = uri; val t = tmp; val f = file
@@ -217,11 +217,11 @@ class RecService : Service() {
     companion object { @Volatile var live: RecService? = null; private const val ID = 77 }
     override fun onBind(i: Intent?): IBinder? = null
     override fun onStartCommand(i: Intent?, f: Int, id: Int): Int {
-        if (i?.action == "stop") { Rec.stop(); if (!Rec.on && !Rec.busy) bye(); return START_NOT_STICKY }
+        if (i?.action == "stop") { ScreenRec.stop(); if (!ScreenRec.on && !ScreenRec.busy) bye(); return START_NOT_STICKY }
         @Suppress("DEPRECATION") val d = i?.getParcelableExtra<Intent>("data"); if (d == null) { bye(); return START_NOT_STICKY }; live = this
-        val types = ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION or if (Build.VERSION.SDK_INT >= 30 && Rec.may(this, Manifest.permission.RECORD_AUDIO)) ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE else 0
-        try { ServiceCompat.startForeground(this, ID, note(), if (Build.VERSION.SDK_INT >= 29) types else 0) } catch (e: Exception) { try { ServiceCompat.startForeground(this, ID, note(), if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION else 0) } catch (x: Exception) { Rec.err = "screen"; Rec.busy = false; stopSelf(); return START_NOT_STICKY } }
-        Rec.begin(this, i.getIntExtra("code", 0), d); return START_NOT_STICKY
+        val types = ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION or if (Build.VERSION.SDK_INT >= 30 && ScreenRec.may(this, Manifest.permission.RECORD_AUDIO)) ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE else 0
+        try { ServiceCompat.startForeground(this, ID, note(), if (Build.VERSION.SDK_INT >= 29) types else 0) } catch (e: Exception) { try { ServiceCompat.startForeground(this, ID, note(), if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION else 0) } catch (x: Exception) { ScreenRec.err = "screen"; ScreenRec.busy = false; stopSelf(); return START_NOT_STICKY } }
+        ScreenRec.begin(this, i.getIntExtra("code", 0), d); return START_NOT_STICKY
     }
     private fun ch() { if (Build.VERSION.SDK_INT >= 26) getSystemService(NotificationManager::class.java).createNotificationChannel(NotificationChannel("rec", Notifs.s("recCh"), NotificationManager.IMPORTANCE_LOW).apply { setShowBadge(false) }) }
     private fun note(): Notification { ch(); val stop = PendingIntent.getService(this, 7, Intent(this, RecService::class.java).setAction("stop"), PendingIntent.FLAG_IMMUTABLE)
@@ -237,18 +237,18 @@ class RecActivity : ComponentActivity() {
     private var passed = false
     private val perms = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { next() }
     private val tree = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { u ->
-        if (u == null) finish() else { try { contentResolver.takePersistableUriPermission(u, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION); Rec.set(this, "dir", u.toString()) } catch (e: Exception) { }; if (intent.getBooleanExtra("dir", false)) finish() else consent() } }
+        if (u == null) finish() else { try { contentResolver.takePersistableUriPermission(u, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION); ScreenRec.set(this, "dir", u.toString()) } catch (e: Exception) { }; if (intent.getBooleanExtra("dir", false)) finish() else consent() } }
     private val grab = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r -> val d = r.data
-        if (r.resultCode == RESULT_OK && d != null) try { passed = true; ContextCompat.startForegroundService(this, Intent(this, RecService::class.java).putExtra("code", r.resultCode).putExtra("data", d)) } catch (e: Exception) { passed = false; Rec.err = "screen" } else Rec.err = "no"
+        if (r.resultCode == RESULT_OK && d != null) try { passed = true; ContextCompat.startForegroundService(this, Intent(this, RecService::class.java).putExtra("code", r.resultCode).putExtra("data", d)) } catch (e: Exception) { passed = false; ScreenRec.err = "screen" } else ScreenRec.err = "no"
         finish() }
     override fun onCreate(b: Bundle?) {
         super.onCreate(b); if (b != null) { finish(); return }; Core.busyUi = true; if (intent.getBooleanExtra("dir", false)) { folder(); return }
-        val l = ArrayList<String>(); if (!Rec.may(this, Manifest.permission.RECORD_AUDIO)) l += Manifest.permission.RECORD_AUDIO; if (Build.VERSION.SDK_INT >= 33 && !Rec.may(this, Manifest.permission.POST_NOTIFICATIONS)) l += Manifest.permission.POST_NOTIFICATIONS; if (Build.VERSION.SDK_INT < 29 && !Rec.may(this, Manifest.permission.WRITE_EXTERNAL_STORAGE)) l += Manifest.permission.WRITE_EXTERNAL_STORAGE
+        val l = ArrayList<String>(); if (!ScreenRec.may(this, Manifest.permission.RECORD_AUDIO)) l += Manifest.permission.RECORD_AUDIO; if (Build.VERSION.SDK_INT >= 33 && !ScreenRec.may(this, Manifest.permission.POST_NOTIFICATIONS)) l += Manifest.permission.POST_NOTIFICATIONS; if (Build.VERSION.SDK_INT < 29 && !ScreenRec.may(this, Manifest.permission.WRITE_EXTERNAL_STORAGE)) l += Manifest.permission.WRITE_EXTERNAL_STORAGE
         if (l.isEmpty()) next() else perms.launch(l.toTypedArray())
     }
     private fun next() { if (intent.getBooleanExtra("ask", false)) folder() else consent() }
-    private fun folder() { try { tree.launch(Rec.dir(this).takeIf { it.isNotEmpty() }?.let { val t = Uri.parse(it); DocumentsContract.buildDocumentUriUsingTree(t, DocumentsContract.getTreeDocumentId(t)) } ?: DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:Movies")) } catch (e: Exception) { if (intent.getBooleanExtra("dir", false)) finish() else consent() } }      // на телефоне нет выбора папок — пишем в папку по умолчанию
-    private fun consent() { try { val mp = getSystemService(MediaProjectionManager::class.java); grab.launch(if (Build.VERSION.SDK_INT >= 34) mp.createScreenCaptureIntent(MediaProjectionConfig.createConfigForDefaultDisplay()) else mp.createScreenCaptureIntent()) } catch (e: Exception) { Rec.err = "screen"; finish() } }
-    override fun finish() { Core.busyUi = false; if (!passed) Rec.busy = false; super.finish(); @Suppress("DEPRECATION") overridePendingTransition(0, 0) }
+    private fun folder() { try { tree.launch(ScreenRec.dir(this).takeIf { it.isNotEmpty() }?.let { val t = Uri.parse(it); DocumentsContract.buildDocumentUriUsingTree(t, DocumentsContract.getTreeDocumentId(t)) } ?: DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:Movies")) } catch (e: Exception) { if (intent.getBooleanExtra("dir", false)) finish() else consent() } }      // на телефоне нет выбора папок — пишем в папку по умолчанию
+    private fun consent() { try { val mp = getSystemService(MediaProjectionManager::class.java); grab.launch(if (Build.VERSION.SDK_INT >= 34) mp.createScreenCaptureIntent(MediaProjectionConfig.createConfigForDefaultDisplay()) else mp.createScreenCaptureIntent()) } catch (e: Exception) { ScreenRec.err = "screen"; finish() } }
+    override fun finish() { Core.busyUi = false; if (!passed) ScreenRec.busy = false; super.finish(); @Suppress("DEPRECATION") overridePendingTransition(0, 0) }
     override fun onDestroy() { if (isFinishing) Core.busyUi = false; super.onDestroy() }
 }

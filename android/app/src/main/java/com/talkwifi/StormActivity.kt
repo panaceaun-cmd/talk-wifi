@@ -50,8 +50,8 @@ class StormActivity : ComponentActivity() {
         @JavascriptInterface fun pose(): String = sense?.pose ?: ""
         @JavascriptInterface fun poseName(): String = sense?.name ?: "none"
         /** Запись экрана в видео: состояние и команды кнопок игры. */
-        @JavascriptInterface fun rec(): String = Rec.state(this@StormActivity)
-        @JavascriptInterface fun recCmd(s: String) = Rec.cmd(this@StormActivity, s)
+        @JavascriptInterface fun rec(): String = ScreenRec.state(this@StormActivity)
+        @JavascriptInterface fun recCmd(s: String) = ScreenRec.cmd(this@StormActivity, s)
         @JavascriptInterface fun exit() { runOnUiThread { finish() } }
     }
 
