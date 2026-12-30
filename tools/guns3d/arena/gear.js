@@ -5,7 +5,9 @@ const FREE = ['pistol', 'flint', 'rifle', 'sniper', 'heavy', 'rocket', 'knife'];
 export const ABOUT = { pistol: 'патроны без счёта', revolver: '6 патронов, бьёт сильно', flint: 'один выстрел — один враг, заряжать 20 секунд', bow: 'бесшумный, одна стрела', rifle: 'точный, с подствольником', ak: 'сильнее автомата, с подствольником, магазины на 30–75', ppsh: 'диск 71, тысяча выстрелов в минуту', pkm: 'короб 100, сильный и тяжёлый: с ним бегают медленнее', sniper: 'оптика ×4, самозарядная', heavy: 'оптика ×6, один выстрел насмерть, тяжёлый', rocket: 'ракета, огромный взрыв', flame: 'струя огня на 8 метров' };
 const COST = { pistol: 100, rifle: 250, sniper: 300, heavy: 400, flint: 150, revolver: 150, bow: 200, ppsh: 600, pkm: 900, ak: 600, flame: 700 };
 /** Улучшения: [код, название, цена, что нужно раньше]. */
-export const ups = (k) => { const c = COST[k], l = []; if (!c) return l; if (k === 'ak') l.push(['ak.d', 'Диск на 75 патронов', 800]); else if (GUN[k].mag > 1) l.push([k + '.m1', 'Магазин +25%', c], [k + '.m2', 'Магазин +50%', c * 2, k + '.m1']); l.push([k + '.r1', 'Перезарядка быстрее на 15%', c], [k + '.r2', 'Перезарядка быстрее на 30%', c * 2, k + '.r1']); return l; };
+export const ups = (k) => { const c = COST[k], l = []; if (!c) return l; if (k === 'ak') l.push(['ak.d', 'Диск на 75 патронов', 800]); else if (GUN[k].mag > 1) l.push([k + '.m1', 'Магазин +25%', c], [k + '.m2', 'Магазин +50%', c * 2, k + '.m1']); l.push([k + '.r1', 'Перезарядка быстрее на 15%', c], [k + '.r2', 'Перезарядка быстрее на 30%', c * 2, k + '.r1']); if (SILENT.includes(k)) l.push([k + '.s', 'Глушитель', c * 3 / 2]); return l; };
+/** На что ставится глушитель. */
+export const SILENT = ['pistol', 'revolver', 'flint', 'rifle', 'ak', 'ppsh', 'pkm', 'sniper', 'heavy'];
 export const RANKS = [[0, 'Новобранец'], [300, 'Рядовой'], [800, 'Ефрейтор'], [1500, 'Младший сержант'], [2500, 'Сержант'], [4000, 'Старший сержант'], [6000, 'Старшина'], [9000, 'Прапорщик'], [13000, 'Лейтенант'], [18000, 'Старший лейтенант'], [25000, 'Капитан'], [35000, 'Майор'], [50000, 'Подполковник'], [70000, 'Полковник'], [100000, 'Командир']];
 /** Магазины калашникова и время их замены. */
 export const AKM = { 30: 2300, 45: 2700, 60: 3200, 75: 4200 };
@@ -17,10 +19,13 @@ export class Gear {
   own(k) { return FREE.includes(k) || this.P.own.includes(k); }
   price(k) { if (PRICE[k]) return PRICE[k]; const u = ups(k.split('.')[0]).find((q) => q[0] === k); return u ? u[2] : 1e9; }
   can(k) { if (this.own(k) || this.P.xp < this.price(k)) return false; const g = k.split('.')[0], u = g === k ? null : ups(g).find((q) => q[0] === k); return g === k || !!u && this.own(g) && (!u[3] || this.own(u[3])); }
-  buy(k) { if (!this.can(k)) return false; if (this.app.buy) this.take(this.app.buy(k)); else { this.P.xp -= this.price(k); this.P.own.push(k); this.keep('prog', this.P); } return this.own(k); }
+  buy(k) { if (!this.can(k)) return false; if (this.app.buy) this.take(this.app.buy(k)); else { this.P.xp -= this.price(k); this.P.own.push(k); this.keep('prog', this.P); } if (/\.s$/.test(k) && this.own(k)) this.mute(k.slice(0, -2), 1); return this.own(k); }
   earn(n) { n = Math.round(n); if (!(n > 0)) return; if (this.app.earn) this.take(this.app.earn(n)); else { this.P.xp += n; this.P.tot += n; this.keep('prog', this.P); } }
   tidy() { for (const [s, , , l] of SLOTS) if (!l.includes(this.Q[s]) || !this.own(this.Q[s])) this.Q[s] = l[0]; if (!AKM[this.Q.m] || this.Q.m === 75 && !this.own('ak.d')) this.Q.m = 30; }
   choose(k) { const s = SLOTS.find((q) => q[3].includes(k)); if (!s || !this.own(k)) return; this.Q[s[0]] = k; this.tidy(); this.keep('kit', this.Q); }
+  /** Надет ли глушитель. */
+  sil(k) { return !!(this.Q.s && this.Q.s[k] && this.own(k + '.s')); }
+  mute(k, on) { this.Q.s = { ...(this.Q.s || {}), [k]: on ? 1 : 0 }; this.keep('kit', this.Q); }
   clip(n) { this.Q.m = n; this.tidy(); this.keep('kit', this.Q); }
   get order() { return SLOTS.map((s) => this.Q[s[0]]); }
   /** Параметры моего оружия. up — действуют улучшения (только против монстров: команда на команду — у всех поровну). */

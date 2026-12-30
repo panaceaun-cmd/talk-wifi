@@ -51,6 +51,8 @@
             "arena.html",
             "arena.js",
             "foes.js",
+            "spider.js",
+            "beasts.js",
             "foe-*.bin",
             "hands.bin",
             "s-*.ogg",

@@ -32,6 +32,8 @@ class StormActivity : ComponentActivity() {
     private val host = "appassets.androidplatform.net"; private var web: WebView? = null; private var ask: PermissionRequest? = null; private var sense: DuelSense? = null
     private val mic = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> ask?.let { if (ok) it.grant(arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE)) else it.deny() }; ask = null }
 
+    private var askCam: PermissionRequest? = null; private val cam = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> askCam?.let { if (ok) it.grant(it.resources) else it.deny() }; askCam = null }
+
     /** Что может вызвать страница. Вызовы приходят не из главного потока. */
     private inner class Bridge {
         private var known = emptySet<String>(); @Volatile private var near = emptySet<String>()
@@ -80,7 +82,7 @@ class StormActivity : ComponentActivity() {
             override fun onRenderProcessGone(v: WebView, d: RenderProcessGoneDetail): Boolean { android.util.Log.w("talkwifi", "STORMGONE crash=${d.didCrash()}"); web = null; Core.duel.note = "duWeb"; finish(); return true }
         }
         w.webChromeClient = object : WebChromeClient() {
-            override fun onPermissionRequest(r: PermissionRequest) { if (r.origin.host != host || PermissionRequest.RESOURCE_AUDIO_CAPTURE !in r.resources) { r.deny(); return }; if (ContextCompat.checkSelfPermission(this@StormActivity, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) r.grant(arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE)) else { ask = r; mic.launch(Manifest.permission.RECORD_AUDIO) } }
+            override fun onPermissionRequest(r: PermissionRequest) { if (r.origin.host == host && r.resources.contentEquals(arrayOf(PermissionRequest.RESOURCE_VIDEO_CAPTURE))) { /* лицо игрока в углу записи: включает он сам */ if (ContextCompat.checkSelfPermission(this@StormActivity, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) r.grant(r.resources) else { askCam?.deny(); askCam = r; cam.launch(Manifest.permission.CAMERA) }; return }; if (r.origin.host != host || PermissionRequest.RESOURCE_AUDIO_CAPTURE !in r.resources) { r.deny(); return }; if (ContextCompat.checkSelfPermission(this@StormActivity, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) r.grant(arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE)) else { ask = r; mic.launch(Manifest.permission.RECORD_AUDIO) } }
             override fun onConsoleMessage(m: ConsoleMessage): Boolean { if (m.messageLevel() == ConsoleMessage.MessageLevel.ERROR || BuildConfig.SHOTS) android.util.Log.w("talkwifi", "STORM ${m.message()}"); return true }
         }
         setContentView(w); hideBars()

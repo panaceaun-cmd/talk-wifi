@@ -5,7 +5,7 @@
  */
 const { app, BrowserWindow, ipcMain, session, desktopCapturer, dialog, screen, shell, globalShortcut, powerSaveBlocker } = require('electron'); const fs = require('fs'), path = require('path');
 const { finish } = require('./mp4');
-const SIZES = [480, 720, 1080, 0], MICS = ['talk', 'all', 'off'], HOT = 'CommandOrControl+Shift+F9', two = (n) => String(n).padStart(2, '0');
+const SIZES = [480, 720, 1080, 0], MICS = ['talk', 'all', 'off'], HOT = 'CommandOrControl+Shift+F12', two = (n) => String(n).padStart(2, '0');
 class Rec {
   /** o: { get: настройки, save, ru, near: () => окно, у которого спрашивать и чей монитор писать, icon, changed(state), said(ok, file, err), callMic: () => слышно ли меня в разговоре } */
   constructor(o) {
@@ -18,7 +18,7 @@ class Rec {
   get set() { const d = this.o.get(); d.rec = d.rec || {}; const s = d.rec; return { size: SIZES.includes(s.size) ? s.size : 1080, mic: MICS.includes(s.mic) ? s.mic : 'talk', ask: s.ask !== false, dir: s.dir || '' }; }
   put(k, v) { const d = this.o.get(); d.rec = { ...(d.rec || {}), [k]: v }; this.o.save(); this.tell(); }
   def() { return (!app.isPackaged && process.env.TALKWIFI_REC) || path.join(app.getPath('videos'), 'Talk Wi-Fi'); }
-  state() { const s = this.set; return { on: this.on, busy: this.busy, t: this.on ? Date.now() - this.t0 : 0, set: { ...s, pos: '' }, folder: s.dir || this.def(), last: this.last, len: this.len || 0, err: this.err, hot: this.hot ? 'Ctrl+Shift+F9' : '', pc: true }; }
+  state() { const s = this.set; return { on: this.on, busy: this.busy, t: this.on ? Date.now() - this.t0 : 0, set: { ...s, pos: '' }, folder: s.dir || this.def(), last: this.last, len: this.len || 0, err: this.err, hot: this.hot ? 'Ctrl+Shift+F12' : '', pc: true }; }
   tell() { this.o.changed(this.state()); }
   async cmd(a) {
     a = a && typeof a === 'object' ? a : {};
