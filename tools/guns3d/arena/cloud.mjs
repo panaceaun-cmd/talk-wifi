@@ -9,6 +9,8 @@ export class Cloud {
   hole(q, on) { const X = this.nx, Y = this.ny, x = Math.floor(q.x), y = Math.floor(q.y), v = on ? 1 : 0; for (const k of [1, 2]) if (q.v) this.ex[(k * Y + y) * X + Math.round(q.x) - 1] = v; else this.ey[(k * Y + Math.round(q.y) - 1) * X + x] = v; }
   /** Пробоина в стене или в крыше: дым проходит. */
   rip(q) { const X = this.nx, Y = this.ny; if (q.z0 === undefined) { for (let y = Math.floor(q.y - q.d); y < q.y + q.d; y++) for (let x = Math.floor(q.x - q.w); x < q.x + q.w; x++) if (x >= 0 && y >= 0 && x < X && y < Y) this.air.push(y * X + x); return; } for (let k = 0; k < NZ; k++) { if ((k + 0.5) * DZ < q.z0 || (k + 0.5) * DZ > q.z1) continue; if (q.v) this.ex[(k * Y + Math.floor(q.y)) * X + Math.round(q.x) - 1] = 1; else this.ey[(k * Y + Math.round(q.y) - 1) * X + Math.floor(q.x)] = 1; } }
+  /** Обвал: на месте комнаты — открытое небо и низкие остатки стен. */
+  fall([x0, y0, x1, y1]) { const X = this.nx, Y = this.ny; for (let y = Math.round(y0); y < y1; y++) for (let x = Math.round(x0); x < x1; x++) this.air.push(y * X + x); for (let k = 0; k < NZ; k++) { for (let y = Math.round(y0); y < y1; y++) for (const x of [Math.round(x0), Math.round(x1)]) if (x > 0 && x < X) this.ex[(k * Y + y) * X + x - 1] = 1; for (let x = Math.round(x0); x < x1; x++) for (const y of [Math.round(y0), Math.round(y1)]) if (y > 0 && y < Y) this.ey[(k * Y + y - 1) * X + x] = 1; } }
   /** Новый раунд: пробоины заделаны. */
   heal() { if (this.x0) { this.ex.set(this.x0[0]); this.ey.set(this.x0[1]); this.air.length = this.x0[2]; } }
   at(x, y, z) { const X = this.nx, Y = this.ny, k = Math.max(0, Math.min(NZ - 1, z / DZ | 0)); return (k * Y + Math.max(0, Math.min(Y - 1, y | 0))) * X + Math.max(0, Math.min(X - 1, x | 0)); }
