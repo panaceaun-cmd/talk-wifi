@@ -28,6 +28,7 @@ function finish(file) {
       p += n;
     }
     if (!moov || !old.length) return false; const mv1 = moov[find(moov, 'mvhd', 8, moov.length)[1]] === 1, mts = moov.readUInt32BE(find(moov, 'mvhd', 8, moov.length)[1] + (mv1 ? 20 : 12)), traks = []; let total = 0; const t0 = Math.min(...[...tr.values()].filter((T) => T.at.length).map((T) => T.first / T.ts));
+    const end = (T) => (T.first + T.sum) / T.ts, last = Math.max(...[...tr.values()].filter((T) => T.at.length).map(end)); for (const T of tr.values()) if (T.at.length && last - end(T) > 0.02) { const add = Math.round((last - end(T)) * T.ts); T.dt[T.dt.length - 1] += add; T.sum += add; }      // экран не менялся — последний кадр держится до конца звука
     for (const T of tr.values()) { if (!T.at.length) continue; const n = T.at.length, sum = T.dt.reduce((a, b) => a + b, 0), lead = Math.max(0, Math.round((T.first / T.ts - t0) * mts)), md = Math.round(sum / T.ts * mts); total = Math.max(total, lead + md);
       const st = run(T.dt), chunks = []; for (let i = 0; i < n; i++) if (i && T.at[i] === T.at[i - 1] + T.size[i - 1] && chunks[chunks.length - 1][1] < 200) chunks[chunks.length - 1][1]++; else chunks.push([T.at[i], 1]);
       const sc = []; chunks.forEach((c, i) => { if (!sc.length || sc[sc.length - 1][1] !== c[1]) sc.push([i + 1, c[1], 1]); }); const big = T.at[n - 1] > 0xffffffff, co = Buffer.alloc(chunks.length * (big ? 8 : 4)); chunks.forEach((c, i) => (big ? co.writeBigUInt64BE(BigInt(c[0]), i * 8) : co.writeUInt32BE(c[0], i * 4)));
