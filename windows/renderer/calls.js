@@ -74,10 +74,11 @@ function applyMic(c) {
   const on = c.mode === 'w' ? c.talking : !c.muted;                              // рация: микрофон включён, только пока нажата кнопка
   if (c.stream) c.stream.getAudioTracks().forEach((x) => { x.enabled = on; });
   if (c.voice) c.voice.muted = !on;
+  if (c.state === 'talk') cmd('recMic', { on });                                  // в запись экрана мой голос идёт, только пока меня слышат
 }
 function newCall(p) { return { peers: new Map(), vparts: new Set(), gid: null, relay: false, muted: false, talking: false, cam: null, invited: new Map(), want: new Map(), tmp: false, panel: '', started: 0, at: Date.now(), lost: 0, ...p }; }
 function beginTalk(c) {
-  c.state = 'talk'; c.started = Date.now(); Ringer.stop(); cmd('inCall', { on: true });
+  c.state = 'talk'; c.started = Date.now(); Ringer.stop(); cmd('inCall', { on: true }); cmd('recMic', { on: c.mode === 'w' ? c.talking : !c.muted });
   c.ready = getMedia(c).then(async () => {
     if (c.relay) await ensureVoice(c);
   });
@@ -311,6 +312,7 @@ async function onSignal(m) {
   if (m.pipe) { onPipe(m); return; }
   if (m.net) { if (call) call.peers.forEach(restart); return; }                       // сеть изменилась
   if (m.voice) { if (call && call.voice && call.vparts.has(m.addr)) call.voice.play(m.addr, m.data); return; }
+  if (m.rec) { recSet(m.rec); render(); return; } if (m.recDone) { const d = m.recDone; ui.recMsg = d.ok ? '✅ ' + t('recOk') + ': ' + d.f + (d.err ? '. ⚠ ' + t('recFull') : '') : '⚠ ' + t(d.err === 'full' ? 'recFull' : d.err === 'write' ? 'recWr' : 'recBad'); if (!ui.rec) { ui.toast = ui.recMsg; setTimeout(() => { ui.toast = ''; render(); }, 7000); } render(); return; }
   if (m.arena) { ui.game = m.arena; ui.gameT = Date.now(); beep(); setTimeout(() => { if (ui.game && Date.now() - ui.gameT > 80000) { ui.game = null; render(); } }, 81000); render(); return; }
   if (m.duel) { if (m.duel.k === 'i') say('🎮 ' + nameOf(m.addr) + ': ' + t('duelPc')); return; }
   const o = m.obj || {}; const c = call;

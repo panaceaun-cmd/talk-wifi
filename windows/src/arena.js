@@ -23,6 +23,7 @@ class Arena {
     on('progress', () => progress.get(this.get().d)); const save = (p) => { this.get().store.save(); return p; }; on('earn', (n) => save(progress.earn(this.get().d, n))); on('buy', (k) => save(progress.buy(this.get().d, String(k))));
     // Захват мыши после загрузки боя: щелчок «Начать» был давно, поэтому просит сама программа
     on('grab', () => { this.win.webContents.executeJavaScript('document.getElementById("gl").requestPointerLock()', true).catch(() => {}); return true; });
+    on('rec', () => this.rec && this.rec.state()); on('recCmd', (o) => { if (this.rec) this.rec.cmd(o); return true; });
     on('ready', () => { this.ready = true; for (const m of this.wait.splice(0)) this.pass(m); return true; }); on('exit', () => { setImmediate(() => this.alive() && this.win.close()); return true; });
   }
   /** Это окно игры? */

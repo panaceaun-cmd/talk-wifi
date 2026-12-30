@@ -85,6 +85,8 @@ nodirect: "Соединиться напрямую не удалось: сеть
     hold: '🎙 ДЕРЖИТЕ И ГОВОРИТЕ (или пробел)', speak: '🔴 ГОВОРИТЕ…', wmode: 'Режим рации: микрофон включён, пока держите кнопку',
     vt: '🔒 Подтвердите подключение', vq: 'Код должен совпадать на обоих устройствах:', vy: 'Совпадает', vn: 'Не совпадает', rem: 'Запомнить устройство (потом без кода)',
     alertT: '⚠ Проверка подлинности не пройдена', alertQ: 'не смог подтвердить личность. Возможна подмена, соединение разорвано. Если на том устройстве переустановили программу, нажмите зелёную кнопку и сверьте код ещё раз.', retrust: 'Он переустановил — сверить код', ok: 'OK',
+    recG: '⏺ Записать экран', recOnB: '⏹ Идёт запись — выключить и сохранить', recT: '⏺ Запись видео', recStart: '⏺ Включить', recStop: '⏹ Выключить и сохранить', recSize: 'Разрешение видео', recScr: 'Как экран', recDir: 'Папка для видео', recPick: 'Выбрать папку', recAsk: 'Каждый раз спрашивать папку', recMic: 'Мой голос', recMtalk: 'В рации и звонках', recMall: 'Всегда', recMoff: 'Не писать', recOpen: '📂 Показать видео', recOk: 'Видео сохранено', recFull: 'На диске кончилось место. Записанное сохранено.', recBad: 'Не получилось записать экран.', recWr: 'Не получилось записать файл: проверьте папку для видео.', recHot: 'включить и выключить из любой программы',
+    recInfo: 'Записывается всё, что видно на экране и слышно из компьютера: игры, видео, звонки, рация команды. Файл MP4. Предупредите собеседников, что идёт запись: во многих странах это требование закона.',
     storm: '🎮 Игра «Штурм» — одному или командой', stormAsk: 'Зовёт вас в игру «Штурм»', stormYes: 'Принять и играть', stormCall: 'Игра «Штурм»',
     fp: 'Ваш отпечаток', trusted: 'Доверенные устройства', none: '—', clear: '🗑 Очистить всю историю', clq: 'Удалить всю переписку с этого компьютера?', encOn: 'Данные на компьютере зашифрованы средствами Windows.', encOff: '⚠ Шифрование Windows недоступно: данные хранятся без шифрования.',
     privnote: 'Контакты и переписка хранятся только на этом компьютере. Рядом связь идёт по общей Wi-Fi сети, далеко — через интернет (если включено).', back: 'Назад', nocam: 'Камера недоступна — звонок только со звуком.',
@@ -178,6 +180,8 @@ nodirect: "Could not connect directly: the network of one of you does not allow 
     hold: '🎙 HOLD TO TALK (or Space)', speak: '🔴 TALKING…', wmode: 'Walkie-talkie: the mic is on only while you hold the button',
     vt: '🔒 Confirm connection', vq: 'The code must match on both devices:', vy: 'It matches', vn: 'Does not match', rem: 'Remember device (no code next time)',
     alertT: '⚠ Authentication failed', alertQ: 'could not prove its identity. It may be an impostor; the connection was dropped. If the app was reinstalled on that device, press the green button and compare the code again.', retrust: 'Reinstalled — compare code', ok: 'OK',
+    recG: '⏺ Record the screen', recOnB: '⏹ Recording — stop and save', recT: '⏺ Video recording', recStart: '⏺ Start', recStop: '⏹ Stop and save', recSize: 'Video resolution', recScr: 'As the screen', recDir: 'Video folder', recPick: 'Choose folder', recAsk: 'Ask for the folder every time', recMic: 'My voice', recMtalk: 'In radio and calls', recMall: 'Always', recMoff: 'Do not record', recOpen: '📂 Show the video', recOk: 'Video saved', recFull: 'The disk is full. What was recorded is saved.', recBad: 'Could not record the screen.', recWr: 'Could not write the file: check the video folder.', recHot: 'start and stop from any program',
+    recInfo: 'Records everything seen on the screen and heard from the computer: games, video, calls, team radio. MP4 file. Tell the people you talk to that you are recording: many countries require it by law.',
     storm: '🎮 Storm — play alone or as a team', stormAsk: 'Invites you to play Storm', stormYes: 'Accept and play', stormCall: 'Storm game',
     fp: 'Your fingerprint', trusted: 'Trusted devices', none: '—', clear: '🗑 Clear all history', clq: 'Delete all conversations from this computer?', encOn: 'Data on this computer is encrypted with Windows.', encOff: '⚠ Windows encryption is unavailable: data is stored unencrypted.',
     privnote: 'Contacts and chats are stored only on this computer. Nearby, the link uses the shared Wi-Fi network; far away, the internet (if enabled).', back: 'Back', nocam: 'Camera unavailable — audio-only call.',
@@ -472,10 +476,25 @@ function dialogs() {
     h('label', null, h('input', { type: 'checkbox', checked: ui.remember, onchange: (e) => { ui.remember = e.target.checked; } }), ' ' + t('rem'))),
     [btn(t('vn'), 'red', () => cmd('verify', { accept: false })), btn(t('vy'), 'green', () => cmd('verify', { accept: true, remember: ui.remember }))]));
   rcDialogs(out);
+  if (ui.rec) { const d = recDialog(); if (d) out.push(d); }
   if (ui.game) out.push(dialog('🎮 ' + ui.game.name, h('p', null, t('stormAsk')), [btn(t('no'), 'red', () => { ui.game = null; cmd('arena', { no: true }); render(); }), btn(t('stormYes'), 'green', () => { ui.game = null; cmd('arena', { join: true }); render(); })]));
   if (incoming) out.push(dialog(t('inc_' + incoming.mode) + ': ' + incoming.name, h('p', null, incoming.gid ? t('from') + ': ' + incoming.from : '📞'), [btn(t('no'), 'red', declineCall), btn(t('yes'), 'green', acceptCall)]));
   out.slice(sys).forEach(topmost); return out;
 }
+/* ---------- запись экрана ---------- */
+let vrec = null, recAt = 0; const clock = (ms) => { const s = Math.floor(ms / 1000), z = (n) => String(n).padStart(2, '0'); return (s >= 3600 ? Math.floor(s / 3600) + ':' : '') + z(Math.floor(s / 60) % 60) + ':' + z(s % 60); };
+const recTime = () => (vrec && vrec.on ? clock(Date.now() - recAt) : '');
+function recSet(s) { if (!s) return; vrec = s; recAt = Date.now() - s.t; }
+const recCmd = async (o) => { recSet(await cmd('rec', o)); render(); };
+const recBtn = () => btn((vrec && vrec.on ? t('recOnB') : t('recG')) + (vrec && vrec.on ? ' · ' + recTime() : ''), 'red', () => { ui.rec = true; recCmd({}); }, { cls: 'storm rec' });
+function recDialog() {
+  const s = vrec && vrec.set; if (!s) return ''; const pick = (k, l) => h('div', { class: 'row', style: 'flex-wrap:wrap;margin-bottom:8px' }, l.map(([v, n]) => btn(n, s[k] === v ? 'green' : 'light', () => recCmd({ c: 'set', k, v }), { cls: 'small', disabled: vrec.on && k === 'size' })));
+  return dialog(t('recT'), h('div', { id: 'recBox' }, h('div', { class: 'row', style: 'margin-bottom:10px' }, btn(t('recStart'), 'red', () => recCmd({ c: 'start', ask: true }), { disabled: vrec.on || vrec.busy }), btn(t('recStop') + (vrec.on ? ' · ' + recTime() : ''), 'green', () => recCmd({ c: 'stop' }), { cls: 'rec', disabled: !vrec.on })),
+    ui.recMsg ? h('p', { id: 'recMsg' }, h('b', null, ui.recMsg)) : null, h('b', null, t('recSize')), pick('size', [[480, '480p'], [720, '720p'], [1080, '1080p'], [0, t('recScr')]]), h('b', null, t('recMic')), pick('mic', [['talk', t('recMtalk')], ['all', t('recMall')], ['off', t('recMoff')]]),
+    h('b', null, t('recDir')), h('p', { class: 'note', style: 'word-break:break-all;margin:2px 0 6px' }, vrec.folder), h('div', { class: 'row', style: 'flex-wrap:wrap' }, btn(t('recPick'), 'light', () => recCmd({ c: 'dir' }), { cls: 'small', disabled: vrec.on || vrec.busy }), btn(t('recOpen'), 'light', () => recCmd({ c: 'open' }), { cls: 'small' })),
+    check(t('recAsk'), s.ask, (on) => recCmd({ c: 'set', k: 'ask', v: on })), vrec.hot ? h('p', { class: 'note' }, h('b', null, vrec.hot), ' — ' + t('recHot')) : null, h('p', { class: 'note' }, t('recInfo'))), [btn(t('ok'), 'light', () => { ui.rec = false; ui.recMsg = ''; render(); })]);
+}
+setInterval(() => { if (vrec && vrec.on) document.querySelectorAll('.btn.rec').forEach((b) => { b.textContent = b.textContent.replace(/(· )[\d:]+$/, '$1' + recTime()); }); }, 500);
 function render() {
   if (!S) return;
   const root = document.getElementById('app'); applyTheme();
@@ -491,6 +510,7 @@ function render() {
     if (S.fw && ui.tab < 2) body.append(h('div', { class: 'card', id: 'fw' }, h('div', { class: 'grow' }, '🛡 ' + t('fwQ')), btn(t('fwNo'), 'light', () => cmd('fw', {}), { cls: 'small' }), btn(t('fwYes'), 'green', () => cmd('fw', { allow: true }), { cls: 'small' })));
     if (ui.tab < 2) body.append(pic('refresh*', t('refresh'), doRefresh, { cls: 'wide', disabled: ui.refreshing }), ui.refreshing ? h('div', { class: 'note', style: 'text-align:center' }, t('refreshing')) : '');
     if (ui.tab === 0) body.append(btn(t('storm'), 'green', () => cmd('arena', {}), { cls: 'storm' }));
+    if (ui.tab === 0) body.append(recBtn());
     body.append([nearTab, contactsTab, callsTab, moreTab][ui.tab]());
     kids.push(body);
   }

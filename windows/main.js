@@ -6,7 +6,8 @@ const { Controller } = require('./src/controller');
 const { Updater } = require('./src/updater');
 const firewall = require('./src/firewall');
 const { Control } = require('./src/control');
-const arenaLib = require('./src/arena'); arenaLib.early(); let arena = null;
+const arenaLib = require('./src/arena'); arenaLib.early(); let arena = null; const recLib = require('./src/rec'); let rec = null, callMic = false;
+const recWhy = (e) => (e === 'full' ? ctl.ru('На диске кончилось место. Записанное сохранено.', 'The disk is full. What was recorded is saved.') : e === 'write' ? ctl.ru('Не получилось записать файл: проверьте папку для видео.', 'Could not write the file: check the video folder.') : ctl.ru('Не получилось записать экран.', 'Could not record the screen.'));
 
 // Chromium по умолчанию прячет локальные адреса компьютера в WebRTC — для звонков по Wi-Fi они нужны.
 app.commandLine.appendSwitch('disable-features', 'WebRtcHideLocalIpsWithMdns');
@@ -64,6 +65,7 @@ function createTray() {
     const menu = () => tray.setContextMenu(Menu.buildFromTemplate([
       { label: ctl.ru('Открыть Talk Wi-Fi', 'Open Talk Wi-Fi'), click: show },
       { label: ctl.ru('Обновить связь', 'Refresh connection'), click: () => ctl.cmd('refresh', {}) },
+      ...(rec ? [{ label: rec.on ? ctl.ru('⏹ Выключить запись и сохранить', '⏹ Stop recording and save') : ctl.ru('⏺ Записать экран', '⏺ Record the screen'), enabled: !rec.busy, click: () => rec.toggle() }] : []),
       { type: 'separator' }, ...callMenu(), { type: 'separator' }, { label: ctl.ru('Выйти', 'Quit'), click: () => app.quit() }]));
     menu(); tray.on('click', show); return menu;
   } catch (e) { tray = null; return () => {}; }
@@ -81,10 +83,12 @@ else app.whenReady().then(() => {
     try { const l = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: 0, height: 0 } }); const s = l.find((x) => x.id === id) || l[0]; cb(s ? { video: s, ...(req.audioRequested && shareSnd ? { audio: shareSnd } : {}) } : {}); } catch (e) { cb({}); }
   });
   arena = new arenaLib.Arena(() => ctl, ICON);
-  let au = null;
+  rec = new recLib.Rec({ get: () => ctl.d, save: () => ctl.store.save(), ru: (a, b) => ctl.ru(a, b), near: () => (arena.alive() ? arena.win : alive() && win.isVisible() && !win.isMinimized() ? win : null), callMic: () => inCall && callMic,
+    changed: (s) => { if (alive()) win.webContents.send('signal', { rec: s }); menu(); }, said: (ok, f, err) => { const body = ok ? f : recWhy(err); if (alive()) win.webContents.send('signal', { recDone: { ok, f, err } }); if ((!alive() || !win.isFocused()) && Notification.isSupported()) { const n = new Notification({ title: ok ? ctl.ru('Видео сохранено', 'Video saved') : ctl.ru('Запись экрана', 'Screen recording'), body, silent: true }); if (ok) n.on('click', () => rec.open()); n.show(); } } });
+  arena.rec = rec; let au = null;
   try { if (app.isPackaged) au = require('electron-updater').autoUpdater; } catch (e) { au = null; }
   const updater = new Updater({ au, packaged: app.isPackaged, portable: !!process.env.PORTABLE_EXECUTABLE_DIR, version: app.getVersion(),
-    busy: () => inCall, openPage: () => shell.openExternal('https://github.com/panaceaun-cmd/talk-wifi/releases/latest') });
+    busy: () => inCall || rec.on || rec.busy, openPage: () => shell.openExternal('https://github.com/panaceaun-cmd/talk-wifi/releases/latest') });
   let menu = () => {}; const shown = new Map();
   ctl = new Controller({
     dir: app.getPath('userData'), safeStorage, updater, ...(process.env.TALKWIFI_WAN && !app.isPackaged ? { netOpts: { wan: process.env.TALKWIFI_WAN === 'off' ? false : process.env.TALKWIFI_WAN.split(','), udp: !process.env.TALKWIFI_NOLAN } } : {}), version: app.getVersion(), downloads: path.join(app.getPath('downloads'), 'TalkWifi'),
@@ -122,10 +126,10 @@ else app.whenReady().then(() => {
       locate: () => require('./src/place').locate(), openUrl: (u) => { if (/^(https:\/\/www\.google\.com\/maps\/|https:\/\/translate\.google\.com\/\?|ms-settings:privacy-location$)/.test(u)) shell.openExternal(u); },
       openFolder: (d) => { require('fs').mkdirSync(d, { recursive: true }); shell.openPath(d); },
       allowFirewall: async () => { await firewall.allow(process.execPath); fwCheck(); },
-      setAutostart, power: (on, video) => { if (on !== undefined) { inCall = on; inVideo = !!video; } power(); },
+      setAutostart, power: (on, video) => { if (on !== undefined) { inCall = on; inVideo = !!video; if (!on) callMic = false; rec.mic(); } power(); },
     },
   });
-  ipcMain.handle('cmd', (e, name, args) => ctl.cmd(String(name), args && typeof args === 'object' ? args : {}));
+  ipcMain.handle('cmd', (e, name, args) => (name === 'rec' ? rec.cmd(args) : name === 'recMic' ? (callMic = !!(args && args.on), rec.mic(), true) : ctl.cmd(String(name), args && typeof args === 'object' ? args : {})));
   // Брандмауэр мешает телефонам находить ноутбук — предложим разрешить (один раз; «Не сейчас» больше не спрашивает до следующей версии).
   const fwCheck = async () => { if (process.platform !== 'win32' || !app.isPackaged || process.env.PORTABLE_EXECUTABLE_FILE) return; const ok = await firewall.check(process.execPath); ctl.d.fwAsk = ok === false && ctl.d.fwNo !== app.getVersion(); if (!ctl.d.fwAsk) ctl.d.fwNo = ok ? '' : ctl.d.fwNo; ctl.push(); };
   setTimeout(fwCheck, 6000);
@@ -141,5 +145,5 @@ else app.whenReady().then(() => {
   app.on('activate', show);
 });
 app.on('second-instance', show);
-app.on('before-quit', () => { quitting = true; if (ctl) ctl.shutdown(); });
+app.on('before-quit', (e) => { if (rec && (rec.on || rec.stopping)) { e.preventDefault(); rec.stop().finally(() => app.quit()); return; } quitting = true; if (ctl) ctl.shutdown(); });
 app.on('window-all-closed', () => app.quit());

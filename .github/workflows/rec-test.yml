@@ -1,21 +1,31 @@
-# Проверка записи экрана на настоящей Windows. Запуск: git push -f origin work:rec-test. Отчёт — в журнале и в артефакте.
+# Запись экрана на настоящей Windows: windows/test/e2e_rec.js. Запуск: git push -f origin work:rec-test. Отчёт (снимки, видео, журнал) — ветка rec-results.
 name: Rec test
 on:
   push: { branches: [rec-test] }
+permissions: { contents: write }
 jobs:
   windows:
-    runs-on: ${{ matrix.os }}
-    strategy: { fail-fast: false, matrix: { os: [windows-latest] } }
-    timeout-minutes: 15
+    runs-on: windows-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: '22' }
       - run: npm install
         working-directory: windows
+      - run: choco install ffmpeg -y --no-progress
+        continue-on-error: true
       - shell: bash
         working-directory: windows
-        run: mkdir -p ../out; OUT=../out npx electron ../.github/device/recprobe.js 2>&1 | tee ../out/rec.txt; ls -la ../out
+        run: mkdir -p ../out; SHOTS="$(cd ../out && pwd -W)" node test/e2e_rec.js 2>&1 | tee ../out/rec.txt; exit ${PIPESTATUS[0]}
       - if: always()
-        uses: actions/upload-artifact@v4
-        with: { name: res-rec, path: out }
+        shell: pwsh
+        run: |
+          # как видит файл сама Windows: длительность, размер кадра, кодеки
+          $sh = New-Object -ComObject Shell.Application; $d = $sh.Namespace((Resolve-Path out).Path)
+          Get-ChildItem out/*.mp4 | ForEach-Object { $i = $d.ParseName($_.Name); "$($_.Name) $($i.ExtendedProperty('System.Media.Duration') / 1e7) c, $($i.ExtendedProperty('System.Video.FrameWidth'))x$($i.ExtendedProperty('System.Video.FrameHeight')), звук $($i.ExtendedProperty('System.Audio.EncodingBitrate')) бит/с" } | Tee-Object -Append out/rec.txt
+      - if: always()
+        shell: bash
+        run: |
+          git config user.name 'github-actions[bot]'; git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git checkout --orphan rec-results; git rm -rfq --cached .; git add -f out; git commit -qm "Отчёт ${{ github.run_id }}"; git push -f origin rec-results
