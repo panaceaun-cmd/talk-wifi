@@ -54,9 +54,9 @@ class StormActivity : ComponentActivity() {
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(b: Bundle?) {
-        super.onCreate(b); val join = intent.getStringExtra("join"); if (!Core.storm.open) { finish(); return }
+        super.onCreate(b); val join = intent.getStringExtra("join"); if (!Core.storm.open) { done = true; finish(); return }
         enableEdgeToEdge(); window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); if (Build.VERSION.SDK_INT >= 28) window.attributes = window.attributes.apply { layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES }
-        val w = try { WebView(this) } catch (e: Exception) { Core.duel.note = "duWeb"; Core.storm.closed(); finish(); return }; web = w
+        val w = try { WebView(this) } catch (e: Exception) { Core.duel.note = "duWeb"; finish(); return }; web = w
         if (BuildConfig.SHOTS) WebView.setWebContentsDebuggingEnabled(true)                     // только проверочная сборка
         w.setBackgroundColor(Color.BLACK); w.settings.apply { javaScriptEnabled = true; domStorageEnabled = true; mediaPlaybackRequiresUserGesture = false; allowFileAccess = false; allowContentAccess = false; textZoom = 100 }
         w.addJavascriptInterface(Bridge(), "STORM")
@@ -83,5 +83,9 @@ class StormActivity : ComponentActivity() {
     private fun hush(on: Boolean) { web?.evaluateJavascript("window.gameHush&&gameHush($on)", null) }
     override fun onStart() { super.onStart(); hush(false); if (sense == null) sense = DuelSense(this, BuildConfig.SHOTS && Core.noGyro); sense?.start() }
     override fun onStop() { hush(true); sense?.stop(); super.onStop() }
-    override fun onDestroy() { if (isFinishing) { web?.evaluateJavascript("window.ARENA&&ARENA.act('x')", null) }; Core.storm.closed(); web?.destroy(); web = null; super.onDestroy() }
+    /** Закрываемся сразу, а не когда Android дойдёт до onDestroy (бывает и через 10 секунд): новое приглашение должно показать программа, а не уходящий экран. */
+    private var done = false
+    private fun over() { if (done) return; done = true; web?.evaluateJavascript("window.ARENA&&ARENA.act('x')", null); Core.storm.closed() }
+    override fun finish() { over(); super.finish() }
+    override fun onDestroy() { if (isFinishing) over(); web?.destroy(); web = null; super.onDestroy() }
 }
