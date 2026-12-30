@@ -29,9 +29,8 @@ class Storm(private val c: Core) {
     fun accept(): String? { val a = inp ?: return null; msg?.let { wait.clear(); wait.add(a to it) }; drop(); return a }
     fun refuse() { val a = inp ?: return; val g = msg?.optString("g"); drop(); send(a, JSONObject().put("t", "ar").put("k", "n").put("g", g).put("e", "no")) }
     fun ready(f: (String, JSONObject) -> Unit) { page = f; while (wait.isNotEmpty()) wait.removeFirst().let { f(it.first, it.second) } }
-    /** Открыть игру: join — к кому входим; во время разговора остальных зовёт сама страница. Разговор продолжается: звук на громкую, камера выключается. */
-    fun start(x: android.content.Context, join: String? = null): Boolean { val talk = c.state == "talk"; c.busyOut = now(); if (!open) c.stormOn(); open = true
-        return try { x.startActivity(android.content.Intent(x, StormActivity::class.java).putExtra("join", join).putExtra("call", talk && join == null).addFlags(android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP or android.content.Intent.FLAG_ACTIVITY_NO_USER_ACTION)); true } catch (e: Exception) { closed(); false } }
+    /** Экран игры открывается: см. start в StormActivity.kt. */
+    fun enter() { c.busyOut = now(); if (!open) c.stormOn(); open = true }
     fun closed() { if (open) c.stormOff(); open = false; page = null; wait.clear() }
     fun send(a: String, m: JSONObject): Boolean = m.optString("t") == "ar" && known(a) && c.stormSay(a, m)
     fun tick() { if (inp != null && now() - at > 80000) drop() }

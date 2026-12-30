@@ -66,7 +66,7 @@ fun main() {
       "earn" -> c.gameEarn(j.getInt("n"), j.getInt("l"))
       "buy" -> c.gameBuy(j.getString("k"))
       "storm" -> JSONObject().put("in", c.storm.inp ?: "").put("ev", duEv.joinToString("|")).toString()
-      "stGo" -> { val a = c.storm.accept(); c.storm.open = true; c.storm.ready { x, m -> duEv.add(x.take(6) + m) }; a ?: "" }
+      "stGo" -> { val a = c.storm.accept(); c.storm.enter(); c.storm.ready { x, m -> duEv.add(x.take(6) + m) }; a ?: "" }
       "stNo" -> { c.storm.refuse(); "ok" }
       "stSend" -> c.storm.send(j.getString("a"), j.getJSONObject("m")).toString()
       "duKit" -> { c.duel.mine = Duel.clean(j.getJSONObject("kit")); "ok" }

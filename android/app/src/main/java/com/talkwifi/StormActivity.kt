@@ -20,6 +20,9 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import org.json.JSONObject
 
+/** Открыть игру: join — к кому входим; во время разговора остальных зовёт сама страница. Разговор продолжается: звук на громкую, камера выключается. */
+fun Storm.start(x: android.content.Context, join: String? = null): Boolean { val talk = Core.state == "talk"; enter()
+    return try { x.startActivity(android.content.Intent(x, StormActivity::class.java).putExtra("join", join).putExtra("call", talk && join == null).addFlags(android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP or android.content.Intent.FLAG_ACTIVITY_NO_USER_ACTION)); true } catch (e: Exception) { closed(); false } }
 /** Экран игры «Штурм»: страница лежит внутри программы (assets/duel/arena.html); наружу — только прямое соединение с игроками. Микрофон нужен рации и спрашивается при первом нажатии. */
 class StormActivity : ComponentActivity() {
     private val host = "appassets.androidplatform.net"; private var web: WebView? = null; private var ask: PermissionRequest? = null; private var sense: DuelSense? = null
