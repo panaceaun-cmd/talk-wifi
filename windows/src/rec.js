@@ -18,7 +18,7 @@ class Rec {
   get set() { const d = this.o.get(); d.rec = d.rec || {}; const s = d.rec; return { size: SIZES.includes(s.size) ? s.size : 1080, mic: MICS.includes(s.mic) ? s.mic : 'talk', ask: s.ask !== false, dir: s.dir || '' }; }
   put(k, v) { const d = this.o.get(); d.rec = { ...(d.rec || {}), [k]: v }; this.o.save(); this.tell(); }
   def() { return (!app.isPackaged && process.env.TALKWIFI_REC) || path.join(app.getPath('videos'), 'Talk Wi-Fi'); }
-  state() { const s = this.set; return { on: this.on, busy: this.busy, t: this.on ? Date.now() - this.t0 : 0, set: { ...s, pos: '' }, folder: s.dir || this.def(), last: this.last, err: this.err, hot: this.hot ? 'Ctrl+Shift+F9' : '', pc: true }; }
+  state() { const s = this.set; return { on: this.on, busy: this.busy, t: this.on ? Date.now() - this.t0 : 0, set: { ...s, pos: '' }, folder: s.dir || this.def(), last: this.last, len: this.len || 0, err: this.err, hot: this.hot ? 'Ctrl+Shift+F9' : '', pc: true }; }
   tell() { this.o.changed(this.state()); }
   async cmd(a) {
     a = a && typeof a === 'object' ? a : {};
@@ -58,7 +58,7 @@ class Rec {
   close() { clearInterval(this.watch); if (this.awake !== undefined) { powerSaveBlocker.stop(this.awake); this.awake = undefined; } const w = this.win; this.win = null; if (w && !w.isDestroyed()) w.destroy(); }
   stop(dead) { if (this.stopping) return this.stopping; if (!this.on) return Promise.resolve(); return (this.stopping = this.end(dead).finally(() => { this.stopping = null; })); }
   async end(dead) {
-    this.on = false; this.busy = true; this.tell(); const w = this.win;
+    this.len = Date.now() - this.t0; this.on = false; this.busy = true; this.tell(); const w = this.win;
     if (!dead && w && !w.isDestroyed()) await Promise.race([w.webContents.executeJavaScript('recStop()').catch(() => {}), new Promise((r) => setTimeout(r, 8000))]);
     const fd = this.fd; this.fd = null; try { fs.closeSync(fd); } catch (e) { /* уже закрыт */ } this.close(); let ok = this.bytes > 0;
     if (ok) try { this.info = finish(this.file); } catch (e) { console.warn('запись, таблица кадров: ' + e.message); }       // и без таблицы файл открывается: он остаётся кусочным
