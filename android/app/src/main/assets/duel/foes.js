@@ -61,5 +61,5 @@
   /* части тела для попаданий: [сустав, сустав, радиус, зона]: 0 — голова, 1 — центр, 2 — край */
   const BODY = [[4, 4, .135, 0], [0, 3, .15, 1], [1, 2, .19, 1], [6, 9, .12, 2], [6, 7, .085, 2], [7, 8, .08, 2], [9, 10, .085, 2], [10, 11, .08, 2], [12, 13, .11, 2], [13, 14, .09, 2], [15, 16, .11, 2], [16, 17, .09, 2]];
   const HEADUP = {zombie:.09, soldier:.1, monster:.06};
-  root.FOES = {N, P, KIND, pose, BODY, HEADUP, qv, qm, E, qft, slerp, ease, clamp, mix};
+  root.FOES = {N, P, KIND, pose, solve, BODY, HEADUP, qv, qm, E, qft, slerp, ease, clamp, mix};
 })(typeof window !== 'undefined' ? window : globalThis);

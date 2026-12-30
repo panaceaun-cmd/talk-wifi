@@ -11,7 +11,7 @@ export const RANKS = [[0, 'Новобранец'], [300, 'Рядовой'], [800
 export const AKM = { 30: 2300, 45: 2700, 60: 3200, 75: 4200 };
 export class Gear {
   /** app: progress(), earn(n), buy(k); mem/keep — память этого устройства; say — сообщение о награде. */
-  constructor(app, mem, keep, say) { Object.assign(this, { app, mem, keep, say }); this.P = { xp: 0, tot: 0, own: [] }; this.load(); this.Q = { a: 'pistol', b: 'rifle', c: 'sniper', d: 'rocket', m: 30, ...mem('kit', {}) }; this.tidy(); this.S = { kills: 0, mons: 0, heads: 0, knife: 0, boom: 0, gl: 0, brute: 0, wins: 0, rounds: 0, clean: 0, top: 0, tut: 0, mates: 0, got: [], ...mem('stats', {}) }; if (!Array.isArray(this.S.got)) this.S.got = []; }
+  constructor(app, mem, keep, say) { Object.assign(this, { app, mem, keep, say }); this.P = { xp: 0, tot: 0, own: [] }; this.load(); this.Q = { a: 'pistol', b: 'rifle', c: 'sniper', d: 'rocket', m: 30, v: 0, ...mem('kit', {}) }; this.tidy(); this.S = { kills: 0, mons: 0, heads: 0, knife: 0, boom: 0, gl: 0, brute: 0, wins: 0, rounds: 0, clean: 0, top: 0, tut: 0, mates: 0, got: [], ...mem('stats', {}) }; if (!Array.isArray(this.S.got)) this.S.got = []; }
   take(o) { if (o && typeof o === 'object') this.P = { xp: o.xp | 0, tot: Math.max(o.tot | 0, o.xp | 0), own: Array.isArray(o.own) ? o.own : [] }; }
   load() { try { this.take(this.app.progress ? this.app.progress() : this.mem('prog', {})); } catch (e) { console.warn('опыт: ' + e); } }
   own(k) { return FREE.includes(k) || this.P.own.includes(k); }

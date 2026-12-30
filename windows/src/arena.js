@@ -24,6 +24,7 @@ class Arena {
     // Захват мыши после загрузки боя: щелчок «Начать» был давно, поэтому просит сама программа
     on('grab', () => { this.win.webContents.executeJavaScript('document.getElementById("gl").requestPointerLock()', true).catch(() => {}); return true; });
     on('rec', () => this.rec && this.rec.state()); on('recCmd', (o) => { if (this.rec) this.rec.cmd(o); return true; });
+    on('say', (a, t) => { if (!/talkwifi:\/\/storm\?/.test(String(t)) || String(t).length > 400) return false; this.get().cmd('chat', { addr: String(a), text: String(t) }); return true; });
     on('ready', () => { this.ready = true; for (const m of this.wait.splice(0)) this.pass(m); return true; }); on('exit', () => { setImmediate(() => this.alive() && this.win.close()); return true; });
   }
   /** Это окно игры? */
@@ -36,12 +37,12 @@ class Arena {
     if (this.alive()) { if (this.ready) this.pass({ addr, name, obj }); else if (this.wait.length < 40) this.wait.push({ addr, name, obj }); if (obj.k === 'i' && !this.win.isFocused()) this.win.flashFrame(true); return false; }
     if (obj.k === 'i') { this.ask = { addr, name, obj, t: Date.now() }; return true; } if (obj.k === 'x' && this.ask && this.ask.addr === addr) this.ask = null; return false; }
   /** call — с кем сейчас разговор: их игра зовёт сама. */
-  open(join, call = []) {
-    this.call = call;     if (this.alive()) { this.win.show(); this.win.focus(); return; } const q = join && this.ask && Date.now() - this.ask.t < 90000 ? this.ask : null; this.ask = null; this.ready = false; this.wait = q ? [q] : [];
+  open(join, call = [], link = null) {
+    this.call = call;     if (this.alive()) { this.win.show(); this.win.focus(); if (link && this.ready && /^[a-z0-9]{4,20}$/.test(link.g)) this.win.webContents.executeJavaScript(`ARENA.byLink(${JSON.stringify(String(link.a || link.h))},${JSON.stringify(link.g)})`).catch(() => {}); return; } const q = join && this.ask && Date.now() - this.ask.t < 90000 ? this.ask : null; this.ask = null; this.ready = false; this.wait = q ? [q] : [];
     const w = this.win = new BrowserWindow({ width: 1280, height: 760, minWidth: 640, minHeight: 400, title: 'Штурм — Talk Wi-Fi', icon: this.icon, backgroundColor: '#0b0e12', autoHideMenuBar: true, fullscreen: !process.env.TALKWIFI_DATA, webPreferences: { preload: path.join(__dirname, 'arena_preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false, spellcheck: false, autoplayPolicy: 'no-user-gesture-required' } });
     w.removeMenu();                                                          // иначе Ctrl+W (присесть и идти вперёд) закрыл бы окно
     w.webContents.on('before-input-event', (e, i) => { if (i.type === 'keyDown' && i.key === 'F11') { w.setFullScreen(!w.isFullScreen()); e.preventDefault(); } }); w.webContents.setWindowOpenHandler(() => ({ action: 'deny' })); w.webContents.on('will-navigate', (e, u) => { if (!String(u).startsWith('arena://g/')) e.preventDefault(); });
-    w.on('closed', () => { if (this.win === w) { this.win = null; this.ready = false; } }); w.loadURL('arena://g/arena.html?pc=1' + (call.length && !q ? '&call=1' : '') + (q ? '&join=' + encodeURIComponent(q.addr) : ''));
+    w.on('closed', () => { if (this.win === w) { this.win = null; this.ready = false; } }); w.loadURL('arena://g/arena.html?pc=1' + (call.length && !q ? '&call=1' : '') + (q ? '&join=' + encodeURIComponent(q.addr) : link && /^[a-z0-9]{4,20}$/.test(link.g) ? '&join=' + encodeURIComponent(link.a || link.h) + '&g=' + link.g + '&host=' + encodeURIComponent(link.h || '') : ''));
   }
   refuse() { const q = this.ask; this.ask = null; if (q && this.get().net) this.get()._sendTo(q.addr, { t: 'ar', k: 'n', g: q.obj.g, e: 'no' }); }
 }

@@ -106,7 +106,7 @@ else app.whenReady().then(() => {
         if (alive()) win.flashFrame(true);
       },
       arena: (addr, name, o) => { if (!arena.on(addr, name, o)) return; if (alive()) win.webContents.send('signal', { arena: { addr, name } }); if (!alive() || !win.isFocused()) { if (Notification.isSupported()) { const n = new Notification({ title: name, body: ctl.ru('🎮 Зовёт вас в игру «Штурм»', '🎮 Invites you to play Storm') }); n.on('click', show); n.show(); } if (alive()) win.flashFrame(true); } },
-      arenaOpen: (join, call) => arena.open(join, call), arenaNo: () => arena.refuse(),
+      arenaOpen: (join, call, link) => arena.open(join, call, link), arenaNo: () => arena.refuse(),
       ringEnd: () => { if (alive()) { win.setAlwaysOnTop(false); win.flashFrame(false); } },
       full: (on) => { if (alive() && win.isFullScreen() !== on) win.setFullScreen(on); },
       screens: async () => { const m = String(screen.getPrimaryDisplay().id); return (await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: 320, height: 200 } })).map((s) => { shown.set(s.id, s.display_id); return { id: s.id, img: s.thumbnail.toDataURL(), main: s.display_id === m }; }); },

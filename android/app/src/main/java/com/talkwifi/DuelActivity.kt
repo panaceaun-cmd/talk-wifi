@@ -46,6 +46,8 @@ class DuelActivity : ComponentActivity() {
         @JavascriptInterface fun send(line: String) { runOnUiThread { Core.duel.send(line) } }
         @JavascriptInterface fun sendTo(seat: Int, line: String) { runOnUiThread { Core.duel.sendTo(seat, line) } }
         @JavascriptInterface fun exit() { runOnUiThread { leave() } }
+        /** Режим «Штурм» из главного меню игры; выход из него возвращает сюда. */
+        @JavascriptInterface fun storm() { runOnUiThread { if (Core.storm.start(this@DuelActivity, menu = true)) finish() else toast(this@DuelActivity, "WebView") } }
         @JavascriptInterface fun progress(): String = Core.prog.toString()
         @JavascriptInterface fun earn(n: Int, lvl: Int): String = Core.gameEarn(n, lvl)
         @JavascriptInterface fun buy(k: String): String = Core.gameBuy(k)

@@ -108,8 +108,10 @@ fun MsgView(k: String, msg: Msg, t: Map<String, String>, hit: Boolean, a: MsgAct
                 else {
                     if (msg.uri.isNotEmpty() && PIC.containsMatchIn(msg.text)) Pic(msg.uri)
                     val pl = remember(msg.text) { Place.parse(msg.text) }
-                    Text(if (pl != null) Place.short(msg.text) else msg.text, Modifier.align(Alignment.Start).padding(start = 12.dp, end = 12.dp, top = 6.dp))
+                    val st = remember(msg.text) { StormLink.parse(msg.text) }
+                    Text(if (pl != null) Place.short(msg.text) else if (st != null) StormLink.short(msg.text) else msg.text, Modifier.align(Alignment.Start).padding(start = 12.dp, end = 12.dp, top = 6.dp))
                     if (pl != null) PlaceCard(pl.lat, pl.lon, pl.acc, t)
+                    if (st != null) GButton({ if (c.state == "ringing") toast(ctx, t["duIdle"]!!) else if (!c.storm.start(ctx, if (mine || !k.startsWith("c:")) st.h else k.removePrefix("c:"), st)) toast(ctx, t["duWeb"]!!) }, Modifier.align(Alignment.Start).padding(horizontal = 12.dp, vertical = 6.dp)) { Text("⚔ " + (if (c.lang == "ru") "Войти на сервер" else "Join the server"), fontWeight = FontWeight.Bold) }
                 }
                 if (msg.tx.isNotEmpty()) Text("📝 " + msg.tx, Modifier.align(Alignment.Start).padding(horizontal = 12.dp, vertical = 3.dp), fontSize = 13.sp, color = pal.sub)
                 if (msg.tr.isNotEmpty()) Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)) {

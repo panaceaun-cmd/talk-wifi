@@ -21,8 +21,12 @@ import androidx.core.view.WindowInsetsControllerCompat
 import org.json.JSONObject
 
 /** Открыть игру: join — к кому входим; во время разговора остальных зовёт сама страница. Разговор продолжается: звук на громкую, камера выключается. */
-fun Storm.start(x: android.content.Context, join: String? = null): Boolean { val talk = Core.state == "talk"; enter()
-    return try { x.startActivity(android.content.Intent(x, StormActivity::class.java).putExtra("join", join).putExtra("call", talk && join == null).addFlags(android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP or android.content.Intent.FLAG_ACTIVITY_NO_USER_ACTION)); true } catch (e: Exception) { closed(); false } }
+fun Storm.start(x: android.content.Context, join: String? = null, link: StormLink? = null, menu: Boolean = false): Boolean { val talk = Core.state == "talk"; enter()
+    return try { x.startActivity(android.content.Intent(x, StormActivity::class.java).putExtra("join", join).putExtra("call", talk && join == null).putExtra("g", link?.g).putExtra("host", link?.h).putExtra("menu", menu).addFlags(android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP or android.content.Intent.FLAG_ACTIVITY_NO_USER_ACTION)); true } catch (e: Exception) { closed(); false } }
+/** Ссылка на сервер из переписки: h — адрес хозяина, g — номер игры. */
+class StormLink(val h: String, val g: String) { companion object { private val RE = Regex("talkwifi://storm\\?h=([^&\\s]{1,200})&g=([a-z0-9]{4,20})")
+    fun parse(s: String): StormLink? { val m = RE.find(s) ?: return null; return StormLink(android.net.Uri.decode(m.groupValues[1]), m.groupValues[2]) }
+    fun short(s: String) = s.replace(RE, "").trim().removeSuffix("Войти в игру:").trim() } }
 /** Экран игры «Штурм»: страница лежит внутри программы (assets/duel/arena.html); наружу — только прямое соединение с игроками. Микрофон нужен рации и спрашивается при первом нажатии. */
 class StormActivity : ComponentActivity() {
     private val host = "appassets.androidplatform.net"; private var web: WebView? = null; private var ask: PermissionRequest? = null; private var sense: DuelSense? = null
@@ -52,7 +56,9 @@ class StormActivity : ComponentActivity() {
         /** Запись экрана в видео: состояние и команды кнопок игры. */
         @JavascriptInterface fun rec(): String = ScreenRec.state(this@StormActivity)
         @JavascriptInterface fun recCmd(s: String) = ScreenRec.cmd(this@StormActivity, s)
-        @JavascriptInterface fun exit() { runOnUiThread { finish() } }
+        /** Ссылка на сервер — обычным сообщением в чат контакта. */
+        @JavascriptInterface fun say(a: String, t: String) { if (a !in known || t.length > 400 || StormLink.parse(t) == null) return; runOnUiThread { Core.sendText("c:$a", t) } }
+        @JavascriptInterface fun exit() { runOnUiThread { val back = intent.getBooleanExtra("menu", false); finish(); if (back) try { startActivity(android.content.Intent(this@StormActivity, DuelActivity::class.java).putExtra("camp", true).addFlags(android.content.Intent.FLAG_ACTIVITY_NO_USER_ACTION)) } catch (e: Exception) { } } }
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -79,7 +85,7 @@ class StormActivity : ComponentActivity() {
         }
         setContentView(w); hideBars()
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) { override fun handleOnBackPressed() { val x = web; if (x == null) finish() else x.evaluateJavascript("window.onBack?onBack():false") { if (it != "true") finish() } } })
-        w.loadUrl("https://$host/arena.html?phone=1" + (if (join != null) "&join=" + android.net.Uri.encode(join) else if (intent.getBooleanExtra("call", false)) "&call=1" else "") + if (BuildConfig.SHOTS) "&shots=1" else "")
+        w.loadUrl("https://$host/arena.html?phone=1" + (if (join != null) "&join=" + android.net.Uri.encode(join) + (intent.getStringExtra("g")?.let { "&g=$it&host=" + android.net.Uri.encode(intent.getStringExtra("host") ?: "") } ?: "") else if (intent.getBooleanExtra("call", false)) "&call=1" else "") + if (BuildConfig.SHOTS) "&shots=1" else "")
     }
     private fun hideBars() { WindowCompat.getInsetsController(window, window.decorView).apply { systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE; hide(WindowInsetsCompat.Type.systemBars()) } }
     override fun onWindowFocusChanged(f: Boolean) { super.onWindowFocusChanged(f); if (f) hideBars() }

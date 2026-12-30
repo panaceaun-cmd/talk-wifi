@@ -87,7 +87,7 @@ function msgView(key, m) {
       m.fw ? h('div', { class: 'fwd' }, '↪ ' + t('fwdd')) : null,
       m.re ? h('div', { class: 'quote', onclick: (e) => { e.stopPropagation(); if (m.re.i) jumpTo(key, { i: m.re.i }); } }, h('b', null, m.re.n), h('span', null, m.re.x)) : null,
       m.u && !m.vm ? h('img', { class: 'pic', src: m.u, alt: '', onerror: (e) => e.target.remove() }) : null,
-      m.vm ? [grpName ? h('b', { class: 'who1' }, grpName) : null, voiceView(key, m)] : plain(m), m.g ? placeCard(m.g) : null,
+      m.vm ? [grpName ? h('b', { class: 'who1' }, grpName) : null, voiceView(key, m)] : plain(m), m.g ? placeCard(m.g) : null, !m.vm && stormLink(m.x) ? btn(t('stormJoin'), 'green', (e) => { e.stopPropagation(); const l = stormLink(m.x); cmd('arena', { link: { ...l, a: m.m || isG(key) ? l.h : key } }); }, { cls: 'small' }) : null,
       m.tx ? h('div', { class: 'tx' }, '📝 ' + m.tx) : null,
       m.tr ? h('div', { class: 'tr' }, h('div', null, '🌐 ' + m.tr.x), h('div', { class: 'row' }, h('span', { class: 'by' }, t('trBy') + ' · ' + langName(m.tr.l)), btn('🔊', 'light', (e) => { e.stopPropagation(); speak(m.tr.x, m.tr.l); }, { cls: 'small', title: t('trVoice') }), btn('➤ ' + t('trSend'), 'light', (e) => { e.stopPropagation(); cmd('chat', { addr: key, text: m.tr.x, re: m.t }); }, { cls: 'small' }))) : null,
       h('small', null, fmtTime(m.t), m.s ? h('span', { class: 'st ' + m.s }, MARK[m.s]) : null)),

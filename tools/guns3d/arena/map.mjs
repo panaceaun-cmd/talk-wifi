@@ -4,7 +4,7 @@
 export const G = 9.81;
 export const C = 3, H = 3, DOOR = 0.75, DH = 2.25, TH = 0.1;
 export const rng = (s) => { let a = s >>> 0 || 1; const f = () => { a |= 0; a = a + 0x6d2b79f5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; f.i = (n) => Math.floor(f() * n); f.r = (x, y) => x + f() * (y - x); return f; };
-const SIZE = { s: [10, 8], m: [13, 9], l: [16, 11] };
+const SIZE = { s: [10, 8], m: [13, 9], l: [16, 11], x: [20, 14] };
 
 export class Maze {
   /** ex[y][x] — ребро справа от клетки (x−1): вертикальная стена на линии x; ey — горизонтальная на линии y. 0 — проход, 1 — стена, 2 — дверь. */

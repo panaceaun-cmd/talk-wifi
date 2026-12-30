@@ -596,7 +596,7 @@ class Controller extends EventEmitter {
       case 'dismissAlert': this.alertNick = null; this.push(); return true;
       case 'send': if (n && a.obj && SIGNAL.has(a.obj.t)) n.send(String(a.id), a.obj); return true;       // только служебные сообщения звонка
       case 'wake': { if (!n) return false; const ad = String(a.addr || ''); n.wake(String(a.id || ''), ad.slice(0, 8)); if (ad) { this.mesh._wrq(ad); this.mesh.refreshAll(); } return true; }      // позвать в разговор того, кто рядом, но ещё не подключён
-      case 'arena': if (this.host.arenaOpen) { if (a.no) this.host.arenaNo(); else this.host.arenaOpen(!!a.join, Array.isArray(a.call) ? a.call.slice(0, 8).map(String) : []); } return true;
+      case 'arena': if (this.host.arenaOpen) { if (a.no) this.host.arenaNo(); else this.host.arenaOpen(!!a.join, Array.isArray(a.call) ? a.call.slice(0, 8).map(String) : [], a.link && typeof a.link === 'object' ? { a: String(a.link.a || ''), h: String(a.link.h || ''), g: String(a.link.g || '') } : null); } return true;
       case 'sendAddr': if (n && a.obj && (SIGNAL.has(a.obj.t) || a.obj.t === 'du')) return this._sendTo(String(a.addr), a.obj); return false;
       case 'voice': if (n) { const b = Buffer.from(a.data); if (b.length <= 2000) for (const x of (a.addrs || []).slice(0, 20)) { const id = this.directId(x); if (id) n.sendBin(id, Buffer.concat([Buffer.from([0x41]), b])); else this.mesh.sendAudio(x, b); } } return true;
       case 'chat': return this._text(String(a.addr), a.text, { re: a.re ? this._quote(String(a.addr), a.re) : null });

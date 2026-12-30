@@ -568,11 +568,9 @@ val page = c.started && c.open == null                    // вкладки: в�
                             PicTab(tabPic(c.lang, i, c.tab == i), t[k]!!, c.tab == i, { c.tab = i }, Modifier.weight(1f))
                         }
                     }
-                    // «Игра» — прохождение без собеседника; во время разговора камера занята звонком
+                    // «Игра»: AR Дуэль, прохождение и режим «Штурм»; во время разговора камера занята звонком
                     if (!c.finding) Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         GButton({ if (c.state != "idle") toast(ctx, t["duIdle"]!!) else try { ctx.startActivity(Intent(ctx, DuelActivity::class.java).putExtra("camp", true).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)) } catch (e: Exception) { toast(ctx, t["duWeb"]!!) } }, Modifier.weight(1f), kind = GKind.Orange) { Text("🎮 " + t["duel"], fontWeight = FontWeight.Bold) }
-                        // «Штурм»: вид от первого лица, играть можно вместе с компьютерами
-                        GButton({ if (c.state == "ringing") toast(ctx, t["duIdle"]!!) else if (!c.storm.start(ctx)) toast(ctx, t["duWeb"]!!) }, Modifier.weight(1f), kind = GKind.Green) { Text("⚔ " + t["storm"], fontWeight = FontWeight.Bold) }
                     }
                     if (!c.finding) RecButton()
                     if (c.tab == 0 || c.tab == 1) {
