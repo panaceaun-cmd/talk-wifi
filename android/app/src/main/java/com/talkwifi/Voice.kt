@@ -83,7 +83,7 @@ class RelayVoice(private val ctx: Context, private val onFrame: (ByteArray) -> U
             while (running) {
                 var got = 0
                 while (got < frame && running) { val r = rec?.read(buf, got, frame - got) ?: -1; if (r <= 0) { try { Thread.sleep(40) } catch (e: InterruptedException) { }; break }; got += r }
-                if (got == frame && !muted) onFrame(enc.encode(buf))
+                if (got == frame && !muted) { Rec.mine(buf, rate); onFrame(enc.encode(buf)) }
             }
         }.start()
         Thread {                                               // кадры всех собеседников -> смесь -> динамик (запись в AudioTrack задаёт темп)
@@ -92,7 +92,7 @@ class RelayVoice(private val ctx: Context, private val onFrame: (ByteArray) -> U
                 java.util.Arrays.fill(mix, 0)
                 for (q in sources.values) { val p = q.poll() ?: continue; for (i in 0 until minOf(frame, p.size)) mix[i] += p[i].toInt() }
                 val out = ShortArray(frame) { mix[it].coerceIn(-32768, 32767).toShort() }
-                trk?.write(out, 0, frame)
+                if (sources.isNotEmpty()) Rec.far(out, rate); trk?.write(out, 0, frame)
             }
         }.start()
     }

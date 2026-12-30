@@ -574,6 +574,7 @@ val page = c.started && c.open == null                    // вкладки: в�
                         // «Штурм»: вид от первого лица, играть можно вместе с компьютерами
                         GButton({ if (c.state == "ringing") toast(ctx, t["duIdle"]!!) else if (!c.storm.start(ctx)) toast(ctx, t["duWeb"]!!) }, Modifier.weight(1f), kind = GKind.Green) { Text("⚔ " + t["storm"], fontWeight = FontWeight.Bold) }
                     }
+                    if (!c.finding) RecButton()
                     if (c.tab == 0 || c.tab == 1) {
                         Image(painterResource(byLang(c.lang, R.drawable.btn_refresh_n_ru, R.drawable.btn_refresh_n_en)), t["refresh"]!!, Modifier.widthIn(max = 420.dp).fillMaxWidth().align(Alignment.CenterHorizontally).alpha(if (c.refreshing) 0.45f else 1f)
                             .clip(CircleShape).clickable(enabled = !c.refreshing) { c.refreshLinks() }, contentScale = ContentScale.FillWidth)
@@ -866,7 +867,7 @@ val page = c.started && c.open == null                    // вкладки: в�
         c.callFail?.let { (nm, why) -> AlertDialog(onDismissRequest = { c.callFail = null }, title = { Text("📞 $nm") }, text = { Text(t[why]!!) }, confirmButton = { GButton({ c.callFail = null }) { Text("OK") } }) }
         c.added?.let { (nm, at) -> LaunchedEffect(at) { addDlg = false; android.widget.Toast.makeText(ctx, "✅ $nm — ${t["addedBoth"]}", android.widget.Toast.LENGTH_LONG).show(); c.added = null } }
         if (prof) ProfileDialog(t) { prof = false }
-        GoogleDialog(t); RcDialogs(t); DuelDialogs(t)
+        GoogleDialog(t); RcDialogs(t); DuelDialogs(t); RecDialog()
         c.verifyQ.firstOrNull()?.let { (vid, name, digits) ->
             AlertDialog(onDismissRequest = {}, title = { Text(t["vt"]!!) },
                 text = { Column { Text(name); if (vid in c.dups) Text(t["vdup"]!!, style = MaterialTheme.typography.bodySmall); Text(t["vq"]!!); Text(digits, style = MaterialTheme.typography.headlineLarge)

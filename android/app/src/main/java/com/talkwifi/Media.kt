@@ -10,7 +10,7 @@ object Rtc {
     fun factory(ctx: Context): PeerConnectionFactory = factory ?: run {
         PeerConnectionFactory.initialize(PeerConnectionFactory.InitializationOptions.builder(ctx.applicationContext).createInitializationOptions())
         PeerConnectionFactory.builder()
-            .setAudioDeviceModule(org.webrtc.audio.JavaAudioDeviceModule.builder(ctx.applicationContext).setAudioBufferCallback { b, _, ch, rate, n, ts -> ScreenSound.mix(b, ch, rate, n); ts }.createAudioDeviceModule())      // к микрофону можно подмешать звук экрана
+            .setAudioDeviceModule(org.webrtc.audio.JavaAudioDeviceModule.builder(ctx.applicationContext).setAudioBufferCallback { b, _, ch, rate, n, ts -> ScreenSound.mix(b, ch, rate, n); Rec.mine(b, ch, rate, n); ts }.setPlaybackSamplesReadyCallback { Rec.far(it.data, it.channelCount, it.sampleRate) }.createAudioDeviceModule())      // к микрофону можно подмешать звук экрана
             .setVideoEncoderFactory(DefaultVideoEncoderFactory(egl.eglBaseContext, true, true))
             .setVideoDecoderFactory(DefaultVideoDecoderFactory(egl.eglBaseContext))
             .createPeerConnectionFactory().also { factory = it }

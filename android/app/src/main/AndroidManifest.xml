@@ -16,6 +16,7 @@
     <uses-permission android:name="android.permission.NEARBY_WIFI_DEVICES" android:usesPermissionFlags="neverForLocation"/>
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
     <uses-permission android:name="android.permission.CAMERA"/>
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28"/>   <!-- запись экрана в общую папку Movies на старых телефонах -->
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE"/>
@@ -72,6 +73,10 @@
         </provider>
         <service android:name=".TalkService" android:exported="false"
             android:foregroundServiceType="connectedDevice|microphone|camera|mediaProjection"/>
+        <!-- запись экрана в видео: включает только хозяин, согласие спрашивает Android -->
+        <service android:name=".RecService" android:exported="false" android:foregroundServiceType="mediaProjection|microphone"/>
+        <activity android:name=".RecActivity" android:exported="false" android:theme="@style/Clear" android:screenOrientation="behind" android:excludeFromRecents="true"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|keyboard|navigation|uiMode|density"/>
         <!-- управление телефоном: включает только хозяин в настройках, работает только во время управления -->
         <service android:name=".ControlService" android:label="@string/ctl_name" android:exported="true" android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
             <intent-filter><action android:name="android.accessibilityservice.AccessibilityService"/></intent-filter>
