@@ -23,7 +23,7 @@ export class Things {
   item([id, k, x, y]) { if (this.m.has(id) || !MAKE[k]) return; const g = new T.Group(), o = new T.Mesh(g3(k), mat(this.lit(x, y))); if (k === 'shield') { o.rotation.x = -0.18; } g.add(o, ring(GLOW[k], 0.95)); g.position.set(x, y, 0); g.rotation.z = id * 1.7; this.s.add(g); this.m.set(id, { g, k, x, y }); }
   take(id) { const q = this.m.get(id); if (q) { this.s.remove(q.g); q.g.children.forEach((o) => o.material.dispose()); this.m.delete(id); } return q; }
   /** Добыча у убитого: слабый огонёк под телом. */
-  loot(id, x, y) { const g = new T.Group(); g.add(ring(GLOW.loot, 1.5)); g.children[0].material.opacity = 0.3; g.position.set(x, y, 0); this.s.add(g); this.m.set(id, { g, k: 'loot', x, y, till: this.t + 10 }); }
+  loot(id, x, y, z = 0) { const g = new T.Group(); g.add(ring(GLOW.loot, 1.5)); g.children[0].material.opacity = 0.3; g.position.set(x, y, z); this.s.add(g); this.m.set(id, { g, k: 'loot', x, y, till: this.t + 10 }); }
   /** Растяжка: тонкая проволока у пола и граната у косяка — заметить можно, но нужно смотреть. */
   wire([id, x0, y0, x1, y1]) { if (this.W.has(id)) return; const l = Math.hypot(x1 - x0, y1 - y0), g = new T.Group(), a = Math.atan2(y1 - y0, x1 - x0), w = new T.Mesh(new T.CylinderGeometry(0.0045, 0.0045, l, 5), new T.MeshBasicMaterial({ color: this.lit(x0, y0).multiplyScalar(0.42) })); w.rotation.z = Math.PI / 2; w.position.set(l / 2, 0, 0.2); const n = new T.Mesh(mergeGeometries(nade(0.035, 0, 0.19, 1.2)), mat(this.lit(x0, y0).multiplyScalar(0.7))); g.add(w, n); g.position.set(x0, y0, 0); g.rotation.z = a; this.s.add(g); this.W.set(id, { g, p: [x0, y0, x1, y1] }); }
   cut(id) { const q = this.W.get(id); if (q) { this.s.remove(q.g); this.W.delete(id); } }

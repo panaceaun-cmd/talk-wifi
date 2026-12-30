@@ -52,7 +52,8 @@ export class Body {
   /** Вздрогнул от попадания. */
   hurt(dir) { this.flin = 1; this.fs = dir || (Math.random() < 0.5 ? 1 : -1); }
   /** Щит перед бойцом: g — модель или null. */
-  shield(g) { if (this.plate && !g) { this.f.root.remove(this.plate); this.plate = null; } else if (g && !this.plate) { this.plate = g; g.position.set(-0.2, 0.62, 0.38); this.f.root.add(g); } }
+  /** Щит в руках: up — закрылся им, иначе держит сбоку. */
+  shield(g, up) { if (this.plate && !g) { this.f.root.remove(this.plate); this.plate = null; } else if (g && !this.plate) { this.plate = g; this.pk = up ? 1 : 0; this.f.root.add(g); } if (!g) return; this.pk += ((up ? 1 : 0) - this.pk) * 0.2; const k = this.pk, low = this.P && this.P.z < 0 ? 0 : 0; g.position.set(-0.44 + 0.42 * k, 0.1 + 0.5 * k, 0.3 + 0.22 * k + low); g.rotation.z = Math.PI + (1 - k) * 1.35; }
   /** Монстр: m — запись снимка, u — секунд в состоянии. */
   beast(m, dt) { const f = this.f, sp = this.k === 'monster' ? 1 : m.v ? m.v / 0.62 * 0.55 : 1; this.t += dt * (m.s === 'walk' ? clamp(sp, 0.7, 2.6) : 1); const s = m.s === 'walk' ? (this.k === 'monster' ? 'run' : 'walk') : m.s === 'rise' && this.k === 'monster' ? 'peek' : m.s, u = clamp(m.u / (m.dur || 1), 0, 1), P = F().pose(this.kind, s, this.t, { u, side: this.side }); f.set(P, m.x, m.y, m.s === 'die' && m.u > 1.8 ? -(m.u - 1.8) * 0.5 : 0, -m.yaw); this.P = P; }
   show(on) { this.f.root.visible = on; }
