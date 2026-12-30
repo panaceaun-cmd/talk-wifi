@@ -418,7 +418,7 @@ class MainActivity : ComponentActivity() {
     }
     // ---- маленькое окно поверх других программ ----
     private val canPip by lazy { Build.VERSION.SDK_INT >= 26 && packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE) }
-    private fun pipReady() = canPip && Core.state == "talk" && Core.remoteVideos.isNotEmpty() && !Core.busyUi && Core.rc.ses == null && Core.rc.ask == null && Core.duel.live == null
+    private fun pipReady() = canPip && Core.state == "talk" && Core.remoteVideos.isNotEmpty() && !Core.busyUi && Core.rc.ses == null && Core.rc.ask == null && Core.duel.live == null && !Core.storm.open
     @androidx.annotation.RequiresApi(26)
     private fun pipParams(auto: Boolean): android.app.PictureInPictureParams { val a = Core.people().firstOrNull { Core.remoteVideos.containsKey("m:$it") }; val tall = a == null || Core.remoteScr["m:$a"] != true && Core.vtall
         return android.app.PictureInPictureParams.Builder().setAspectRatio(if (tall) android.util.Rational(9, 16) else android.util.Rational(16, 9)).apply { if (Build.VERSION.SDK_INT >= 31) { setAutoEnterEnabled(auto); setSeamlessResizeEnabled(false) } }.build() }
@@ -503,7 +503,7 @@ class MainActivity : ComponentActivity() {
         BackHandler(c.open != null) { c.open = null }
 
         val video = c.state == "talk" && (c.localVideo != null || c.remoteVideos.isNotEmpty())
-        if (canPip && Build.VERSION.SDK_INT >= 31) { val ready = video && c.remoteVideos.isNotEmpty() && !c.busyUi && c.duel.live == null; val scr = c.remoteScr.values.any { it }; LaunchedEffect(ready, scr, c.vtall) { try { setPictureInPictureParams(pipParams(ready)) } catch (e: Exception) { } } }      // Android сам оставит окошко при жесте «домой»
+        if (canPip && Build.VERSION.SDK_INT >= 31) { val ready = video && c.remoteVideos.isNotEmpty() && !c.busyUi && c.duel.live == null && !c.storm.open; val scr = c.remoteScr.values.any { it }; LaunchedEffect(ready, scr, c.vtall) { try { setPictureInPictureParams(pipParams(ready)) } catch (e: Exception) { } } }      // Android сам оставит окошко при жесте «домой»
         LaunchedEffect(video) { callMin = false }
         BackHandler(video && !callMin) { callMin = true }
         // согласие на показ экрана спрашивает сам Android; ответ ждём здесь, а не в панели: она может спрятаться
@@ -572,7 +572,7 @@ val page = c.started && c.open == null                    // вкладки: в�
                     if (!c.finding) Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         GButton({ if (c.state != "idle") toast(ctx, t["duIdle"]!!) else try { ctx.startActivity(Intent(ctx, DuelActivity::class.java).putExtra("camp", true).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)) } catch (e: Exception) { toast(ctx, t["duWeb"]!!) } }, Modifier.weight(1f), kind = GKind.Orange) { Text("🎮 " + t["duel"], fontWeight = FontWeight.Bold) }
                         // «Штурм»: вид от первого лица, играть можно вместе с компьютерами
-                        GButton({ if (c.state != "idle") toast(ctx, t["duIdle"]!!) else try { ctx.startActivity(Intent(ctx, StormActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)) } catch (e: Exception) { toast(ctx, t["duWeb"]!!) } }, Modifier.weight(1f), kind = GKind.Green) { Text("⚔ " + t["storm"], fontWeight = FontWeight.Bold) }
+                        GButton({ if (c.state == "ringing") toast(ctx, t["duIdle"]!!) else if (!c.storm.start(ctx)) toast(ctx, t["duWeb"]!!) }, Modifier.weight(1f), kind = GKind.Green) { Text("⚔ " + t["storm"], fontWeight = FontWeight.Bold) }
                     }
                     if (c.tab == 0 || c.tab == 1) {
                         Image(painterResource(byLang(c.lang, R.drawable.btn_refresh_n_ru, R.drawable.btn_refresh_n_en)), t["refresh"]!!, Modifier.widthIn(max = 420.dp).fillMaxWidth().align(Alignment.CenterHorizontally).alpha(if (c.refreshing) 0.45f else 1f)
@@ -1057,7 +1057,7 @@ fun CallButtons(t: Map<String, String>, share: (() -> Unit)? = null) {
         // «Экран» вдвое уже прежней кнопки: рядом помещается «Игра» (в общем разговоре — против монстров, до 4 человек)
         if (share != null && c.canCam()) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { val small = PaddingValues(4.dp, 9.dp)
             GButton({ share() }, Modifier.weight(0.55f).semantics { contentDescription = t[if (c.scrOn) "scrStop" else "scrShow"]!! }, kind = if (c.scrOn) GKind.Orange else GKind.Light, contentPadding = small) { Text("🖥 " + t[if (c.scrOn) "scr2off" else "scr2"], maxLines = 1, softWrap = false, fontSize = 13.sp) }
-            GButton({ if (c.duel.inp != null) c.duel.accept() else c.duel.setup = true }, Modifier.weight(0.55f), enabled = c.duel.mates().isNotEmpty(), contentPadding = small) { Text("🎮 " + t["duel"], maxLines = 1, softWrap = false, fontSize = 13.sp) }
+            GButton({ if (c.duel.inp != null) c.duel.accept() else c.duel.setup = true }, Modifier.weight(0.55f), enabled = c.state == "talk", contentPadding = small) { Text("🎮 " + t["duel"], maxLines = 1, softWrap = false, fontSize = 13.sp) }
             if (pipOk) Tool(false, "📌 " + t["pip"]!!, Modifier.weight(1f)) { act!!.goPip() } }
         if (share != null) RcTools(t)
     }

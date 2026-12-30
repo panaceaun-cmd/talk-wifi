@@ -72,9 +72,10 @@ function createTray() {
 if (!app.requestSingleInstanceLock()) app.quit();
 else app.whenReady().then(() => {
   // Окну разрешён только доступ к микрофону и камере (для звонков); к экрану — один раз и только после нажатия «Показать экран».
-  const okPerm = (p) => p === 'media' || (p === 'display-capture' && shareId !== null);
-  session.defaultSession.setPermissionRequestHandler((wc, permission, cb) => cb(okPerm(permission)));
-  session.defaultSession.setPermissionCheckHandler((wc, permission) => okPerm(permission));
+  // Игре «Штурм» — ещё и захват мыши: без него она не водит взгляд и не стреляет.
+  const okPerm = (p, wc) => p === 'media' || (p === 'display-capture' && shareId !== null) || (['pointerLock', 'fullscreen'].includes(p) && !!arena && arena.is(wc));
+  session.defaultSession.setPermissionRequestHandler((wc, permission, cb) => cb(okPerm(permission, wc)));
+  session.defaultSession.setPermissionCheckHandler((wc, permission) => okPerm(permission, wc));
   session.defaultSession.setDisplayMediaRequestHandler(async (req, cb) => {
     const id = shareId; if (id === null) { cb({}); return; } shareId = null;
     try { const l = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: 0, height: 0 } }); const s = l.find((x) => x.id === id) || l[0]; cb(s ? { video: s, ...(req.audioRequested && shareSnd ? { audio: shareSnd } : {}) } : {}); } catch (e) { cb({}); }
@@ -101,7 +102,7 @@ else app.whenReady().then(() => {
         if (alive()) win.flashFrame(true);
       },
       arena: (addr, name, o) => { if (!arena.on(addr, name, o)) return; if (alive()) win.webContents.send('signal', { arena: { addr, name } }); if (!alive() || !win.isFocused()) { if (Notification.isSupported()) { const n = new Notification({ title: name, body: ctl.ru('🎮 Зовёт вас в игру «Штурм»', '🎮 Invites you to play Storm') }); n.on('click', show); n.show(); } if (alive()) win.flashFrame(true); } },
-      arenaOpen: (join) => arena.open(join), arenaNo: () => arena.refuse(),
+      arenaOpen: (join, call) => arena.open(join, call), arenaNo: () => arena.refuse(),
       ringEnd: () => { if (alive()) { win.setAlwaysOnTop(false); win.flashFrame(false); } },
       full: (on) => { if (alive() && win.isFullScreen() !== on) win.setFullScreen(on); },
       screens: async () => { const m = String(screen.getPrimaryDisplay().id); return (await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: 320, height: 200 } })).map((s) => { shown.set(s.id, s.display_id); return { id: s.id, img: s.thumbnail.toDataURL(), main: s.display_id === m }; }); },

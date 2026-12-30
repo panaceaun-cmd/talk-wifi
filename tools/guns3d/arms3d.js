@@ -16,7 +16,7 @@ const HANDS = {
   bow: { r: G(0, -7.2, 6.4, 0.34), l: { at: V(0, -2.6, -17), q: UNDER, pose: 'cup' } },
   ppsh: { r: G(0, -5.6, 9.4, 0.42), l: { at: V(0, -1.6, -20.5), q: UNDER, pose: 'cup' }, m: { at: V(0, -14.2, -7.6), q: UP, pose: 'cup' }, k: { knob: 1 } },
   pkm: { r: G(0, -7.6, 5.6, 0.34), l: { at: V(0, -2.2, -26), q: UNDER, pose: 'cup' }, m: { at: V(0.8, -13.4, -11.4), q: UP, pose: 'cup' }, k: { knob: 1 } },
-  ak: { r: G(0, -7.6, 6.4, 0.36), l: { at: V(0, -1.6, -23.5), q: UNDER, pose: 'cup' }, m: { at: V(0, -13.6, -11.4), q: SIDE, pose: 'mag' }, k: { knob: 1 } },
+  ak: { r: G(0, -7.6, 6.4, 0.36), l: { at: V(0, -1.6, -23.5), q: UNDER, pose: 'cup' }, lgl: { at: V(0, -6.2, -25), q: UNDER, pose: 'cup' }, m: { at: V(0, -13.6, -11.4), q: SIDE, pose: 'mag' }, k: { knob: 1 } },
   flame: { r: G(0, -7.2, 5.4, 0.3), l: { at: V(0, -7.0, -30.4), q: SIDE, pose: 'mag' }, m: { at: V(0, -12.4, -17), q: UP, pose: 'cup' }, k: { knob: 1 } },
   rocket: { r: G(0, -9.4, 4.6, 0.2), l: { at: V(0, -4.4, -12), q: UNDER, pose: 'cup' } },
   knife: { r: { at: V(0, -0.2, 6.6), q: q([-0.86, 0.3, -0.42], [0.18, 0.9, -0.3]), pose: 'fist' } } };
@@ -43,10 +43,10 @@ export class Arms {
     /* ---- правая: рукоять; затвор справа — на миг отпускает её ---- */
     let r = grip; if (H.k && H.k.knob) { const o = t >= 0 ? (t - 0.72) * 5000 : e - 330, w = u.bolt ? ease((o + 230) / 200) * (1 - ease((o - 800) / 190)) : t >= 0 ? ease((t - 0.755) / 0.05) * (1 - ease((t - 0.925) / 0.05)) : 0; if (w > 0) r = this.mixed(grip, this.spot({ at: this.knob(k, u.slide), q: KNOB, pose: 'pinch' }, u.slide.matrixWorld, 1), w); } this.put(this.R, r);
     /* ---- левая ---- */
-    const gl = k === 'rifle' && s.arms && s.arms.gl, rest = () => (H.l ? this.spot(gl ? H.lgl : H.l, g, L) : off()), at = (a, m = g) => () => this.spot(a, m, L), P = (o) => { o.visible = true; return o; }; let l;
+    const gl = (k === 'rifle' || k === 'ak') && s.arms && s.arms.gl, O = k === 'ak' ? [-0.8, -5] : [0, 0], rest = () => (H.l ? this.spot(gl ? H.lgl : H.l, g, L) : off()), at = (a, m = g) => () => this.spot(a, m, L), P = (o) => { o.visible = true; return o; }; let l;
     const th = s.now - (s.nadeAt === undefined ? -1e9 : s.nadeAt), gt = (s.now - (s.glAt === undefined ? -1e9 : s.glAt)) / 1000;
     if (th >= 0 && th < 660) l = this.toss(th, off);
-    else if (gl && gt >= 0 && gt < 1.45 && t < 0) { const o = this.prop('shell', () => this.v.shell()), z = gt < 0.62 ? 0 : 1 - ease((gt - 0.62) / 0.36), pos = V(0, -4.6 - z * 5, -34 - z * 13 + (gt > 0.98 ? 8 : 0)); l = this.walk([[0, 0.14, rest], [0.4, 0.5, off], [0.7, 1.02, at({ at: V(0, 0, 1.2), q: SIDE, pose: 'pinch' }, new T.Matrix4().multiplyMatrices(g, new T.Matrix4().setPosition(pos)))], [1.34, 1.45, rest]], gt); if (gt > 0.5 && gt < 1.0) { P(o); o.position.copy(pos).applyMatrix4(g); o.quaternion.setFromRotationMatrix(g); if (l.seg === 1) o.position.add(l.p).sub(at({ at: V(0, 0, 1.2), q: SIDE, pose: 'pinch' }, new T.Matrix4().multiplyMatrices(g, new T.Matrix4().setPosition(pos)))().p); } }
+    else if (gl && gt >= 0 && gt < 1.45 && t < 0) { const o = this.prop('shell', () => this.v.shell()), z = gt < 0.62 ? 0 : 1 - ease((gt - 0.62) / 0.36), pos = V(0, -4.6 + O[0] - z * 5, -34 + O[1] - z * 13 + (gt > 0.98 ? 8 : 0)); l = this.walk([[0, 0.14, rest], [0.4, 0.5, off], [0.7, 1.02, at({ at: V(0, 0, 1.2), q: SIDE, pose: 'pinch' }, new T.Matrix4().multiplyMatrices(g, new T.Matrix4().setPosition(pos)))], [1.34, 1.45, rest]], gt); if (gt > 0.5 && gt < 1.0) { P(o); o.position.copy(pos).applyMatrix4(g); o.quaternion.setFromRotationMatrix(g); if (l.seg === 1) o.position.add(l.p).sub(at({ at: V(0, 0, 1.2), q: SIDE, pose: 'pinch' }, new T.Matrix4().multiplyMatrices(g, new T.Matrix4().setPosition(pos)))().p); } }
     else if (t < 0) l = rest();
     else if (u.bow) { const on = ease((t - 0.25) / 0.45), z = -21 + 18.4 * on; l = this.walk([[0, 0.05, rest], [0.2, 0.7, at({ at: V(-0.6, 0.6, z), q: OVER, pose: 'cup' })], [0.745, 0.75, at({ at: V(-9, -13, 2), q: OVER, pose: 'pinch' })], [0.79, 0.965, at({ at: V(0, 0.9, -11), q: OVER, pose: 'pinch' }, M.matrixWorld)], [1, 1, rest]], t); }
     else if (u.rocket) l = this.walk([[0, 0.06, rest], [0.3, 0.4, off], [0.44, 0.66, at({ at: V(0, -0.4, -36), q: UNDER, pose: 'cup' }, M.matrixWorld)], [0.76, 0.86, at({ at: V(-3, 1, 2), q: OVER, pose: 'pinch' })], [1, 1, rest]], t);

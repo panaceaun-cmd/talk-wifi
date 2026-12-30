@@ -1,5 +1,7 @@
 /* Лабиринт «Штурма»: клетки 3×3 м, стены тонкие, на рёбрах клеток. Комнаты и коридоры строятся по числу-зерну одинаково на всех устройствах и повёрнуты на 180° — обе команды в равных условиях.
    Без графики: этим же кодом пользуются физика, пути ботов и монстров, проверка попаданий и проверки в node. z — вверх, метры. */
+/** Ускорение свободного падения, м/с². */
+export const G = 9.81;
 export const C = 3, H = 3, DOOR = 0.75, DH = 2.25, TH = 0.1;
 export const rng = (s) => { let a = s >>> 0 || 1; const f = () => { a |= 0; a = a + 0x6d2b79f5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; f.i = (n) => Math.floor(f() * n); f.r = (x, y) => x + f() * (y - x); return f; };
 const SIZE = { s: [10, 8], m: [13, 9], l: [16, 11] };
@@ -78,8 +80,8 @@ export class Maze {
     const steps = Math.max(1, Math.ceil(Math.hypot(b.vx, b.vy) * dt / 0.12)), q = dt / steps; b.hitWall = false;
     for (let i = 0; i < steps; i++) { b.x += b.vx * q; b.y += b.vy * q; for (let it = 0; it < 2; it++) for (const s of this.near(b.x, b.y)) { if (s.z1 <= b.z + 0.32 || s.z0 >= b.z + b.h) continue; const cx = Math.max(s.x0, Math.min(b.x, s.x1)), cy = Math.max(s.y0, Math.min(b.y, s.y1)); let dx = b.x - cx, dy = b.y - cy; const l = Math.hypot(dx, dy); if (l >= b.r) continue; b.hitWall = true; if (l > 1e-5) { b.x = cx + dx / l * b.r; b.y = cy + dy / l * b.r; } else { const m = [b.x - s.x0, s.x1 - b.x, b.y - s.y0, s.y1 - b.y], k = m.indexOf(Math.min(...m)); if (k === 0) b.x = s.x0 - b.r; else if (k === 1) b.x = s.x1 + b.r; else if (k === 2) b.y = s.y0 - b.r; else b.y = s.y1 + b.r; } } }
     b.x = Math.max(b.r + TH, Math.min(this.W * C - b.r - TH, b.x)); b.y = Math.max(b.r + TH, Math.min(this.D * C - b.r - TH, b.y));
-    b.vz -= 15 * dt; b.z += b.vz * dt; let fl = 0, top = H; for (const s of this.near(b.x, b.y)) if (b.x + b.r * 0.7 > s.x0 && b.x - b.r * 0.7 < s.x1 && b.y + b.r * 0.7 > s.y0 && b.y - b.r * 0.7 < s.y1) { if (s.z1 <= b.z + 0.34) fl = Math.max(fl, s.z1); else if (s.z0 > b.z + 0.5) top = Math.min(top, s.z0); }
-    if (b.z + b.h > top) { b.z = Math.max(fl, top - b.h); if (b.vz > 0) b.vz = 0; } b.ground = false; if (b.z <= fl + 0.001) { b.fell = b.vz < -5 ? -b.vz : 0; b.z = fl; b.vz = 0; b.ground = true; }
+    b.vz -= G * dt; b.z += b.vz * dt; let fl = 0, top = H; for (const s of this.near(b.x, b.y)) if (b.x + b.r * 0.7 > s.x0 && b.x - b.r * 0.7 < s.x1 && b.y + b.r * 0.7 > s.y0 && b.y - b.r * 0.7 < s.y1) { if (s.z1 <= b.z + 0.34) fl = Math.max(fl, s.z1); else if (s.z0 > b.z + 0.5) top = Math.min(top, s.z0); }
+    if (b.z + b.h > top) { b.z = Math.max(fl, top - b.h); if (b.vz > 0) b.vz = 0; } b.ground = false; if (b.z <= fl + 0.001) { b.fell = b.vz < -2 ? -b.vz : 0; b.z = fl; b.vz = 0; b.ground = true; }
   }
   /** Случайное место подальше от всех точек из списка. */
   spot(pts, far, R = Math.random) { let b = null, m = -1; for (let i = 0; i < 24; i++) { const [cx, cy] = this.mid(Math.floor(R() * this.W * this.D)), x = cx + (R() - 0.5) * 1.2, y = cy + (R() - 0.5) * 1.2; if (!this.free(x, y, 0.5)) continue; const d = pts.reduce((q, p) => Math.min(q, Math.hypot(p[0] - x, p[1] - y)), 99); if (d > far) return [x, y]; if (d > m) { m = d; b = [x, y]; } } return b || this.mid(0); }

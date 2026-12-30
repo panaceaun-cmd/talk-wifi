@@ -556,6 +556,7 @@ function renderCall() {
     ...rcTools(c, tool),
     video ? tool(hud.full ? '🗗' : '⛶', t(hud.full ? 'fullOff' : 'fullOn'), 'light', () => { setFull(!hud.full); renderCall(); }, 'bFull') : null,
     talk ? tool('👤＋', t('addp'), c.panel === 'add' ? 'orange' : 'light', () => { c.panel = c.panel === 'add' ? '' : 'add'; renderCall(); }, 'bAdd') : null,
+    talk ? tool('🎮', t('stormCall'), 'light', () => cmd('arena', { call: [...new Set([c.gid ? '' : c.addr, ...c.peers.keys()].filter(Boolean))] }), 'bStorm') : null,
     tool('📵', t('hang'), 'red', () => endCall(true), 'bEnd')));
   if (video) layer.replaceChildren(h('div', { class: 'call video' + (hud.on ? '' : ' idle') + (rcOn() ? ' ctl' : '') }, vidsEl, rcBar(), h('div', { class: 'hud top' }, ...kids.slice(0, topN).filter(Boolean)), h('div', { class: 'hud bot' }, ...kids.slice(topN).filter(Boolean))));
   else { hud.on = true; layer.replaceChildren(h('div', { class: 'call' }, ...kids.filter(Boolean))); }

@@ -22,14 +22,14 @@ import org.json.JSONObject
 
 /** Экран игры «Штурм»: страница лежит внутри программы (assets/duel/arena.html); наружу — только прямое соединение с игроками. Микрофон нужен рации и спрашивается при первом нажатии. */
 class StormActivity : ComponentActivity() {
-    private val host = "appassets.androidplatform.net"; private var web: WebView? = null; private var ask: PermissionRequest? = null
+    private val host = "appassets.androidplatform.net"; private var web: WebView? = null; private var ask: PermissionRequest? = null; private var sense: DuelSense? = null
     private val mic = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> ask?.let { if (ok) it.grant(arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE)) else it.deny() }; ask = null }
 
     /** Что может вызвать страница. Вызовы приходят не из главного потока. */
     private inner class Bridge {
         private var known = emptySet<String>(); @Volatile private var near = emptySet<String>()
         @JavascriptInterface fun me(): String = JSONObject().put("a", Core.myAddr).put("n", Core.nick.ifEmpty { "Игрок" }).toString()
-        @JavascriptInterface fun people(): String { if (Core.locked) return "[]"; val l = try { Core.gamePeople() } catch (e: Exception) { emptyList() }; known = l.map { it.first }.toSet(); return org.json.JSONArray(l.map { JSONObject().put("k", it.first).put("n", it.second).put("on", it.third > 0) }).toString() }
+        @JavascriptInterface fun people(): String { if (Core.locked) return "[]"; val l = try { Core.gamePeople() } catch (e: Exception) { emptyList() }; known = l.map { it.first }.toSet(); return org.json.JSONArray(l.map { JSONObject().put("k", it.first).put("n", it.second).put("on", it.third > 0).put("talk", it.third == 2) }).toString() }
         @JavascriptInterface fun send(a: String, m: String): Boolean { if (m.length > 60000) return false; val j = try { JSONObject(m) } catch (e: Exception) { return false }; if (j.optString("k") == "i" && Core.reach(a) < 0) return false; runOnUiThread { Core.storm.send(a, j) }; return true }
         @JavascriptInterface fun near(a: String): Boolean = try { Core.reach(a) == 0 } catch (e: Exception) { false }
         /** Адрес телефона в сети Wi-Fi: WebView прячет его за именем *.local, которое другие устройства не поймут. */
@@ -39,14 +39,21 @@ class StormActivity : ComponentActivity() {
         @Suppress("DEPRECATION")
         @JavascriptInterface fun vibrate(ms: Int) { if (Core.duelVib) try { val v = getSystemService(VIBRATOR_SERVICE) as Vibrator; val t = ms.coerceIn(1, 500).toLong(); if (Build.VERSION.SDK_INT >= 26) v.vibrate(VibrationEffect.createOneShot(t, VibrationEffect.DEFAULT_AMPLITUDE)) else v.vibrate(t) } catch (e: Exception) { } }
         @JavascriptInterface fun ready() { runOnUiThread { Core.storm.ready { a, m -> web?.evaluateJavascript("window.arenaMsg&&arenaMsg(${JSONObject.quote(a)},$m,${JSONObject.quote(Core.nameFor(a))})", null) } } }
+        /** Опыт и покупки — общие с «Прохождением» AR Дуэли. */
+        @JavascriptInterface fun progress(): String = Core.prog.toString()
+        @JavascriptInterface fun earn(n: Int): String = Core.gameEarn(n, 1)
+        @JavascriptInterface fun buy(k: String): String = Core.gameBuy(k)
+        /** Как повёрнут телефон: см. DuelSense. */
+        @JavascriptInterface fun pose(): String = sense?.pose ?: ""
+        @JavascriptInterface fun poseName(): String = sense?.name ?: "none"
         @JavascriptInterface fun exit() { runOnUiThread { finish() } }
     }
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(b: Bundle?) {
-        super.onCreate(b); val join = intent.getStringExtra("join"); Core.storm.open = true
+        super.onCreate(b); val join = intent.getStringExtra("join"); if (!Core.storm.open) { finish(); return }
         enableEdgeToEdge(); window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); if (Build.VERSION.SDK_INT >= 28) window.attributes = window.attributes.apply { layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES }
-        val w = try { WebView(this) } catch (e: Exception) { Core.duel.note = "duWeb"; finish(); return }; web = w
+        val w = try { WebView(this) } catch (e: Exception) { Core.duel.note = "duWeb"; Core.storm.closed(); finish(); return }; web = w
         if (BuildConfig.SHOTS) WebView.setWebContentsDebuggingEnabled(true)                     // только проверочная сборка
         w.setBackgroundColor(Color.BLACK); w.settings.apply { javaScriptEnabled = true; domStorageEnabled = true; mediaPlaybackRequiresUserGesture = false; allowFileAccess = false; allowContentAccess = false; textZoom = 100 }
         w.addJavascriptInterface(Bridge(), "STORM")
@@ -66,12 +73,12 @@ class StormActivity : ComponentActivity() {
         }
         setContentView(w); hideBars()
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) { override fun handleOnBackPressed() { val x = web; if (x == null) finish() else x.evaluateJavascript("window.onBack?onBack():false") { if (it != "true") finish() } } })
-        w.loadUrl("https://$host/arena.html?phone=1" + (if (join != null) "&join=" + android.net.Uri.encode(join) else "") + if (BuildConfig.SHOTS) "&shots=1" else "")
+        w.loadUrl("https://$host/arena.html?phone=1" + (if (join != null) "&join=" + android.net.Uri.encode(join) else if (intent.getBooleanExtra("call", false)) "&call=1" else "") + if (BuildConfig.SHOTS) "&shots=1" else "")
     }
     private fun hideBars() { WindowCompat.getInsetsController(window, window.decorView).apply { systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE; hide(WindowInsetsCompat.Type.systemBars()) } }
     override fun onWindowFocusChanged(f: Boolean) { super.onWindowFocusChanged(f); if (f) hideBars() }
     private fun hush(on: Boolean) { web?.evaluateJavascript("window.gameHush&&gameHush($on)", null) }
-    override fun onStart() { super.onStart(); hush(false) }
-    override fun onStop() { hush(true); super.onStop() }
+    override fun onStart() { super.onStart(); hush(false); if (sense == null) sense = DuelSense(this, BuildConfig.SHOTS && Core.noGyro); sense?.start() }
+    override fun onStop() { hush(true); sense?.stop(); super.onStop() }
     override fun onDestroy() { if (isFinishing) { web?.evaluateJavascript("window.ARENA&&ARENA.act('x')", null) }; Core.storm.closed(); web?.destroy(); web = null; super.onDestroy() }
 }

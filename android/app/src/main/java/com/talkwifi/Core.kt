@@ -128,6 +128,10 @@ object Core {
     }
     /** Игра кончилась: всё как было до неё. */
     internal fun duelOff() { busyOut = now(); if (state != "talk") return; if (duelMic && muted) toggleMute(); if (duelSpk && speaker && !duelCam) toggleSpeaker(); if (duelCam && !camOn) toggleCamera() }
+    /** «Штурм» во время разговора: слышно должно быть и собеседника, и игру; камеру выключаем, микрофон остаётся. */
+    private var stCam = false; private var stSpk = false
+    internal fun stormOn() { stCam = false; stSpk = false; if (state != "talk") return; if (scrOn) stopScreen(); stCam = camOn; if (camOn) toggleCamera(); stSpk = !speaker && !AudioRoute.headset(app); if (stSpk) toggleSpeaker() }
+    internal fun stormOff() { busyOut = now(); if (state == "talk") { if (stSpk && speaker && !stCam) toggleSpeaker(); if (stCam && !camOn) toggleCamera() }; stCam = false; stSpk = false }
     internal fun rcSay(a: String, j: JSONObject) = sendToAddr(a, j)
     /** Идёт поиск: кнопка «Игра» уступает место найденному. */
     var finding by mutableStateOf(false)
