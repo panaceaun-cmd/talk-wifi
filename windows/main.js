@@ -65,7 +65,7 @@ function createTray() {
     const menu = () => tray.setContextMenu(Menu.buildFromTemplate([
       { label: ctl.ru('Открыть Talk Wi-Fi', 'Open Talk Wi-Fi'), click: show },
       { label: ctl.ru('Обновить связь', 'Refresh connection'), click: () => ctl.cmd('refresh', {}) },
-      ...(rec ? [{ label: rec.on ? ctl.ru('■ Выключить запись и сохранить', '■ Stop recording and save') : ctl.ru('● Записать экран', '● Record the screen'), enabled: !rec.busy, click: () => rec.toggle() }] : []),
+      ...(rec ? [{ label: rec.on ? ctl.ru('■ Выключить запись и сохранить', '■ Stop recording and save') : ctl.ru('● Записать игру', '● Record the screen'), enabled: !rec.busy, click: () => rec.toggle() }] : []),
       { type: 'separator' }, ...callMenu(), { type: 'separator' }, { label: ctl.ru('Выйти', 'Quit'), click: () => app.quit() }]));
     menu(); tray.on('click', show); return menu;
   } catch (e) { tray = null; return () => {}; }
@@ -105,7 +105,7 @@ else app.whenReady().then(() => {
         if (Notification.isSupported()) { const n = new Notification({ title, body, silent: true }); n.on('click', show); n.show(); }
         if (alive()) win.flashFrame(true);
       },
-      arena: (addr, name, o) => { if (!arena.on(addr, name, o)) return; if (alive()) win.webContents.send('signal', { arena: { addr, name } }); if (!alive() || !win.isFocused()) { if (Notification.isSupported()) { const n = new Notification({ title: name, body: ctl.ru('🎮 Зовёт вас в игру «Штурм»', '🎮 Invites you to play Storm') }); n.on('click', show); n.show(); } if (alive()) win.flashFrame(true); } },
+      arena: (addr, name, o) => { if (!arena.on(addr, name, o)) return; if (alive()) win.webContents.send('signal', { arena: { addr, name } }); if (!alive() || !win.isFocused()) { if (Notification.isSupported()) { const n = new Notification({ title: name, body: ctl.ru('🎮 Зовёт вас в игру Game CS-PANACEA', '🎮 Invites you to play Game CS-PANACEA') }); n.on('click', show); n.show(); } if (alive()) win.flashFrame(true); } },
       arenaOpen: (join, call, link) => arena.open(join, call, link), arenaNo: () => arena.refuse(),
       ringEnd: () => { if (alive()) { win.setAlwaysOnTop(false); win.flashFrame(false); } },
       full: (on) => { if (alive() && win.isFullScreen() !== on) win.setFullScreen(on); },

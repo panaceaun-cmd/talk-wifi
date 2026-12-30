@@ -570,9 +570,9 @@ val page = c.started && c.open == null                    // вкладки: в�
                     }
                     // «Игра»: AR Дуэль, прохождение и режим «Штурм»; во время разговора камера занята звонком
                     if (!c.finding) Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        GButton({ if (c.state != "idle") toast(ctx, t["duIdle"]!!) else try { ctx.startActivity(Intent(ctx, DuelActivity::class.java).putExtra("camp", true).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)) } catch (e: Exception) { toast(ctx, t["duWeb"]!!) } }, Modifier.weight(1f), kind = GKind.Orange) { Text("🎮 " + t["duel"], fontWeight = FontWeight.Bold) }
+                        GButton({ if (c.state != "idle") toast(ctx, t["duIdle"]!!) else try { ctx.startActivity(Intent(ctx, DuelActivity::class.java).putExtra("camp", true).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)) } catch (e: Exception) { toast(ctx, t["duWeb"]!!) } }, Modifier.weight(1.12f).height(34.dp), kind = GKind.Orange, contentPadding = PaddingValues(6.dp, 2.dp)) { Text("🎮 " + t["duel"], fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1, softWrap = false) }
+                        RecButton(Modifier.weight(0.88f).height(34.dp))
                     }
-                    if (!c.finding) RecButton()
                     if (c.tab == 0 || c.tab == 1) {
                         Image(painterResource(byLang(c.lang, R.drawable.btn_refresh_n_ru, R.drawable.btn_refresh_n_en)), t["refresh"]!!, Modifier.widthIn(max = 420.dp).fillMaxWidth().align(Alignment.CenterHorizontally).alpha(if (c.refreshing) 0.45f else 1f)
                             .clip(CircleShape).clickable(enabled = !c.refreshing) { c.refreshLinks() }, contentScale = ContentScale.FillWidth)
@@ -1055,9 +1055,9 @@ fun CallButtons(t: Map<String, String>, share: (() -> Unit)? = null) {
         val act = ctx as? MainActivity; val pipOk = act != null && share != null && c.remoteVideos.isNotEmpty() && Build.VERSION.SDK_INT >= 26 && ctx.packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)
         // «Экран» вдвое уже прежней кнопки: рядом помещается «Игра» (в общем разговоре — против монстров, до 4 человек)
         if (share != null && c.canCam()) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { val small = PaddingValues(4.dp, 9.dp)
-            GButton({ share() }, Modifier.weight(0.55f).semantics { contentDescription = t[if (c.scrOn) "scrStop" else "scrShow"]!! }, kind = if (c.scrOn) GKind.Orange else GKind.Light, contentPadding = small) { Text("🖥 " + t[if (c.scrOn) "scr2off" else "scr2"], maxLines = 1, softWrap = false, fontSize = 13.sp) }
-            GButton({ if (c.duel.inp != null) c.duel.accept() else c.duel.setup = true }, Modifier.weight(0.55f), enabled = c.state == "talk", contentPadding = small) { Text("🎮 " + t["duel"], maxLines = 1, softWrap = false, fontSize = 13.sp) }
-            if (pipOk) Tool(false, "📌 " + t["pip"]!!, Modifier.weight(1f)) { act!!.goPip() } }
+            GButton({ share() }, Modifier.weight(0.5f).semantics { contentDescription = t[if (c.scrOn) "scrStop" else "scrShow"]!! }, kind = if (c.scrOn) GKind.Orange else GKind.Light, contentPadding = small) { Text("🖥 " + t[if (c.scrOn) "scr2off" else "scr2"], maxLines = 1, softWrap = false, fontSize = 13.sp) }
+            GButton({ if (c.duel.inp != null) c.duel.accept() else c.duel.setup = true }, Modifier.weight(1f), enabled = c.state == "talk", contentPadding = small) { Text("🎮 " + t["duel"], maxLines = 1, softWrap = false, fontSize = 11.5.sp) }
+            if (pipOk) Tool(false, "📌 " + t["pip"]!!, Modifier.weight(0.7f)) { act!!.goPip() } }
         if (share != null) RcTools(t)
     }
     if (add) {
