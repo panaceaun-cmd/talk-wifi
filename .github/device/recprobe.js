@@ -1,4 +1,4 @@
-const {app,BrowserWindow,session,desktopCapturer,powerSaveBlocker}=require('electron');const fs=require('fs'),path=require('path'),os=require('os');const OUT=process.env.OUT;
+const {app,BrowserWindow,session,desktopCapturer,powerSaveBlocker}=require('electron');const fs=require('fs'),path=require('path'),os=require('os');const OUT=path.resolve(process.env.OUT);
 app.whenReady().then(async()=>{console.log(os.release(),process.versions.chrome);fs.writeFileSync(path.join(OUT,'p.html'),'<canvas id=c width=1280 height=720></canvas>');
 session.defaultSession.setDisplayMediaRequestHandler(async(q,cb)=>{const s=(await desktopCapturer.getSources({types:['screen'],thumbnailSize:{width:0,height:0}}))[0];console.log('источник',s&&s.id);cb({video:s,...(q.audioRequested?{audio:'loopback'}:{})})});
 const w=new BrowserWindow({show:true,width:800,height:600,webPreferences:{backgroundThrottling:false}});await w.loadFile(path.join(OUT,'p.html'));
