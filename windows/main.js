@@ -65,7 +65,7 @@ function createTray() {
     const menu = () => tray.setContextMenu(Menu.buildFromTemplate([
       { label: ctl.ru('Открыть Talk Wi-Fi', 'Open Talk Wi-Fi'), click: show },
       { label: ctl.ru('Обновить связь', 'Refresh connection'), click: () => ctl.cmd('refresh', {}) },
-      ...(rec ? [{ label: rec.on ? ctl.ru('⏹ Выключить запись и сохранить', '⏹ Stop recording and save') : ctl.ru('⏺ Записать экран', '⏺ Record the screen'), enabled: !rec.busy, click: () => rec.toggle() }] : []),
+      ...(rec ? [{ label: rec.on ? ctl.ru('■ Выключить запись и сохранить', '■ Stop recording and save') : ctl.ru('● Записать экран', '● Record the screen'), enabled: !rec.busy, click: () => rec.toggle() }] : []),
       { type: 'separator' }, ...callMenu(), { type: 'separator' }, { label: ctl.ru('Выйти', 'Quit'), click: () => app.quit() }]));
     menu(); tray.on('click', show); return menu;
   } catch (e) { tray = null; return () => {}; }
