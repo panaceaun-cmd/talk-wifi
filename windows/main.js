@@ -145,5 +145,5 @@ else app.whenReady().then(() => {
   app.on('activate', show);
 });
 app.on('second-instance', show);
-app.on('before-quit', (e) => { if (rec && (rec.on || rec.stopping)) { e.preventDefault(); rec.stop().finally(() => app.quit()); return; } quitting = true; if (ctl) ctl.shutdown(); });
+app.on('before-quit', (e) => { if (rec && (rec.on || rec.stopping)) { e.preventDefault(); rec.stop().finally(() => app.quit()); return; } quitting = true; require('./src/upnp').closeAll().catch(() => {}); if (ctl) ctl.shutdown(); });
 app.on('window-all-closed', () => app.quit());

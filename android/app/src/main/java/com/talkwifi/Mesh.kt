@@ -241,7 +241,7 @@ class Mesh(private val net: Net, private val main: Handler, private val contacts
         if (!contacts().containsKey(dst)) return
         val plain = byteArrayOf('J'.code.toByte()) + j.toString().toByteArray()
         val st = sess[dst]
-        if (st != null && st.authed && route(dst) != null) { sendEnc(dst, st, plain, j.optString("t") == "fc"); return }
+        if (st != null && st.authed && route(dst) != null) { sendEnc(dst, st, plain, j.optString("t").let { it == "fc" || it == "ar" && j.optString("k") == "m" }); return }
         if (j.optString("t") in listOf("chat", "wipe")) { pending.getOrPut(dst) { ArrayDeque() }.let { if (it.size < 50) it.add(plain) }; until[dst] = now() + 90000 }
         pump(dst)
     }

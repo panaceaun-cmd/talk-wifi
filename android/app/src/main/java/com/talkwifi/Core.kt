@@ -1092,7 +1092,7 @@ object Core {
         val a = id.removePrefix("m:")
         if (far || media == null) addFar(a)
         else {
-            val c = Call(app, { j -> ui { csend(id, j) } }, caller, media!!, { outTrack() }) { tr -> ui { if (id in calls) { rtracks[id] = tr; remoteVideos[id] = tr } } }
+            val c = Call(app, { j -> ui { csend(id, j) } }, caller, media!!, { inetOn && reach(id.removePrefix("m:")) >= WAN - 1 }, { outTrack() }) { tr -> ui { if (id in calls) { rtracks[id] = tr; remoteVideos[id] = tr } } }
             calls[id] = c; had = true; invited.remove(a); if (caller) c.offer()
         }
         peersIn = calls.size + vparts.size

@@ -9,7 +9,7 @@ import java.nio.ByteBuffer
 /** Узлы, которые подсказывают телефону его внешний адрес (сам разговор и файлы через них не идут; ретрансляторов TURN нет намеренно). Без интернета не нужны. */
 object Ice {
     fun servers(): List<PeerConnection.IceServer> = if (!Core.inetOn) emptyList() else
-        listOf("stun:stun.cloudflare.com:3478", "stun:stun.l.google.com:19302").map { PeerConnection.IceServer.builder(it).createIceServer() }
+        listOf("stun:stun.cloudflare.com:3478", "stun:stun.l.google.com:19302", "stun:stun.cloudflare.com:53").map { PeerConnection.IceServer.builder(it).createIceServer() }
 }
 
 /**
@@ -31,7 +31,7 @@ class Pipe(ctx: Context, private val main: Handler, opener: Boolean, voice: Bool
     private val pc: PeerConnection = Rtc.factory(ctx).createPeerConnection(PeerConnection.RTCConfiguration(Ice.servers()).apply {
         sdpSemantics = PeerConnection.SdpSemantics.UNIFIED_PLAN; continualGatheringPolicy = PeerConnection.ContinualGatheringPolicy.GATHER_CONTINUALLY
     }, object : PeerConnection.Observer {
-        override fun onIceCandidate(c: IceCandidate) { ui { sig(JSONObject().put("t", "pi").put("m", c.sdpMid).put("i", c.sdpMLineIndex).put("s", c.sdp)) } }
+        override fun onIceCandidate(c: IceCandidate) { val s = { x: String -> ui { sig(JSONObject().put("t", "pi").put("m", c.sdpMid).put("i", c.sdpMLineIndex).put("s", x)) }; Unit }; s(c.sdp); Upnp.extra(c.sdp, Core.inetOn, s) }
         override fun onIceConnectionChange(s: PeerConnection.IceConnectionState) {
             if (s == PeerConnection.IceConnectionState.FAILED) ui { end() }
             else if (s == PeerConnection.IceConnectionState.DISCONNECTED) main.postDelayed({ if (!closed && state == s) end() }, 2500); state = s

@@ -181,7 +181,7 @@ class Mesh {
   sendJson(dst, j) {
     if (!this.contacts()[dst]) return;
     const body = Buffer.from(JSON.stringify(j)), st = this.sess.get(dst);
-    if (st && st.authed && this.route(dst)) { this._sendEnc(dst, st, 0x4a, body, { bulk: j.t === 'fc' }); return; }
+    if (st && st.authed && this.route(dst)) { this._sendEnc(dst, st, 0x4a, body, { bulk: j.t === 'fc' || (j.t === 'ar' && j.k === 'm') }); return; }
     if (j.t === 'chat' || j.t === 'wipe') {
       const q = this.pending.get(dst) || []; if (q.length < 50) q.push(body);
       this.pending.set(dst, q); this.until.set(dst, Date.now() + 90000);

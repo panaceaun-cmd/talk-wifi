@@ -15,7 +15,9 @@ const canTalk = (r) => r >= 0;
 const sayFar = (addr) => sendAddr(addr, { t: 'far', ...(isGw(addr) ? { gw: 1 } : {}) });
 const upTo = (addr) => !!linkTo(addr);
 /** Узлы, которые подсказывают компьютеру его внешний адрес (сам разговор через них не идёт). */
-const iceCfg = () => ({ iceServers: S && S.inet ? [{ urls: ['stun:stun.cloudflare.com:3478', 'stun:stun.l.google.com:19302'] }] : [] });      // ретрансляторов (TURN) нет намеренно: звук и видео идут только напрямую
+const iceCfg = () => ({ iceServers: S && S.inet ? [{ urls: ['stun:stun.cloudflare.com:3478', 'stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:53'] }] : [] });      // ретрансляторов (TURN) нет намеренно: звук и видео идут только напрямую
+/** Просим домашний роутер пропустить к нам этот порт (src/upnp.js): тогда к нам напрямую попадёт и телефон с мобильным интернетом. add получит ещё один наш адрес. */
+function door(c, add) { const m = /^candidate:\S+ 1 udp \d+ (\d+\.\d+\.\d+\.\d+) (\d+) typ host/i.exec(c); if (!m || !S || !S.inet) return; Promise.resolve(cmd('door', { port: +m[2] })).then((a) => { const x = /^(\d+\.\d+\.\d+\.\d+):(\d+)$/.exec(a || ''); if (x) add(`candidate:77${m[2]} 1 udp 1677729023 ${x[1]} ${x[2]} typ srflx raddr ${m[1]} rport ${m[2]} generation 0`); }).catch(() => {}); }
 const groupOf = (gid) => S.groups.find((g) => g.id === gid) || null;
 const othersOf = (gid) => { const g = groupOf(gid); return g ? g.members.filter((m) => !m.me) : []; };
 
@@ -190,7 +192,7 @@ function addPeer(c, addr, name, caller) {
   const pc = new RTCPeerConnection(iceCfg()); const p = { addr, name, pc, caller, pending: [], remote: null, camOn: false, bad: Date.now(), n: 0 }; c.had = true; c.invited.delete(addr);
   c.peers.set(addr, p); [micOf(c), vid(c)].filter(Boolean).forEach((x) => pc.addTrack(x, c.stream));
   if (caller && c.mode === 'v' && c.noCam && !vid(c)) pc.addTransceiver('video', { direction: 'recvonly' });
-  pc.onicecandidate = (e) => { if (e.candidate) sendAddr(addr, { t: 'ice', m: e.candidate.sdpMid, i: e.candidate.sdpMLineIndex, s: e.candidate.candidate }); };
+  pc.onicecandidate = (e) => { if (!e.candidate) return; const s = (x) => { if (pc.signalingState !== 'closed') sendAddr(addr, { t: 'ice', m: e.candidate.sdpMid, i: e.candidate.sdpMLineIndex, s: x }); }; s(e.candidate.candidate); if (reachOf(addr) >= WAN - 1) door(e.candidate.candidate, s); };
   pc.ontrack = (e) => {
     p.remote = p.remote || new MediaStream(); p.remote.getTracks().forEach((x) => { if (x.kind === e.track.kind && x !== e.track) p.remote.removeTrack(x); }); p.remote.addTrack(e.track);
     if (!p.audio) { p.audio = h('audio', { autoplay: true }); document.getElementById('audios').append(p.audio); }

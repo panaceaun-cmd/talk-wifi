@@ -4,7 +4,7 @@
  * Страница лежит внутри программы (протокол arena://) и сама в интернет не ходит, кроме прямого соединения с игроками. О соединении устройства
  * договариваются сообщениями {t:'ar'} через ту же защищённую связь, что и чат. Начинать бой могут только контакты и доверенные устройства рядом.
  */
-const { app, BrowserWindow, ipcMain, protocol } = require('electron'); const fs = require('fs'), os = require('os'), path = require('path');
+const { app, BrowserWindow, ipcMain, protocol } = require('electron'); const upnp = require('./upnp'); const fs = require('fs'), os = require('os'), path = require('path');
 const progress = require('./progress');
 const DIR = () => (app.isPackaged ? path.join(process.resourcesPath, 'duel') : path.join(__dirname, '../../android/app/src/main/assets/duel'));
 const MIME = { js: 'text/javascript', html: 'text/html', webp: 'image/webp', ogg: 'audio/ogg' };
@@ -20,6 +20,8 @@ class Arena {
     const own = (e) => this.alive() && e.sender === this.win.webContents, on = (k, f) => ipcMain.on('arena:' + k, (e, ...a) => { let v = null; try { if (own(e)) v = f(...a); } catch (x) { console.warn('штурм ' + k + ': ' + x); } e.returnValue = v; });
     on('me', () => ({ a: this.get().me, n: this.get().d.nick || 'Игрок' })); on('people', () => this.people()); on('ip', myIp); on('inet', () => !!this.get().d.inet);
     on('send', (a, o) => !!(this.get().net && o && o.t === 'ar' && this.get()._sendTo(String(a), o))); on('near', (a) => !!this.get().directId(String(a)));
+    // Каким путём доходят сообщения: 0 — никак, 1 — одна сеть, 2 — цепочка рядом, 3 — через интернет
+    on('way', (a) => { const r = this.get().reach(String(a)); return r < 0 ? 0 : r === 0 ? 1 : r < 98 ? 2 : 3; }); ipcMain.handle('arena:map', (e, p) => (own(e) ? upnp.map(p | 0).catch(() => '') : ''));
     on('progress', () => progress.get(this.get().d)); const save = (p) => { this.get().store.save(); return p; }; on('earn', (n) => save(progress.earn(this.get().d, n))); on('buy', (k) => save(progress.buy(this.get().d, String(k))));
     // Захват мыши после загрузки боя: щелчок «Начать» был давно, поэтому просит сама программа
     on('grab', () => { this.win.webContents.executeJavaScript('document.getElementById("gl").requestPointerLock()', true).catch(() => {}); return true; });

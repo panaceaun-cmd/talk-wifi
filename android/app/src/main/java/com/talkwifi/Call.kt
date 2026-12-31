@@ -7,7 +7,7 @@ import org.webrtc.*
 /** Одно WebRTC-соединение с одним собеседником (DTLS-SRTP). Сигнализация — по зашифрованной связи Nearby. */
 class Call(
     ctx: Context, private val send: (JSONObject) -> Unit,
-    val caller: Boolean, media: LocalMedia,
+    val caller: Boolean, media: LocalMedia, private val far: () -> Boolean,
     private val cam: () -> VideoTrack?,                        // что отправляем: мой экран или камера, если включены
     private val onVideo: (VideoTrack) -> Unit
 ) {
@@ -28,7 +28,7 @@ class Call(
     private fun remote(t: MediaStreamTrack?) { (t as? VideoTrack)?.let { if (it !== gotRemote) { gotRemote = it; onVideo(it) } } }
 
     private val pc: PeerConnection = f.createPeerConnection(conf(), object : PeerConnection.Observer {
-        override fun onIceCandidate(c: IceCandidate) = send(JSONObject().put("t", "ice").put("m", c.sdpMid).put("i", c.sdpMLineIndex).put("s", c.sdp))
+        override fun onIceCandidate(c: IceCandidate) { val s = { x: String -> if (!closed) send(JSONObject().put("t", "ice").put("m", c.sdpMid).put("i", c.sdpMLineIndex).put("s", x)) }; s(c.sdp); Upnp.extra(c.sdp, far(), s) }
         override fun onIceConnectionChange(s: PeerConnection.IceConnectionState) {
             val now = System.currentTimeMillis()                               // за восстановлением следит Core.watchCall
             if (s == PeerConnection.IceConnectionState.CONNECTED || s == PeerConnection.IceConnectionState.COMPLETED) { bad = 0; ok = true } else if (bad == 0L) bad = now

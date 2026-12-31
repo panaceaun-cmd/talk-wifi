@@ -7,7 +7,7 @@ const strayPi = [];                                                             
 function pipeNew(a, x) {
   pipeEnd(a); const pc = new RTCPeerConnection(iceCfg()), p = { pc, dc: null, pending: [], x }; pipes.set(a, p);
   const sig = (obj) => cmd('pipe', { addr: a, obj: { ...obj, x } }), mine = () => pipes.get(a) === p;
-  pc.onicecandidate = (e) => { if (e.candidate && mine()) sig({ t: 'pi', m: e.candidate.sdpMid, i: e.candidate.sdpMLineIndex, s: e.candidate.candidate }); };
+  pc.onicecandidate = (e) => { if (!e.candidate) return; const s = (y) => { if (mine()) sig({ t: 'pi', m: e.candidate.sdpMid, i: e.candidate.sdpMLineIndex, s: y }); }; s(e.candidate.candidate); door(e.candidate.candidate, s); };
   pc.oniceconnectionstatechange = () => { const st = pc.iceConnectionState; if (!mine()) return; if (st === 'failed' || st === 'closed') pipeEnd(a, true); else if (st === 'disconnected') setTimeout(() => { if (mine() && pc.iceConnectionState === 'disconnected') pipeEnd(a, true); }, 2500); };
   p.use = (dc) => { p.dc = dc; dc.onopen = () => { clearTimeout(p.timer); if (mine()) cmd('pipe', { addr: a, on: true }); }; dc.onclose = () => { if (mine()) pipeEnd(a, true); }; dc.onmessage = (e) => { if (typeof e.data === 'string') cmd('pipe', { addr: a, data: e.data }); }; };
   pc.ondatachannel = (e) => p.use(e.channel); p.sig = sig; p.timer = setTimeout(() => { if (mine()) pipeEnd(a, true); }, 9000); return p;

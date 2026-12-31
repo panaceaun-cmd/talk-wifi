@@ -9,7 +9,7 @@ HERE="$(cd "$(dirname "$0")" && pwd)"; K="$HERE/../app/src/main/java/com/talkwif
 [ -d ap ] || { git clone -q --depth 1 --filter=blob:none --sparse https://github.com/Sable/android-platforms ap; git -C ap sparse-checkout set android-37; }
 rm -rf kt2 classes; mkdir kt2 classes; JAR=ap/android-37/android.jar
 javac -nowarn -d classes -cp $JAR $(find "$HERE/android-src" json/src/main/java -name '*.java')
-for f in Vq Fetch Wan Tun Phone Place Pipe Net LanLink Core Call Files Mesh Sealed Secure Ident Store Updater AudioRoute Remote Duel Storm; do cp "$K/$f.kt" kt2/; done
+for f in Vq Fetch Wan Tun Phone Place Pipe Net LanLink Core Call Files Mesh Sealed Secure Ident Store Updater AudioRoute Remote Duel Storm Upnp; do cp "$K/$f.kt" kt2/; done
 python3 -I - "$K" <<'P'
 import sys,re
 K=sys.argv[1]
@@ -67,6 +67,7 @@ fun main() {
       "buy" -> c.gameBuy(j.getString("k"))
       "storm" -> JSONObject().put("in", c.storm.inp ?: "").put("ev", duEv.joinToString("|")).toString()
       "stGo" -> { val a = c.storm.accept(); c.storm.enter(); c.storm.ready { x, m -> duEv.add(x.take(6) + m) }; a ?: "" }
+      "upnp" -> { Upnp.port = j.getInt("p"); Upnp.host = j.getString("h"); Upnp.any = true; val q = java.util.concurrent.LinkedBlockingQueue<String>(); Upnp.map(j.getInt("x")) { q.add(it) }; q.poll(9, java.util.concurrent.TimeUnit.SECONDS) ?: "?" }
       "stNo" -> { c.storm.refuse(); "ok" }
       "stSend" -> c.storm.send(j.getString("a"), j.getJSONObject("m")).toString()
       "duKit" -> { c.duel.mine = Duel.clean(j.getJSONObject("kit")); "ok" }

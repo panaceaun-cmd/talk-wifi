@@ -53,6 +53,10 @@ class StormActivity : ComponentActivity() {
         @JavascriptInterface fun people(): String { if (Core.locked) return "[]"; val l = try { Core.gamePeople() } catch (e: Exception) { emptyList() }; known = l.map { it.first }.toSet(); return org.json.JSONArray(l.map { JSONObject().put("k", it.first).put("n", it.second).put("on", it.third > 0).put("talk", it.third == 2) }).toString() }
         @JavascriptInterface fun send(a: String, m: String): Boolean { if (m.length > 60000) return false; val j = try { JSONObject(m) } catch (e: Exception) { return false }; if (j.optString("k") == "i" && Core.reach(a) < 0) return false; runOnUiThread { Core.storm.send(a, j) }; return true }
         @JavascriptInterface fun near(a: String): Boolean = try { Core.reach(a) == 0 } catch (e: Exception) { false }
+        /** Каким путём доходят сообщения: 0 — никак, 1 — одна сеть, 2 — цепочка телефонов рядом, 3 — через интернет. */
+        @JavascriptInterface fun way(a: String): Int = try { Core.reach(a).let { if (it < 0) 0 else if (it == 0) 1 else if (it < WAN - 1) 2 else 3 } } catch (e: Exception) { 0 }
+        /** Попросить роутер открыть порт (Upnp.kt); ответ — в MAPS[key]. */
+        @JavascriptInterface fun map(port: Int, key: String) { if (!Regex("m\\d{1,5}").matches(key)) return; Upnp.map(port) { r -> runOnUiThread { web?.evaluateJavascript("window.MAPS&&MAPS['$key']&&MAPS['$key']('$r')", null) } } }
         /** Адрес телефона в сети Wi-Fi: WebView прячет его за именем *.local, которое другие устройства не поймут. */
         @JavascriptInterface fun ip(): String = try { val l = java.net.NetworkInterface.getNetworkInterfaces().toList().filter { it.isUp && !it.isLoopback }.flatMap { n -> n.inetAddresses.toList().filter { it is java.net.Inet4Address && it.isSiteLocalAddress }.map { n.name to it.hostAddress!! } }; (l.firstOrNull { it.first.startsWith("wlan") } ?: l.firstOrNull { Regex("^(ap|swlan|softap|eth)").containsMatchIn(it.first) } ?: l.firstOrNull())?.second ?: "" } catch (e: Exception) { "" }
         @JavascriptInterface fun inet(): Boolean = Core.inetOn
