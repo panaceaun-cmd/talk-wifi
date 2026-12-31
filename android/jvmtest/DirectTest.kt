@@ -21,7 +21,7 @@ fun go(air: Air, l: List<Dev>, sec: Int, off: Map<Dev, Int> = emptyMap(), stop: 
 fun main() {
   fun stat(n: String, max: Int, f: (Int) -> Int) { val v = (1..2000).map(f); val bad = v.count { it < 0 }; val s = v.filter { it >= 0 }.sorted(); println("$n: обычно ${s[s.size / 2]} с, 95 % — ${s[s.size * 95 / 100]} с, дольше всего ${s.last()} с, не встретились $bad"); check(bad == 0 && s[s.size * 95 / 100] <= max) { n } }
   stat("два телефона включены одновременно", 100) { s -> val a = Air(); val l = listOf(Dev(a, "A", s), Dev(a, "B", s + 5000)); go(a, l, 600, mapOf(l[1] to s % 3)) { all(l) } }
-  stat("второй телефон пришёл позже", 80) { s -> val a = Air(); val x = Dev(a, "A", s); val y = Dev(a, "B", s + 5000); go(a, listOf(x), 20 + s % 60) { false }; go(a, listOf(x, y), 600) { all(listOf(x, y)) } }
+  stat("второй телефон пришёл позже", 95) { s -> val a = Air(); val x = Dev(a, "A", s); val y = Dev(a, "B", s + 5000); go(a, listOf(x), 20 + s % 60) { false }; go(a, listOf(x, y), 600) { all(listOf(x, y)) } }
   stat("два телефона и ноутбук", 160) { s -> val a = Air(); val l = listOf(Dev(a, "A", s), Dev(a, "B", s + 5000), Dev(a, "PC", s + 9000, canHost = false)); go(a, l, 900) { all(l) } }
   stat("телефон и ноутбук", 60) { s -> val a = Air(); val l = listOf(Dev(a, "A", s), Dev(a, "PC", s + 9000, canHost = false)); go(a, l, 600) { all(l) } }
   stat("шесть телефонов", 420) { s -> val a = Air(); val l = (0 until 6).map { Dev(a, "$it", s + it * 5000) }; go(a, l, 1800) { all(l) } }

@@ -57,6 +57,8 @@ Talk Wi-Fi — мессенджер: рядом работает без инте
 
 **Показ экрана** начинается только после нажатия «Показать экран» во время разговора (на Android — ещё и после вопроса системы). Собеседники видят всё, что есть на экране, включая уведомления, пока вы не нажмёте «Не показывать экран» или не закончите разговор. Картинка идёт им напрямую, как видео камеры, и нигде не сохраняется.
 
+**Связь без роутера (включена; выключается в разделе «Ещё»):** когда обычной сети Wi-Fi нет, телефон создаёт свою сеть Wi-Fi, а другие устройства с Talk Wi-Fi поблизости могут к ней подключиться. Интернет через неё не раздаётся. Участники видят ваш ник и местный адрес устройства; переписка, голос и файлы зашифрованы. Компьютер с Windows подключается к такой сети сам, только если его Wi-Fi свободен.
+
 **Разрешения:** микрофон и камера — для звонков; вибрация — для игры; Bluetooth, Wi-Fi и «Устройства поблизости» — для поиска людей рядом; разрешение геолокации требуется системой Android и службой Google Nearby для поиска по Bluetooth и Wi-Fi, а также для отправки места, если вы сами выбрали «Моё местоположение»; уведомления — для сообщений и звонков; фоновая работа, автозапуск после включения телефона и отключение экономии батареи — чтобы принимать их при свёрнутом приложении и погашенном экране (можно выключить: «Ещё» → «Всегда на связи», «Выйти и остановить фон»). Windows-версия запускается вместе с Windows; это отключается в разделе «Ещё».
 
 **Ник и аватарка:** картинку вы выбираете сами; ник и уменьшенная картинка в зашифрованном виде отправляются только вашим контактам. Картинку можно убрать в любой момент, у контактов она тоже исчезнет.
@@ -106,6 +108,8 @@ Talk Wi-Fi is a messenger: nearby it works without internet, and when the other 
 **Internet via a neighbor:** if you have internet and a connected nearby device does not, your phone forwards its encrypted packets (this uses your data and can be turned off with "Work as a relay"). Your phone cannot read them. For voice, your device connects directly to the person your neighbor is talking to, so your device and that person learn each other's IP addresses; your device cannot hear the conversation.
 
 **QR code:** to add a contact the app uses the Google Play services code scanner. Frames are processed on the device and are not sent to us; on first use Google may download the scanner module once over the internet.
+
+**Link without a router (on; can be turned off under "More"):** when there is no regular Wi-Fi network, the phone creates its own one and other devices with Talk Wi-Fi nearby can join it. It does not share your internet connection. Participants see your nickname and the local address of your device; messages, voice and files are encrypted. A Windows computer joins such a network by itself only when its Wi-Fi is free.
 
 **Permissions:** microphone and camera for calls; Bluetooth, Wi-Fi and Nearby devices to find people around you; location permission (required by Android and Google Nearby for Bluetooth/Wi-Fi scanning, and used to send your place only when you choose "My location"); notifications for messages and calls; background service, start after boot and battery-optimisation exemption to receive them while the app is minimised or the screen is off (can be turned off under "More"). The Windows version starts with Windows; this can be turned off under "More".
 
