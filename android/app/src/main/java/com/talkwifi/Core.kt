@@ -285,7 +285,7 @@ object Core {
         nick = prefs.getString("n", "") ?: ""; myAv = prefs.getString("av", "") ?: ""
         relayOn = prefs.getBoolean("relay", true); receipts = prefs.getBoolean("rcp", true); theme = prefs.getString("theme", null) ?: "sky"; gOk = prefs.getBoolean("gok", false); trTo = prefs.getString("trto", null) ?: ""; myLang = prefs.getString("mylang", null) ?: ""; loadPin(); rc.load(prefs.getString("rc", null))
         awakeOn = prefs.getBoolean("awake", true)
-        srvVoice = prefs.getBoolean("srvv", true); inetOn = prefs.getBoolean("inet", true)
+        srvVoice = prefs.getBoolean("srvv", true); directOn = prefs.getBoolean("direct", true); inetOn = prefs.getBoolean("inet", true)
         myPhone = prefs.getString("phone", "") ?: ""
         store.loadChats().forEach { j -> val k = j.getString("k"); chat(k).addAll(parseChat(j.getJSONArray("m"))); savedChats[k] = sig(chat(k)) }
         store.load()?.let { o ->
@@ -749,7 +749,18 @@ object Core {
         m.onAudio = { addr, b -> onAudio(addr, b) }
         m.onChange = { tick++ }
         m.own = { cell && wan?.direct == true }; m.srv = { srvVoice }
-        m.onTick = { shadeTick(); tun?.tick(); profTick(); qrTell(false); lookup(false); autoDial(); relayKb = m.relayedBytes / 1024; retryWipes(); pumpOutbox(); rc.tick(); duel.tick(); storm.tick(); pipes.toMap().forEach { (a, p) -> if (p.pipe?.open == true && files?.busy(a) != true && now() - p.used > 120000) pipeEnd(a) } }
+        val dw = DirectWifi(app) { ui { direct?.tick() } }; radio = dw
+        direct = Direct(dw, object : Direct.Env {
+            override fun now() = this@Core.now()
+            override fun rnd(n: Int) = kotlin.random.Random.nextInt(n)
+            override fun gone() = !directOn || dw.none || !dw.allowed() || !dw.wifiOn() || n.onWifi() || n.hotspot()
+            override fun want() = !gone() && (state != "idle" || shown || storm.open || now() - shownAt < 600000)
+            override fun links() = n.via(Direct.PRE)
+            override fun busy() = state != "idle" || storm.open
+            override fun changed(m: String) { directSt = m + (if (m == "host" && direct != null) ":" + direct!!.members else ""); if (m == "in" || m == "host") { n.look(); listOf(1500L, 4000L, 9000L).forEach { main.postDelayed({ net?.look() }, it) } } }
+        })
+        n.directOn = { directOn && !dw.none }; if (directOn) dw.start()
+        m.onTick = { if (shown) shownAt = now(); direct?.tick(); shadeTick(); tun?.tick(); profTick(); qrTell(false); lookup(false); autoDial(); relayKb = m.relayedBytes / 1024; retryWipes(); pumpOutbox(); rc.tick(); duel.tick(); storm.tick(); pipes.toMap().forEach { (a, p) -> if (p.pipe?.open == true && files?.busy(a) != true && now() - p.used > 120000) pipeEnd(a) } }
         n.onAuthed = { id, pub -> ui {
             val a = Ident.addr(pub); val e = n.encPubs[id]
             contacts[a]?.let { c -> if (e != null && c.ek != e) { contacts[a] = c.copy(ek = e); persist(); wan?.sync() } }   // обновить ключ шифрования знакомого устройства
@@ -829,6 +840,12 @@ object Core {
     var srvVoice by mutableStateOf(true); private set
     fun switchSrv(on: Boolean) { srvVoice = on; prefs.edit().putBoolean("srvv", on).apply() }
     fun viaSrv(a: String) = srvVoice && mesh?.inNet(a) == true && !tunOn(a) && reach(a) >= WAN - 1
+    // ---- своя сеть Wi-Fi без роутера (Direct.kt) ----
+    private var direct: Direct? = null; private var radio: DirectWifi? = null; private var shownAt = 0L
+    var directOn by mutableStateOf(true); private set
+    var directSt by mutableStateOf("off"); private set
+    fun directSay(t: Map<String, String>): String { val (m, n) = (directSt + ":").split(":").let { it[0] to it[1] }; return (t[if (radio?.none == true) "dr_none" else "dr_$m"] ?: "") + (if (m == "host") " $n" else "") + (radio?.err?.takeIf { it.isNotEmpty() && m == "find" }?.let { " ($it)" } ?: "") }
+    fun switchDirect(on: Boolean) { directOn = on; prefs.edit().putBoolean("direct", on).apply(); if (on) { radio?.start(); direct?.kick() } else direct?.stop() }
     fun setInet(on: Boolean) { inetOn = on; prefs.edit().putBoolean("inet", on).apply(); if (on) startWan() else stopWan() }
     /** Познакомиться через интернет: попросить тех, от кого мы ещё ничего не получали, добавить нас в контакты. */
     private fun requests(only: String? = null) {
@@ -986,7 +1003,7 @@ object Core {
     private val NEAR = setOf("fl", "gi", "gs", "gp", "gr", "gv")
     private val FILE = setOf("fy", "fn", "fa", "fc", "fe", "fd", "fx", "rc", "du")
     fun shutdown() {
-        endCall(true); files?.let { savedFiles = it.save(); it.stop() }; tun?.stop(); tun = null; vpipes.values.toList().forEach { it.close() }; vpipes.clear(); pipes.keys.toList().forEach { pipeEnd(it) }; stopWan(); mesh?.stop(); net?.stop(); net = null; mesh = null; files = null; started = false; verifyQ.clear(); gws.clear(); gwSubs.clear(); tick++
+        endCall(true); direct?.stop(); direct = null; radio?.stop(); radio = null; directSt = "off"; files?.let { savedFiles = it.save(); it.stop() }; tun?.stop(); tun = null; vpipes.values.toList().forEach { it.close() }; vpipes.clear(); pipes.keys.toList().forEach { pipeEnd(it) }; stopWan(); mesh?.stop(); net?.stop(); net = null; mesh = null; files = null; started = false; verifyQ.clear(); gws.clear(); gwSubs.clear(); tick++
         prefs.edit().putBoolean("auto", false).apply()
         try { app.stopService(Intent(app, TalkService::class.java)) } catch (e: Exception) { }
     }
@@ -999,7 +1016,7 @@ object Core {
     fun refreshLinks() {
         val n = net ?: return; if (refreshing) return
         refreshing = true
-        wan?.kick(); n.refresh()                                  // поиск рядом: перезапуск и повторное подключение
+        shownAt = now(); direct?.kick(); wan?.kick(); n.refresh()                                  // поиск рядом: перезапуск и повторное подключение
         mesh?.refreshAll()                                       // дальние контакты: новый поиск пути
         calls.values.forEach { it.restartIce() }                 // идущий звонок: переподключить поток
         outbox.toList().forEach { attempt(it) }                  // сообщения «позже»: отправить прямо сейчас
@@ -1338,7 +1355,7 @@ object Core {
         if (state != "talk") return
         if (wants.isNotEmpty()) checkWants()
         scr?.turn(); if (scrOn) calls.forEach { (id, x) -> if (x.ok && !x.scrTold) { x.scrTold = true; if (sndHas) x.voiceRate(128000); csend(id, camMsg()) } }      // вошёл позже — пусть знает, что это экран
-        var weak = false; val t = now()
+        var weak = false; val t = now(); val plain = !camOn && !scrOn && remoteVideos.isEmpty()      // только голос: ждать прямого пути дольше незачем
         if (beat % 2 == 0) calls.toMap().forEach { (id, c) -> c.quality(calls.size, reach(id.removePrefix("m:")) == 0 || directId(id) != null, remoteVideos.containsKey(id), scrOn, { ui(it) }) { x, src -> val a = id.removePrefix("m:"); if (x.isEmpty()) vinfo.remove(a) else vinfo[a] = x; if (src > 0 && !scrOn && id == calls.keys.firstOrNull()) media?.camFps(src) } }
         calls.toMap().forEach { (id, c) ->
             val on = reach(id.removePrefix("m:")) >= 0 || (c.ok && c.bad == 0L)      // прямая связь есть — сервер для разговора не нужен
@@ -1347,8 +1364,8 @@ object Core {
             if (gcall == null && c.ok && c.bad > 0 && t - c.bad > QUIT) { val r = reach(id.removePrefix("m:")); if (r in 0 until WAN || viaSrv(id.removePrefix("m:"))) { goFar(id, true); return@forEach } else { endCall(true); ended = "cut5"; return } }      // рядом есть цепочка устройств — голос идёт через неё, иначе разговор окончен
             if (on && c.bad > 0) {
                 val near = reach(id.removePrefix("m:")) < WAN; val w = t - c.bad
-                if ((c.caller || isGw(id.removePrefix("m:"))) && near && w > (if (c.ok) 20000 else 12000)) { goFar(id, true); return@forEach }
-                if (c.caller && !near && w > (if (srvVoice) 11000 else if (c.ok) 45000 else 25000)) { noDirect(id); if (state != "talk") return; return@forEach }
+                if ((c.caller || isGw(id.removePrefix("m:"))) && near && w > (if (c.ok) 20000 else if (plain) 7000 else 12000)) { goFar(id, true); return@forEach }
+                if (c.caller && !near && w > (if (srvVoice) (if (plain && !c.ok) 6000 else 11000) else if (c.ok) 45000 else 25000)) { noDirect(id); if (state != "talk") return; return@forEach }
                 c.heal()
             }
             if (t - (lost[id] ?: t) > PATIENCE || (c.bad > 0 && t - c.bad > PATIENCE + 15000)) { if (gcall == null) { endCall(true); return } else dropCall(id) }

@@ -22,7 +22,7 @@ class Mesh {
   neighbors() { return [...this.net.connected].filter((x) => !x.startsWith('m:')); }
   /** Путь к контакту: рядом → через цепочку устройств → через интернет. */
   raw(a) { const r = this.routes.get(a); return r && r.exp > Date.now() ? r : null; }
-  near(a) { return this._netFirst(a) ? null : this.raw(a); }
+  near(a) { const r = this.raw(a); return r && r.hops > 1 && this._netFirst(a) ? null : r; }      // собеседник рядом по самому Wi-Fi — быстрее пути нет
   inNet(a) { return (this.wr.get(a) || 0) > Date.now() && !!(this.wan && this.wan.up); }
   /** Собеседник сам идёт к нам через интернет (у него включён мобильный) и просит отвечать так же, а не через соседние телефоны. */
   _netFirst(a) { return (this.pw.get(a) || 0) > Date.now() && this.inNet(a) && !this.wan.viaNear; }

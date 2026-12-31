@@ -1,6 +1,7 @@
 'use strict';
 // Состояние и команды приложения: контакты, переписка, группы, файлы, сообщения «на потом», журнал звонков, ретрансляция.
 // Отделено от окна Electron, чтобы это можно было проверять тестами. Соответствует Core.kt в Android.
+const { Direct, PRE } = require('./direct');
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
@@ -60,6 +61,7 @@ class Controller extends EventEmitter {
     for (const g of Object.values(d.groups)) if (g.tmp) delete d.groups[g.id];          // временные группы звонков прошлого запуска
     this.ident = new Ident(this.store); this.trust = new Trust(this.store); this.me = Ident.addr(this.ident.pub());
     this.net = null; this.mesh = null; this.files = null; this.rc = new Remote(this);
+    this.direct = new Direct({ dir: this.dir, links: () => (this.net ? [...this.net.connected].filter((id) => { const e = this.net.lan.ends(id); return e && String(e[1]).replace(/^::ffff:/, '').startsWith(PRE); }).length : 0), busy: () => !!this.talking, change: (s) => { if (s === 'in') for (const ms of [500, 3000, 8000]) setTimeout(() => { if (this.net) this.net.lan.refresh(); }, ms).unref(); this.push(); } }); this.direct.on = this.d.direct !== false;
     this.routes = new Routes(() => this.push()); this.wan = null; this.shown = { key: '', n: 200 }; this.gws = new Map(); this.gwSubs = new Map(); this.flSeen = new Map(); this.dialing = null; this.pipes = new Map(); this.profAt = new Set(); this.qr1 = { v: '', t: 0 }; this.qTok = new Map(); this.added = null; this.verifyQ = []; this.alertNick = null; this.unread = {}; this.photoVer = 0; this.timer = null; this.typing = new Map(); this.tyAt = new Map(); this.trq = new Map(); this.locked = !!d.pin; this.pinBad = d.pinBad || { n: 0, t: 0 };
   }
   get d() { return this.store.data; }
@@ -130,7 +132,7 @@ class Controller extends EventEmitter {
       locked: this.locked, pin: !!this.d.pin, lockMin: this.d.lockMin, pinWait: this._pinWait(), theme: this.d.theme, receipts: !!this.d.receipts, trTo: this.d.trTo, myLang: this.d.myLang, typing: this._typing(),
       peers, contacts, groups, net: this._netInfo(), paths: this._paths(), known: Object.values(this.d.contacts).filter((c) => c.implicit && this.reach(c.addr) > 0).map((c) => ({ addr: c.addr, name: c.name, reach: this.reach(c.addr) })), chats, calls: this.locked ? [] : this.d.calls.slice(0, 200), unread: { ...this.unread }, counts: Object.fromEntries(Object.entries(this.d.chats).map(([k, v]) => [k, v.length])), names: { ...this.d.names }, photoVer: this.photoVer,
       verify: this.verifyQ[0] || null, alert: this.alertNick, offer: this.offers[0] && !this.locked ? { ...this.offers[0], from: this.title(this.offers[0].addr) } : null, request: this.locked ? null : this.d.reqs[0] || null, phone: this.d.phone, look: this.d.look.map((l) => l.ph), tun: this.tun ? this.tun.list() : [], viaNear: !!(this.wan && this.wan.viaNear),
-      progress: this.files ? this.files.list() : [], inet: !!this.d.inet, srvv: this.d.srvv !== false, inetUp: !!(this.wan && this.wan.up), 
+      progress: this.files ? this.files.list() : [], inet: !!this.d.inet, srvv: this.d.srvv !== false, direct: this.d.direct !== false, directSt: this.direct.st, inetUp: !!(this.wan && this.wan.up), 
       relay: this.d.relay, relayKb: this.mesh ? Math.floor(this.mesh.relayedBytes / 1024) : 0, autostart: !!this.d.autostart, noSleep: !!this.d.noSleep,
       version: this.version, update: this.updater ? { ...this.updater.state } : null,
       rc: this.rc.view(), trusted: Object.entries(this.trust.all()).map(([nick, fp]) => ({ nick, fp: Ident.short(fp) })),
@@ -175,7 +177,7 @@ class Controller extends EventEmitter {
     this.tun = m.tun = new Tun(this.me, { near: (id, o) => n.send(id, o), far: (a, o) => this._sendTo(a, o), recv: (a, b) => this._safe(() => m.handleTun(a, b)), change: () => this.push(), may: (z) => m._canRelay(z),
       gate: () => { const w = this.wan; return !w ? null : w.direct ? 'me' : w.viaNear ? w.near.id : null; },
       pipe: (k, o) => this.host.signal({ pipe: k, ...o }) });
-    m.onTick = () => { this.tun.tick(); this._profTick(); this._qrTell(); this.routes.tick(); this._retryWipes(); this._pumpOutbox(); this._lookup(); this._autoDial(); for (const [a, p] of this.pipes) if (p.on && !this.files.busy(a) && Date.now() - (p.t || 0) > 120000) this._pipeEnd(a); };
+    m.onTick = () => { this.direct.tick(); this.tun.tick(); this._profTick(); this._qrTell(); this.routes.tick(); this._retryWipes(); this._pumpOutbox(); this._lookup(); this._autoDial(); for (const [a, p] of this.pipes) if (p.on && !this.files.busy(a) && Date.now() - (p.t || 0) > 120000) this._pipeEnd(a); };
     this.files = new Files({ send: (a, j) => this._fsend(a, j), sure: (a, j) => this._deliver(a, j), way: (a, x) => this._way(a, x) },
       { dir: this.downloads, voiceDir: path.join(this.dir, 'voice'), voice: (ev, a, x, f) => this._voiceEv(ev, a, x, f), store: this.store, askMs: this.netOpts.askMs, note: (a, x, mine, f) => { this._add(a, mine, x, '', f); if (!mine) this._notify(a, x); this.push(); }, change: () => this.push() });
     n.routeJson = (addr, j) => m.sendJson(addr, j);
@@ -588,9 +590,9 @@ class Controller extends EventEmitter {
     switch (name) {
       case 'state': return this.snapshot();
       case 'start': this.start(a.nick); return true;
-      case 'stop': this.d.auto = false; this.stopNet(); if (this.host.power) this.host.power(); this.store.save(); this.push(); return true;
+      case 'stop': this.d.auto = false; this.direct.stop().then(() => { this.direct.on = this.d.direct !== false; }); this.stopNet(); if (this.host.power) this.host.power(); this.store.save(); this.push(); return true;
       case 'lang': this.d.lang = a.lang === 'en' ? 'en' : 'ru'; this.store.save(); this.push(); return true;
-      case 'refresh': if (n) { n.refresh(); if (this.wan) this.wan.kick(); this.host.signal({ net: true }); this.mesh.refreshAll(); this.d.outbox.forEach((o) => this._attempt(o)); this._retryWipes(); } return true;
+      case 'refresh': if (n) { this.direct.kick(); n.refresh(); if (this.wan) this.wan.kick(); this.host.signal({ net: true }); this.mesh.refreshAll(); this.d.outbox.forEach((o) => this._attempt(o)); this._retryWipes(); } return true;
       case 'verify': { const v = this.verifyQ.shift(); if (v && n) { if (a.accept) n.accept(v.id, !!a.remember); else n.reject(v.id); } this.push(); return true; }
       case 'retrust': { const nk = this.alertNick; this.alertNick = null; if (nk) this.trust.forget(nk); if (n) n.refresh(); this.push(); return true; }      // «он переустановил программу»: забыть старый ключ и сверить код заново
       case 'dismissAlert': this.alertNick = null; this.push(); return true;
@@ -646,6 +648,7 @@ class Controller extends EventEmitter {
       case 'setPhone': return this.setPhone(String(a.text || '').trim());
       case 'dial': return this.dial(String(a.text || ''), a.mode);
       case 'lookEnd': this.d.look = this.d.look.filter((l) => l.ph !== a.ph); this.store.save(); this.push(); return true;
+      case 'direct': this.d.direct = !!a.on; this.direct.set(!!a.on); this.store.save(); this.push(); return true;
       case 'srvv': this.d.srvv = !!a.on; this.store.save(); this.push(); return true;
       case 'inet': this.d.inet = !!a.on; if (n) { if (a.on) this._wanStart(); else this._wanStop(); } this.store.save(); this.push(); return true;
       case 'netChanged': this.netChanged(); return true;
@@ -663,7 +666,7 @@ class Controller extends EventEmitter {
       case 'rcSession': return this.rc.session(String(a.addr), !!a.on); case 'rcShare': this.host.signal({ rc: 'go', addr: String(a.addr) }); return true;
       case 'rcClip': return this.rc.ctl && this.host.remote && this.host.remote.clip ? this.host.remote.clip() : ''; case 'rcWin': if (this.host.remote && this.host.remote.win) this.host.remote.win(!!a.on); return true;
       case 'rcInput': return this.rc.input(a.e); case 'rcMon': return this.rc.mon();
-      case 'inCall': if (this.host.power) this.host.power(!!a.on, !!(a.on && a.video)); return true;
+      case 'inCall': this.talking = !!a.on; if (this.host.power) this.host.power(!!a.on, !!(a.on && a.video)); return true;
       case 'noSleep': this.d.noSleep = !!a.on; if (this.host.power) this.host.power(); this.store.save(); this.push(); return true;
       case 'ringEnd': if (this.host.ringEnd) this.host.ringEnd(); return true;
       case 'openFolder': if (this.host.openFolder) this.host.openFolder(this.downloads); return true;

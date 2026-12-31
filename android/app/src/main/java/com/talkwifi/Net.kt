@@ -99,7 +99,7 @@ class Net(
     /** Обычно подключается тот, чей номер меньше; если за 3 секунды не вышло — пробует и второй (бывает, что один не слышит другого). */
     private fun canTry(id: String, uid: String): Boolean {
         val t = System.currentTimeMillis(); unstick(id)
-        if (id in connected || id in pending || lan.isLinked(id) || uid in rejected || viaNearby(uid)) return false
+        if (id in connected || id in pending || lan.isLinked(id) || uid in rejected || viaNearby(uid) && uids.none { it.value == uid && (it.key in connected || it.key in shade) }) return false      // по Bluetooth уже связаны — Wi-Fi всё равно лучше, переходим на него
         if (t - (failAt[id] ?: 0L) < minOf(4000L * (fails[id] ?: 0), 30000L)) return false
         return myId < uid || t < forceUntil || t - (firstSeen[id] ?: t) > 3000
     }
@@ -228,10 +228,11 @@ class Net(
             if (tunneled.add(id.substring(2))) { names.remove("L:" + id.substring(2)); viaAddrs.add(ad); onIntro(pub, j.optString("e"), nm) }
             main.postDelayed({ dropTunnel(id) }, 15000); onChange(); return
         }
-        if (linkAddr.any { it.value == ad && it.key != id && it.key in connected }) { txDisconnect(id); return }   // это устройство уже подключено другим способом
+        val old = linkAddr.entries.firstOrNull { it.value == ad && it.key != id && (it.key in connected || it.key in shade) }?.key
+        if (old != null && !(isLan(id) && !isLan(old) && !isTun(old))) { txDisconnect(id); return }   // это устройство уже подключено другим способом
         pubs[id] = pub; linkAddr[id] = ad
         j.optString("e").let { if (it.length in 1..200) encPubs[id] = it }
-        connected += id; onAuthed(id, pub); onChange()
+        connected += id; onAuthed(id, pub); if (old != null) main.postDelayed({ if (id in connected) txDisconnect(old) }, 1500); onChange()      // связь по Bluetooth больше не нужна
     }
 
     private val cb = object : ConnectionLifecycleCallback() {
@@ -335,8 +336,14 @@ class Net(
         main.postDelayed({ if (g == gen && !hush) discover(g) }, 700)
         main.postDelayed({ found.keys.filter { (foundAt[it] ?: 0L) < t && it !in connected && it !in pending }.forEach { found.remove(it); firstSeen.remove(it); names.remove(it) }; onChange() }, 40000)      // кого не нашли заново — ушли
     }
+    /** Работает своя сеть без роутера: Bluetooth не должен её разрывать. */
+    var directOn: () -> Boolean = { false }
+    fun onWifi() = lan.onWifi()
+    fun hotspot() = lan.hotspot()
+    fun via(pre: String) = lan.via(pre)
+    fun look() = lan.look()
     /** В общей Wi-Fi сети Bluetooth-связь не должна выбивать телефон из этой сети: там его ищет компьютер. */
-    private fun kind() = if (lan.onWifi()) ConnectionType.NON_DISRUPTIVE else ConnectionType.BALANCED
+    private fun kind() = if (lan.onWifi() || directOn()) ConnectionType.NON_DISRUPTIVE else ConnectionType.BALANCED
     private fun already(e: Exception) = (e as? com.google.android.gms.common.api.ApiException)?.statusCode in listOf(ConnectionsStatusCodes.STATUS_ALREADY_ADVERTISING, ConnectionsStatusCodes.STATUS_ALREADY_DISCOVERING)
     // Bluetooth/Wi-Fi могли быть выключены или разрешение ещё не выдано: пробуем снова, пока не получится.
     private fun advertise(g: Int) {

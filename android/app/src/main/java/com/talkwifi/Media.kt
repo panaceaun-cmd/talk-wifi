@@ -8,6 +8,7 @@ object Rtc {
     val egl: EglBase by lazy { EglBase.create() }
     private var factory: PeerConnectionFactory? = null
     fun factory(ctx: Context): PeerConnectionFactory = factory ?: run {
+        try { NetworkMonitorAutoDetect.setIncludeWifiDirect(true) } catch (e: Throwable) { }      // разговор и видео идут и через свою сеть без роутера
         PeerConnectionFactory.initialize(PeerConnectionFactory.InitializationOptions.builder(ctx.applicationContext).createInitializationOptions())
         PeerConnectionFactory.builder()
             .setAudioDeviceModule(org.webrtc.audio.JavaAudioDeviceModule.builder(ctx.applicationContext).setAudioBufferCallback { b, _, ch, rate, n, ts -> ScreenSound.mix(b, ch, rate, n); ScreenRec.mine(b, ch, rate, n); ts }.setPlaybackSamplesReadyCallback { ScreenRec.far(it.data, it.channelCount, it.sampleRate) }.createAudioDeviceModule())      // к микрофону можно подмешать звук экрана

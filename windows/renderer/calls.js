@@ -417,7 +417,7 @@ function watch() {
     if (p.bad && u && now - (p.rs || p.bad) > 4000) restart(p);                                    // путь не нашёлся — пробуем ещё
     // разговор вдвоём уже шёл, и связь пропала: ждём 5 секунд. Рядом есть цепочка устройств — голос идёт через неё, иначе разговор закрывается сам
     if (!c.gid && p.ok && p.bad && now - p.bad > QUIT) { const r = reachOf(p.addr); if (r >= 0 && r < WAN || viaSrv(p.addr)) { goFar(c, p, true); continue; } endCall(true); say(t('cut5')); return; }
-    if (p.bad && u && !p.lost && (p.caller || isGw(p.addr))) { const near = reachOf(p.addr) < WAN, w = now - p.bad; if (near && w > (p.ok ? 20000 : 12000)) { goFar(c, p, true); continue; } if (!near && w > (S.srvv ? 11000 : p.ok ? 45000 : 25000)) { noDirect(c, p); if (call !== c) return; continue; } }
+    if (p.bad && u && !p.lost && (p.caller || isGw(p.addr))) { const near = reachOf(p.addr) < WAN, w = now - p.bad; if (near && w > (p.ok ? 20000 : c.mode === 'v' ? 12000 : 7000)) { goFar(c, p, true); continue; } if (!near && w > (S.srvv ? (c.mode === 'v' || p.ok ? 11000 : 6000) : p.ok ? 45000 : 25000)) { noDirect(c, p); if (call !== c) return; continue; } }
     if ((p.lost && now - p.lost > PATIENCE) || (p.bad && now - p.bad > PATIENCE + 15000)) { if (!c.gid) { endCall(true); return; } dropPeer(c, p.addr); }
   }
   // голос через соседа: сосед соединяется с собеседником напрямую; не вышло за 35 с (или 45 с после обрыва) — говорим об этом

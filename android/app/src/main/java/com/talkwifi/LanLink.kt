@@ -120,6 +120,10 @@ class LanLink(ctx: Context, private val myId: String, @Volatile var nick: String
             (c.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) || c.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)) && !c.hasTransport(NetworkCapabilities.TRANSPORT_VPN) } == true }
     } catch (e: Exception) { emptyList() }
     fun onWifi() = wifiNets().isNotEmpty()
+    /** Раздаёт ли телефон обычную точку доступа (своя сеть Wi-Fi Direct не в счёт). */
+    fun hotspot() = try { NetworkInterface.getNetworkInterfaces()?.toList()?.any { ni -> ni.isUp && Regex("^(ap|swlan|softap|wifi_ap|wlan)").containsMatchIn(ni.name) && ni.interfaceAddresses.any { it.address is Inet4Address && it.address.isSiteLocalAddress } } == true } catch (e: Exception) { false }
+    /** Сколько собеседников связано через сеть с таким началом адреса. */
+    fun via(pre: String) = conns.values.count { it.sock.inetAddress?.hostAddress?.startsWith(pre) == true }
     private fun num(a: InetAddress): Int { val b = a.address; return ((b[0].toInt() and 255) shl 24) or ((b[1].toInt() and 255) shl 16) or ((b[2].toInt() and 255) shl 8) or (b[3].toInt() and 255) }
     private fun ip(n: Int) = "${n ushr 24}.${(n ushr 16) and 255}.${(n ushr 8) and 255}.${n and 255}"
     /** Адреса этого телефона в локальных сетях: адрес и длина маски (мобильная сеть и VPN не нужны). */

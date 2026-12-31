@@ -55,7 +55,7 @@ class Mesh(private val net: Net, private val main: Handler, private val contacts
     private fun neighbors() = net.connected.filter { !it.startsWith("m:") }
     /** Путь к контакту: рядом → через цепочку устройств → через интернет. */
     private fun raw(a: String): Route? = routes[a]?.takeIf { it.exp > now() }
-    private fun near(a: String): Route? = if (netFirst(a)) null else raw(a)
+    private fun near(a: String): Route? = raw(a)?.takeIf { it.hops <= 1 && it.via.startsWith("L:") } ?: if (netFirst(a)) null else raw(a)      // собеседник рядом по самому Wi-Fi — быстрее пути нет
     /** У телефона включён мобильный интернет (а Wi-Fi нет): до тех, кто сам в интернете, идём через него, а не через соседние телефоны. */
     var own: () -> Boolean = { false }
     private val pw = HashMap<String, Long>()                    // собеседник сам идёт к нам через интернет и просит отвечать так же
