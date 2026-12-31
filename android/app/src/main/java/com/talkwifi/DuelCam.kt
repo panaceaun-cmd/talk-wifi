@@ -18,15 +18,15 @@ import java.util.concurrent.TimeUnit
  * Кадры никуда не передаются: страница забирает маленький квадрат, чтобы найти человека прямо на телефоне. Не запустилась (state = −1) — страница берёт камеру сама, как раньше.
  */
 @Suppress("DEPRECATION")
-class DuelCam(private val act: Activity) : TextureView.SurfaceTextureListener {
+class DuelCam(private val act: Activity, small: Boolean = false) : TextureView.SurfaceTextureListener {
     val view = TextureView(act).apply { surfaceTextureListener = this@DuelCam }
     /** 0 — запускается, 1 — работает, −1 — не вышло. */
     @Volatile var state = 0; private set
     @Volatile var max = 1f; private set
     private val main = Handler(Looper.getMainLooper()); private val man = act.getSystemService(Activity.CAMERA_SERVICE) as CameraManager
     private var id = ""; private var info: CameraCharacteristics? = null; private var pw = 1280; private var ph = 720; private var dev: CameraDevice? = null; private var ses: CameraCaptureSession? = null; private var req: CaptureRequest.Builder? = null; private var out: Surface? = null
-    /** Слабому телефону хватает 1280×720. */
-    private val big = (act.getSystemService(Activity.ACTIVITY_SERVICE) as android.app.ActivityManager).let { m -> val i = android.app.ActivityManager.MemoryInfo(); m.getMemoryInfo(i); if (m.isLowRamDevice || i.totalMem < 3_500_000_000L || Runtime.getRuntime().availableProcessors() <= 4) 1280 else 1920 }
+    /** Слабому телефону хватает 1280×720; small — картинку никто не видит, она нужна только для поворота. */
+    private val big = if (small) 640 else (act.getSystemService(Activity.ACTIVITY_SERVICE) as android.app.ActivityManager).let { m -> val i = android.app.ActivityManager.MemoryInfo(); m.getMemoryInfo(i); if (m.isLowRamDevice || i.totalMem < 3_500_000_000L || Runtime.getRuntime().availableProcessors() <= 4) 1280 else 1920 }
     /** Маленькие кадры для поворота по картинке (телефон без гироскопа): яркости EyeTurn.W×H, как на экране. Приходят из своего потока. Включать до start() или с restart(). */
     @Volatile var onEye: ((FloatArray, Float) -> Unit)? = null; private var eyes: android.media.ImageReader? = null; private var noReader = false; private var thr: android.os.HandlerThread? = null; private var peekAt = 0L; private var peek: Bitmap? = null
     fun restart() { if (dev != null) { close(); open() } }

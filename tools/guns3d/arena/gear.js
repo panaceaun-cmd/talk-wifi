@@ -1,8 +1,8 @@
 /* Снаряжение, опыт, звания и награды «Штурма». Опыт и покупки хранит программа: на телефоне они общие с «Прохождением» AR Дуэли, цены те же (Duel.kt, windows/src/progress.js). */
 import { GUN } from './sim.mjs';
-export const SLOTS = [['a', 2, 'Пистолет', ['pistol', 'revolver', 'flint', 'bow']], ['b', 3, 'Автомат', ['rifle', 'ak', 'ppsh', 'pkm']], ['c', 4, 'Ружьё', ['sniper', 'heavy']], ['d', 5, 'Гранатомёт', ['rocket', 'flame']]];
-const FREE = ['pistol', 'flint', 'rifle', 'sniper', 'heavy', 'rocket', 'knife']; export const PRICE = { revolver: 200, bow: 450, ppsh: 2000, ak: 3000, flame: 4000, pkm: 5000 };
-export const ABOUT = { pistol: 'патроны без счёта', revolver: '6 патронов, бьёт сильно', flint: 'один выстрел — один враг, заряжать 20 секунд', bow: 'бесшумный, одна стрела', rifle: 'точный, с подствольником', ak: 'сильнее автомата, с подствольником, магазины на 30–75', ppsh: 'диск 71, тысяча выстрелов в минуту', pkm: 'короб 100, сильный и тяжёлый: с ним бегают медленнее', sniper: 'оптика ×4, самозарядная', heavy: 'оптика ×6, один выстрел насмерть, тяжёлый', rocket: 'ракета, огромный взрыв', flame: 'струя огня на 8 метров' };
+export const SLOTS = [['a', 2, 'Пистолет', ['pistol', 'revolver', 'flint', 'bow']], ['b', 3, 'Автомат', ['rifle', 'ak', 'ppsh', 'pkm', 'paint']], ['c', 4, 'Ружьё', ['sniper', 'heavy']], ['d', 5, 'Гранатомёт', ['rocket', 'flame']]];
+const FREE = ['paint', 'pistol', 'flint', 'rifle', 'sniper', 'heavy', 'rocket', 'knife']; export const PRICE = { revolver: 200, bow: 450, ppsh: 2000, ak: 3000, flame: 4000, pkm: 5000 };
+export const ABOUT = { pistol: 'патроны без счёта', revolver: '6 патронов, бьёт сильно', flint: 'один выстрел — один враг, заряжать 20 секунд', bow: 'бесшумный, одна стрела', rifle: 'точный, с подствольником', ak: 'сильнее автомата, с подствольником, магазины на 30–75', ppsh: 'диск 71, тысяча выстрелов в минуту', pkm: 'короб 100, сильный и тяжёлый: с ним бегают медленнее', sniper: 'оптика ×4, самозарядная', heavy: 'оптика ×6, один выстрел насмерть, тяжёлый', paint: 'фидер 200 шариков, 5 выстрелов в секунду; дальше 30 метров — только очередями и навесом', rocket: 'ракета, огромный взрыв', flame: 'струя огня на 8 метров' };
 const COST = { pistol: 100, rifle: 250, sniper: 300, heavy: 400, flint: 150, revolver: 150, bow: 200, ppsh: 600, pkm: 900, ak: 600, flame: 700 };
 /** Улучшения: [код, название, цена, что нужно раньше]. */
 export const ups = (k) => { const c = COST[k], l = []; if (!c) return l; if (k === 'ak') l.push(['ak.d', 'Диск на 75 патронов', 800]); else if (GUN[k].mag > 1) l.push([k + '.m1', 'Магазин +25%', c], [k + '.m2', 'Магазин +50%', c * 2, k + '.m1']); l.push([k + '.r1', 'Перезарядка быстрее на 15%', c], [k + '.r2', 'Перезарядка быстрее на 30%', c * 2, k + '.r1']); if (SILENT.includes(k)) l.push([k + '.s', 'Глушитель', c * 3 / 2]); return l; };
@@ -13,23 +13,34 @@ export const RANKS = [[0, 'Новобранец'], [300, 'Рядовой'], [800
 export const AKM = { 30: 2300, 45: 2700, 60: 3200, 75: 4200 };
 export class Gear {
   /** app: progress(), earn(n), buy(k); mem/keep — память этого устройства; say — сообщение о награде. */
-  constructor(app, mem, keep, say) { Object.assign(this, { app, mem, keep, say }); this.P = { xp: 0, tot: 0, own: [] }; this.load(); this.Q = { a: 'pistol', b: 'rifle', c: 'sniper', d: 'rocket', m: 30, v: 0, ...mem('kit', {}) }; this.tidy(); this.S = { kills: 0, mons: 0, heads: 0, knife: 0, boom: 0, gl: 0, brute: 0, wins: 0, rounds: 0, clean: 0, top: 0, tut: 0, mates: 0, got: [], ...mem('stats', {}) }; if (!Array.isArray(this.S.got)) this.S.got = []; }
+  constructor(app, mem, keep, say) { Object.assign(this, { app, mem, keep, say }); this.P = { xp: 0, tot: 0, own: [] }; this.load(); this.Q = { a: 'pistol', b: 'rifle', c: 'sniper', d: 'rocket', m: 30, v: 0, ...mem('kit', {}) }; this.tidy(); this.free = false; this.lent = null; this.S = { kills: 0, mons: 0, heads: 0, knife: 0, boom: 0, gl: 0, brute: 0, wins: 0, rounds: 0, clean: 0, top: 0, tut: 0, mates: 0, got: [], ...mem('stats', {}) }; if (!Array.isArray(this.S.got)) this.S.got = []; }
   take(o) { if (o && typeof o === 'object') this.P = { xp: o.xp | 0, tot: Math.max(o.tot | 0, o.xp | 0), own: Array.isArray(o.own) ? o.own : [] }; }
   load() { try { this.take(this.app.progress ? this.app.progress() : this.mem('prog', {})); } catch (e) { console.warn('опыт: ' + e); } }
-  own(k) { return FREE.includes(k) || this.P.own.includes(k); }
+  own(k) { return this.free || this.has(k); }
+  /** Куплено на самом деле (без учёта открытого сервера). */
+  has(k) { return FREE.includes(k) || this.P.own.includes(k); }
   price(k) { if (PRICE[k]) return PRICE[k]; const u = ups(k.split('.')[0]).find((q) => q[0] === k); return u ? u[2] : 1e9; }
-  can(k) { if (this.own(k) || this.P.xp < this.price(k)) return false; const g = k.split('.')[0], u = g === k ? null : ups(g).find((q) => q[0] === k); return g === k || !!u && this.own(g) && (!u[3] || this.own(u[3])); }
-  buy(k) { if (!this.can(k)) return false; if (this.app.buy) this.take(this.app.buy(k)); else { this.P.xp -= this.price(k); this.P.own.push(k); this.keep('prog', this.P); } if (/\.s$/.test(k) && this.own(k)) this.mute(k.slice(0, -2), 1); return this.own(k); }
+  can(k) { if (this.has(k) || this.P.xp < this.price(k)) return false; const g = k.split('.')[0], u = g === k ? null : ups(g).find((q) => q[0] === k); return g === k || !!u && this.own(g) && (!u[3] || this.own(u[3])); }
+  buy(k) { if (!this.can(k)) return false; if (this.app.buy) this.take(this.app.buy(k)); else { this.P.xp -= this.price(k); this.P.own.push(k); this.keep('prog', this.P); } if (/\.s$/.test(k) && this.has(k)) this.mute(k.slice(0, -2), 1); return this.has(k); }
   earn(n) { n = Math.round(n); if (!(n > 0)) return; if (this.app.earn) this.take(this.app.earn(n)); else { this.P.xp += n; this.P.tot += n; this.keep('prog', this.P); } }
-  tidy() { for (const [s, , , l] of SLOTS) if (!l.includes(this.Q[s]) || !this.own(this.Q[s])) this.Q[s] = l[0]; if (!AKM[this.Q.m] || this.Q.m === 75 && !this.own('ak.d')) this.Q.m = 30; }
+  tidy() { for (const [s, , , l] of SLOTS) if (!l.includes(this.Q[s])) this.Q[s] = l[0]; if (!AKM[this.Q.m]) this.Q.m = 30; if (this.Q.n !== 'pnade') this.Q.n = 'hand'; }
+  /** Правило сервера: lent — набор хозяина (один на всех), free — открыто всё оружие со всеми улучшениями. Мой выбор при этом не теряется. */
+  rule(lent, free) { this.free = !!free; this.lent = null; if (lent && typeof lent === 'object') { const L = { m: AKM[lent.m] ? lent.m : 30, n: lent.n === 'pnade' ? 'pnade' : 'hand', s: {}, u: Array.isArray(lent.u) ? lent.u.map(String).slice(0, 60) : [] }; for (const [s, , , l] of SLOTS) L[s] = l.includes(lent[s]) ? lent[s] : l[0]; for (const k of SILENT) if (lent.s && lent.s[k]) L.s[k] = 1; this.lent = L; } }
+  /** Что взято в ячейку: недоступное сейчас заменяется простым. */
+  at(s) { if (this.lent) return this.lent[s]; const k = this.Q[s]; return this.own(k) ? k : SLOTS.find((q) => q[0] === s)[3][0]; }
+  get clipN() { return this.lent ? this.lent.m : this.Q.m === 75 && !this.own('ak.d') ? 30 : this.Q.m; }
+  get nade() { return this.lent ? this.lent.n : this.Q.n; }
+  bombs(k) { this.Q.n = k; this.tidy(); this.keep('kit', this.Q); }
+  /** Мой набор для остальных: оружие, магазин, глушители, улучшения, гранаты. */
+  kit() { const o = { m: this.clipN, n: this.nade, s: {}, u: [] }; for (const [s] of SLOTS) { const k = o[s] = this.at(s); if (this.sil(k)) o.s[k] = 1; for (const q of ups(k)) if (this.own(q[0])) o.u.push(q[0]); } return o; }
   choose(k) { const s = SLOTS.find((q) => q[3].includes(k)); if (!s || !this.own(k)) return; this.Q[s[0]] = k; this.tidy(); this.keep('kit', this.Q); }
   /** Надет ли глушитель. */
-  sil(k) { return !!(this.Q.s && this.Q.s[k] && this.own(k + '.s')); }
+  sil(k) { if (this.lent) return !!this.lent.s[k]; return !!(this.Q.s && this.Q.s[k] && this.own(k + '.s')); }
   mute(k, on) { this.Q.s = { ...(this.Q.s || {}), [k]: on ? 1 : 0 }; this.keep('kit', this.Q); }
   clip(n) { this.Q.m = n; this.tidy(); this.keep('kit', this.Q); }
-  get order() { return SLOTS.map((s) => this.Q[s[0]]); }
+  get order() { return SLOTS.map((s) => this.at(s[0])); }
   /** Параметры моего оружия. up — действуют улучшения (только против монстров: команда на команду — у всех поровну). */
-  gun(k, up) { const G = { ...GUN[k] }, m = G.mag; if (k === 'ak') { G.mag = this.Q.m; G.reload = AKM[G.mag]; } if (up) { if (this.own(k + '.m2')) G.mag = Math.round(m * 1.5); else if (this.own(k + '.m1')) G.mag = Math.round(m * 1.25); G.reload = Math.round(G.reload * (this.own(k + '.r2') ? 0.7 : this.own(k + '.r1') ? 0.85 : 1)); } return G; }
+  gun(k, up) { const G = { ...GUN[k] }, m = G.mag, own = (q) => (this.lent ? this.lent.u.includes(q) : this.own(q)); if (k === 'ak') { G.mag = this.clipN; G.reload = AKM[G.mag]; } if (up) { if (own(k + '.m2')) G.mag = Math.round(m * 1.5); else if (own(k + '.m1')) G.mag = Math.round(m * 1.25); G.reload = Math.round(G.reload * (own(k + '.r2') ? 0.7 : own(k + '.r1') ? 0.85 : 1)); } return G; }
   get rank() { let i = 0; while (i + 1 < RANKS.length && this.P.tot >= RANKS[i + 1][0]) i++; return i; }
   get medals() { const S = this.S; return [['first', '🎖', 'Первая кровь', 'первый побеждённый противник', S.kills >= 1], ['k50', '⚔', 'Боец', '50 побеждённых противников', S.kills >= 50], ['k500', '💀', 'Гроза коридоров', '500 побеждённых противников', S.kills >= 500], ['m100', '🧟', 'Охотник', '100 монстров', S.mons >= 100], ['m1000', '👹', 'Истребитель', '1000 монстров', S.mons >= 1000], ['h50', '🎯', 'Меткий стрелок', '50 попаданий в голову насмерть', S.heads >= 50], ['h300', '🦅', 'Снайпер', '300 попаданий в голову насмерть', S.heads >= 300], ['knife', '🔪', 'Вплотную', '10 побед ножом', S.knife >= 10], ['boom', '💣', 'Подрывник', '30 побед взрывом', S.boom >= 30], ['gl', '💥', 'Точно в цель', '10 побед из подствольника', S.gl >= 10], ['brute', '🛡', 'Консервный нож', 'побеждён громила', S.brute >= 1], ['w1', '🏅', 'Первая победа', 'выигран бой команда на команду', S.wins >= 1], ['w10', '🏆', 'Победитель', '10 выигранных боёв', S.wins >= 10], ['w50', '👑', 'Непобедимые', '50 выигранных боёв', S.wins >= 50], ['r25', '🚩', 'Штурмовик', '25 выигранных раундов', S.rounds >= 25], ['clean', '✨', 'Без царапины', 'раунд выигран без единой раны', S.clean >= 1], ['l10', '⭐', 'Десятый этаж', 'пройден 10-й уровень монстров', S.top >= 10], ['l25', '🌟', 'Четверть пути', 'пройден 25-й уровень монстров', S.top >= 25], ['l50', '🏰', 'Полпути', 'пройден 50-й уровень монстров', S.top >= 50], ['l100', '🌅', 'Рассвет', 'пройден 100-й уровень монстров', S.top >= 100], ['tut', '🎓', 'Курсант', 'пройдено обучение', S.tut >= 1], ['mates', '🤝', 'Одна команда', 'бой вместе с живым игроком', S.mates >= 1]]; }
   /** Записать в счёт и выдать новые награды. */

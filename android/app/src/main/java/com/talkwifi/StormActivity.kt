@@ -34,6 +34,18 @@ class StormActivity : ComponentActivity() {
 
     private var askCam: PermissionRequest? = null; private val cam = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> askCam?.let { if (ok) it.grant(it.resources) else it.deny() }; askCam = null }
 
+    /* Телефон без гироскопа: поворот считается по задней камере (EyeTurn), картинка остаётся под страницей и никуда не уходит. */
+    @Volatile private var eye: DuelCam? = null; @Volatile private var eyeOn = false; @Volatile private var eyeNo = false; private var eyeAsk = false; private var box: android.widget.FrameLayout? = null
+    private val eyePerm = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> eyeAsk = false; eyeNo = !ok; if (ok) eyeSet() }
+    private fun eyeSet() {
+        val p = box ?: return
+        if (!eyeOn || !shown) { eye?.let { it.stop(); p.removeView(it.view) }; eye = null; if (!eyeOn) eyeNo = false; return }
+        if (eye != null || eyeAsk || eyeNo) return
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) { eyeAsk = true; eyePerm.launch(Manifest.permission.CAMERA); return }
+        val c = DuelCam(this, true); c.onEye = { g, z -> sense?.look(g, z) }; eye = c; val k = resources.displayMetrics.density; p.addView(c.view, 0, android.widget.FrameLayout.LayoutParams((64 * k).toInt(), (36 * k).toInt())); c.start()
+    }
+    private var shown = false
+
     /** Что может вызвать страница. Вызовы приходят не из главного потока. */
     private inner class Bridge {
         private var known = emptySet<String>(); @Volatile private var near = emptySet<String>()
@@ -55,6 +67,8 @@ class StormActivity : ComponentActivity() {
         /** Как повёрнут телефон: см. DuelSense. */
         @JavascriptInterface fun pose(): String = sense?.pose ?: ""
         @JavascriptInterface fun poseName(): String = sense?.name ?: "none"
+        /** Прицел по камере для телефона без гироскопа. on — сейчас нужен. Ответ: 0 — не нужна, 1 — работает, 2 — запускается, −1 — нет разрешения, −2 — камера не открылась. */
+        @JavascriptInterface fun eyes(on: Boolean): Int { val need = on && sense?.weak == true; if (need != eyeOn) { eyeOn = need; runOnUiThread { eyeSet() } }; if (!need) return 0; if (eyeNo) return -1; return when (eye?.state) { 1 -> 1; -1 -> -2; else -> 2 } }
         /** Запись экрана в видео: состояние и команды кнопок игры. */
         @JavascriptInterface fun rec(): String = ScreenRec.state(this@StormActivity)
         @JavascriptInterface fun recCmd(s: String) = ScreenRec.cmd(this@StormActivity, s)
@@ -85,18 +99,18 @@ class StormActivity : ComponentActivity() {
             override fun onPermissionRequest(r: PermissionRequest) { if (r.origin.host == host && r.resources.contentEquals(arrayOf(PermissionRequest.RESOURCE_VIDEO_CAPTURE))) { /* лицо игрока в углу записи: включает он сам */ if (ContextCompat.checkSelfPermission(this@StormActivity, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) r.grant(r.resources) else { askCam?.deny(); askCam = r; cam.launch(Manifest.permission.CAMERA) }; return }; if (r.origin.host != host || PermissionRequest.RESOURCE_AUDIO_CAPTURE !in r.resources) { r.deny(); return }; if (ContextCompat.checkSelfPermission(this@StormActivity, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) r.grant(arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE)) else { ask = r; mic.launch(Manifest.permission.RECORD_AUDIO) } }
             override fun onConsoleMessage(m: ConsoleMessage): Boolean { if (m.messageLevel() == ConsoleMessage.MessageLevel.ERROR || BuildConfig.SHOTS) android.util.Log.w("talkwifi", "STORM ${m.message()}"); return true }
         }
-        setContentView(w); hideBars()
+        box = android.widget.FrameLayout(this).apply { setBackgroundColor(Color.BLACK); addView(w, android.widget.FrameLayout.LayoutParams(-1, -1)) }; setContentView(box); hideBars()
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) { override fun handleOnBackPressed() { val x = web; if (x == null) finish() else x.evaluateJavascript("window.onBack?onBack():false") { if (it != "true") finish() } } })
         w.loadUrl("https://$host/arena.html?phone=1" + (if (join != null) "&join=" + android.net.Uri.encode(join) + (intent.getStringExtra("g")?.let { "&g=$it&host=" + android.net.Uri.encode(intent.getStringExtra("host") ?: "") } ?: "") else if (intent.getBooleanExtra("call", false)) "&call=1" else "") + if (BuildConfig.SHOTS) "&shots=1" else "")
     }
     private fun hideBars() { WindowCompat.getInsetsController(window, window.decorView).apply { systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE; hide(WindowInsetsCompat.Type.systemBars()) } }
     override fun onWindowFocusChanged(f: Boolean) { super.onWindowFocusChanged(f); if (f) hideBars() }
     private fun hush(on: Boolean) { web?.evaluateJavascript("window.gameHush&&gameHush($on)", null) }
-    override fun onStart() { super.onStart(); hush(false); if (sense == null) sense = DuelSense(this, BuildConfig.SHOTS && Core.noGyro); sense?.start() }
-    override fun onStop() { hush(true); sense?.stop(); super.onStop() }
+    override fun onStart() { super.onStart(); hush(false); if (sense == null) sense = DuelSense(this, BuildConfig.SHOTS && Core.noGyro); sense?.start(); shown = true; if (eyeOn) eyeSet() }
+    override fun onStop() { hush(true); sense?.stop(); shown = false; eyeSet(); super.onStop() }
     /** Закрываемся сразу, а не когда Android дойдёт до onDestroy (бывает и через 10 секунд): новое приглашение должно показать программа, а не уходящий экран. */
     private var done = false
     private fun over() { if (done) return; done = true; web?.evaluateJavascript("window.ARENA&&ARENA.act('x')", null); Core.storm.closed() }
     override fun finish() { over(); super.finish() }
-    override fun onDestroy() { if (isFinishing) over(); web?.destroy(); web = null; super.onDestroy() }
+    override fun onDestroy() { if (isFinishing) over(); eye?.stop(); eye = null; box = null; web?.destroy(); web = null; super.onDestroy() }
 }

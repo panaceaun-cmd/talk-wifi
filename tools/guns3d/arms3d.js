@@ -18,6 +18,7 @@ const HANDS = {
   pkm: { r: G(0, -7.6, 5.6, 0.34), l: { at: V(0, -2.2, -26), q: UNDER, pose: 'cup' }, m: { at: V(0.8, -13.4, -11.4), q: UP, pose: 'cup' }, k: { knob: 1 } },
   ak: { r: G(0, -7.6, 6.4, 0.36), l: { at: V(0, -1.6, -23.5), q: UNDER, pose: 'cup' }, lgl: { at: V(0, -6.2, -25), q: UNDER, pose: 'cup' }, m: { at: V(0, -13.6, -11.4), q: SIDE, pose: 'mag' }, k: { knob: 1 } },
   flame: { r: G(0, -7.2, 5.4, 0.3), l: { at: V(0, -7.0, -30.4), q: SIDE, pose: 'mag' }, m: { at: V(0, -12.4, -17), q: UP, pose: 'cup' }, k: { knob: 1 } },
+  paint: { r: G(0, -8.0, 6.4, 0.34), l: { at: V(0, -7.4, -11.6), q: SIDE, pose: 'mag' }, m: { at: V(5.95, 8.5, -7.4), q: OVER, pose: 'cup' }, k: { knob: 1 } },
   rocket: { r: G(0, -9.4, 4.6, 0.2), l: { at: V(0, -4.4, -12), q: UNDER, pose: 'cup' } },
   knife: { r: { at: V(0, -0.2, 6.6), q: q([-0.86, 0.3, -0.42], [0.18, 0.9, -0.3]), pose: 'fist' } } };
 /* целимся: запястье опущено, предплечье уходит вниз и не закрывает обзор */
@@ -37,7 +38,7 @@ export class Arms {
   knob(k, slide) { const c = this.knobs = this.knobs || {}; if (c[k]) return c[k]; const s = V(), p = V(); let n = 0, m = -1e9; slide.updateMatrixWorld(true); const inv = slide.matrixWorld.clone().invert(), go = (f) => slide.traverse((o) => { const a = o.geometry && o.geometry.attributes.position; if (a) for (let i = 0; i < a.count; i++) f(p.fromBufferAttribute(a, i).applyMatrix4(o.matrixWorld).applyMatrix4(inv)); }); go((q) => { m = Math.max(m, q.x); }); go((q) => { if (q.x > m - 1) { s.add(q); n++; } }); return c[k] = s.divideScalar(n || 1); }
   /** Точки пути левой руки: [приходит, уходит, где]. */
   walk(l, t) { for (let i = 0; i < l.length; i++) { const [a, b, f] = l[i]; if (t < a) { if (!i) return f(); const p = l[i - 1], k = ease((t - p[1]) / (a - p[1])), s = this.mixed(p[2](), f(), k); s.seg = k < 0.5 ? i - 1 : i; return s; } if (t <= b) { const s = f(); s.seg = i; return s; } } return l[l.length - 1][2](); }
-  frame(k, x, u, s, t, e, dt) {
+  frame(k, x, u, s, t, e, dt) { this.nk = s.nade === 'pnade' ? 'pnade' : '';
     if (!this.R) return; const H = HANDS[k], hide = s.scoped; for (const p in this.props) this.props[p].visible = false; if (!H || hide) { this.R.visible = this.L.visible = false; this.now = null; return; }
     const A = window.ARSENAL || {}, L = -1, g = x.matrixWorld, off = () => this.spot(OFF, null, L), M = u.mag; M.updateMatrixWorld(true); const aim = k === 'pistol' || k === 'revolver' || k === 'flint' ? ease(this.v.aim) : 0, low = H.r.pose === 'trig' ? this.mixed({ p: H.r.at, q: H.r.q, pose: 'trig' }, { p: H.r.at, q: DOWN, pose: 'trig' }, aim) : null, grip = this.spot(low ? { at: H.r.at, q: low.q, pose: 'trig' } : H.r, g, 1); this.drop = aim;
     /* ---- правая: рукоять; затвор справа — на миг отпускает её ---- */
@@ -56,6 +57,6 @@ export class Arms {
     this.put(this.L, l); this.now = l;
   }
   /** Бросок: замах у плеча, рывок вперёд, граната уходит на 260-й мс, кисть раскрывается. */
-  toss(ms, off) { const o = this.prop('nade', () => this.v.nadeModel()), K = [[0, -17, -28, -26, 0.5], [110, -13, -8.5, -27, 1.35], [180, -10.5, -3.4, -31, 1.2], [262, -4.2, 1.4, -42, 0.45], [360, -2.6, -5.0, -46, 0.0], [660, -12, -38, -36, 0.1]]; let i = 0; while (i < K.length - 2 && ms > K[i + 1][0]) i++; const a = K[i], b = K[i + 1], t = (ms - a[0]) / (b[0] - a[0]), f = i === 0 ? ease(t) : i === 2 ? t : i === 4 ? t * t : t, m = (n) => a[n] + (b[n] - a[n]) * f, w = m(4), Q = q([0.2, Math.sin(w), -Math.cos(w)], [0.3, -Math.cos(w), -Math.sin(w)]), s = this.spot({ at: V(m(1), m(2), m(3)), q: Q, pose: ms < 255 ? 'ball' : 'open' }, null, -1); if (ms < 255) { o.visible = true; o.position.set(m(1), m(2), m(3)); o.quaternion.copy(Q); o.rotateX(0.5); o.scale.setScalar(1); } void off; return s; }
+  toss(ms, off) { const o = this.prop('nade' + (this.nk || ''), () => this.v.nadeModel(this.nk)), K = [[0, -17, -28, -26, 0.5], [110, -13, -8.5, -27, 1.35], [180, -10.5, -3.4, -31, 1.2], [262, -4.2, 1.4, -42, 0.45], [360, -2.6, -5.0, -46, 0.0], [660, -12, -38, -36, 0.1]]; let i = 0; while (i < K.length - 2 && ms > K[i + 1][0]) i++; const a = K[i], b = K[i + 1], t = (ms - a[0]) / (b[0] - a[0]), f = i === 0 ? ease(t) : i === 2 ? t : i === 4 ? t * t : t, m = (n) => a[n] + (b[n] - a[n]) * f, w = m(4), Q = q([0.2, Math.sin(w), -Math.cos(w)], [0.3, -Math.cos(w), -Math.sin(w)]), s = this.spot({ at: V(m(1), m(2), m(3)), q: Q, pose: ms < 255 ? 'ball' : 'open' }, null, -1); if (ms < 255) { o.visible = true; o.position.set(m(1), m(2), m(3)); o.quaternion.copy(Q); o.rotateX(0.5); o.scale.setScalar(1); } void off; return s; }
 }
 export { ready };

@@ -103,3 +103,11 @@ q = t(1.2); w = np.minimum(1, q / .05) * np.exp(-q / .3); save('ignite', flt(nz(
 if not ONLY or 'msg' in ONLY:
     q = t(.75); bell = lambda f, at: np.where(q > at, sum(np.sin(2 * np.pi * f * k * (q - at)) * g * np.exp(-np.maximum(0, q - at) / d) for k, g, d in [(1, 1, .2), (2, .35, .12), (3.01, .16, .07)]) * np.minimum(1, np.maximum(0, q - at) / .003), 0); y = bell(1046.5, 0) + bell(1568, .11); y = y / np.max(np.abs(y)) * .8; y[-2000:] *= np.linspace(1, 0, 2000); HERE = os.path.dirname(os.path.abspath(__file__)) + '/../../'; os.makedirs(HERE + 'android/app/src/main/res/raw', exist_ok=True)
     for f in ['android/app/src/main/res/raw/msg.ogg', 'windows/renderer/msg.ogg']: subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-f', 'f32le', '-ar', str(SR), '-ac', '1', '-i', '-', '-c:a', 'libvorbis', '-q:a', '5', HERE + f], input=y.astype('<f4').tobytes(), check=True)
+# пейнтбол: хлопок сжатого воздуха, удар затвора, шипение; шарик лопается; граната с краской — хлопок оболочки и брызги
+pb = np.zeros(int(SR * 0.42)); put(pb, thump(210, 0.07), 0.001, 1.5); put(pb, flt(nz(0.1), 700, 5200) * np.exp(-t(0.1)[:int(SR * 0.1)] / 0.014), 0.001, 1.5); put(pb, flt(nz(0.3), 2200, 9500) * np.exp(-t(0.3)[:int(SR * 0.3)] / 0.05), 0.006, 0.4); put(pb, click(1500, d=0.05), 0.012, 0.5); put(pb, click(980, d=0.07), 0.048, 0.4); save('paint', fftconvolve(pb, space(0.35, 9, 0.008, 0.05, 3800))[:len(pb)], 1.5, 0.9, 4)
+ps = np.zeros(int(SR * 0.24)); put(ps, thump(300, 0.05), 0, 1.0); put(ps, flt(nz(0.05), 600, 3600) * np.exp(-t(0.05)[:int(SR * 0.05)] / 0.009), 0, 1.4)
+for i in range(9): put(ps, flt(nz(0.02), 900, 4200) * np.hanning(int(SR * 0.02)), 0.02 + i * 0.014 + R.uniform(0, 0.01), 0.55 * np.exp(-i / 4))
+save('pball', ps, 1.3, 0.8, 4)
+pg = np.zeros(int(SR * 1.2)); put(pg, flt(blast(0.0012), None, 9000), 0, 1.6); put(pg, thump(120, 0.2), 0, 1.6); put(pg, flt(nz(0.3), 300, 3800) * np.exp(-t(0.3)[:int(SR * 0.3)] / 0.05), 0, 1.2)
+for i in range(46): d0 = R.uniform(0.012, 0.03); put(pg, flt(nz(d0), 500, 3600) * np.hanning(int(SR * d0)), 0.05 + 0.75 * (i / 46) ** 1.6 + R.uniform(0, 0.02), 0.7 * np.exp(-i / 17))
+save('pboom', fftconvolve(pg, space(0.7, 12, 0.01, 0.1, 3000))[:len(pg)], 1.6, 0.95, 4)

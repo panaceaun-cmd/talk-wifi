@@ -4,7 +4,7 @@ import { C, G, H } from './map.mjs';
 /** hp, v — скорость, h и r — тело для попаданий, bite — урон, t — длительность удара, reach — с какого расстояния, xp. */
 export const WILD = {
   toad: { hp: 60, v: 3.1, h: 0.55, r: 0.3, bite: 9, t: 0.6, reach: 1.3, xp: 15 }, crawl: { hp: 40, v: 2.1, h: 0.42, r: 0.32, bite: 7, t: 0.6, reach: 1.1, xp: 12 }, bat: { hp: 30, v: 3.6, h: 0.42, r: 0.34, bite: 5, t: 0.7, reach: 0.75, xp: 15, fly: 1 }, worm: { hp: 110, v: 0, h: 1.75, r: 0.26, bite: 12, t: 0.9, reach: 1.7, xp: 22 }, centi: { hp: 70, v: 2.8, h: 0.32, r: 0.4, bite: 8, t: 0.7, reach: 1.05, xp: 18 }, ghost: { hp: 80, v: 2.7, h: 1.75, r: 0.3, bite: 12, t: 1.0, reach: 1.25, xp: 25 }, skull: { hp: 35, v: 3.2, h: 0.46, r: 0.26, bite: 0, t: 0.8, reach: 0.8, xp: 15, fly: 1 },
-  spider: { hp: 450, v: 2.5, h: 0.95, r: 0.62, bite: 18, t: 0.9, reach: 1.6, xp: 200, boss: 1 }, ptero: { hp: 380, v: 3.4, h: 0.8, r: 0.55, bite: 14, t: 1.0, reach: 1.1, xp: 200, boss: 1, fly: 1 } };
+  spider: { hp: 900, v: 2.5, h: 0.95, r: 0.62, bite: 18, t: 0.9, reach: 1.6, xp: 200, boss: 1 }, ptero: { hp: 760, v: 3.4, h: 0.8, r: 0.55, bite: 14, t: 1.0, reach: 1.1, xp: 200, boss: 1, fly: 1 } };
 export const NAMES = { zombie: 'Зомби', monster: 'Монстр', brute: 'Громила', toad: 'Жаба', crawl: 'Паук', bat: 'Летучая мышь', worm: 'Червь', centi: 'Многоножка', ghost: 'Плакальщица', skull: 'Горящий череп', spider: 'Паучиха', ptero: 'Птеродактиль' };
 export const BOSS = ['brute', 'spider', 'ptero'];
 const MIX = [['zombie', 5, 1], ['monster', 4, 1], ['toad', 3, 1], ['crawl', 4, 2], ['bat', 3, 2], ['centi', 2, 3], ['worm', 3, 4], ['ghost', 2, 6], ['skull', 2, 8]], hyp = Math.hypot, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
