@@ -59,7 +59,7 @@ export function body(o, d, b, h, r, low) {
 
 export const canHit = (o, d, max, x, y) => { const a = d[0] * d[0] + d[1] * d[1]; if (a < 1e-9) return false; const k = -((o[0] - x) * d[0] + (o[1] - y) * d[1]) / a, z = o[2] + d[2] * k; return k > 0 && k < max + 0.1 && z > 0 && z < 0.5 && hyp(o[0] + d[0] * k - x, o[1] + d[1] * k - y) < 0.2; };
 /** Чем вооружён бот: чаще автоматы, реже пулемёт и винтовка. */
-const ARMS = ['rifle', 'rifle', 'rifle', 'ak', 'ak', 'ak', 'ppsh', 'ppsh', 'pkm', 'sniper'], arm = (g) => { const l = g.arms ? g.arms.filter((k) => ARMS.includes(k) || k === 'paint') : null; if (l) return l.length ? l[Math.floor(g.rand() * l.length)] : 'pistol'; return ARMS[Math.floor(g.rand() * ARMS.length)]; };
+const ARMS = ['rifle', 'rifle', 'rifle', 'ak', 'ak', 'ak', 'ppsh', 'ppsh', 'pkm', 'sniper'], arm = (g) => { const ok = (k) => !(g.ban && g.ban.includes(k)), l = (g.arms ? g.arms.filter((k) => ARMS.includes(k) || k === 'paint') : ARMS).filter(ok); return l.length ? l[Math.floor(g.rand() * l.length)] : 'pistol'; };
 const NAMES = ['Орёл', 'Гром', 'Барс', 'Кедр', 'Сокол', 'Вихрь', 'Гранит', 'Беркут', 'Ветер', 'Рысь', 'Дуб', 'Шторм', 'Ворон', 'Камень', 'Тайфун', 'Соболь', 'Буран', 'Клык', 'Ястреб', 'Молот'];
 export class Game {
   /** mode: team — команды, ffa — каждый за себя, mon — все против монстров. aim (для команд): wipe — раунды до последнего бойца, kills — до счёта, base — удержать чужую базу, flag — принести чужой флаг, mid — принести флаг из центра.
@@ -72,6 +72,8 @@ export class Game {
   again() { this.pause = 0; this.falls = []; this.B = []; this.cap = [0, 0]; this.K = []; this.W = []; this.L = []; this.A = this.maze.cars.map(() => ({ s: 0 })); this.dark.clear(); this.maze.mend(); this.F.forEach((f) => this.home(f)); this.round++; this.left = this.time; this.N = []; this.M = []; this.next = this.T + 6; for (const p of this.P.values()) p.dead = this.T; for (const p of this.P.values()) this.place(p); this.emit({ c: 'rs', n: this.round }); }
   /** Сколько монстров и как быстро: ×4 на 20-м уровне, ×12 на сотом, как в AR Дуэли; на команду — больше. */
   size() { const n = this.level, k = Math.max(1, this.P ? this.P.size : 1); this.pace = n <= 20 ? 1 + (n - 1) * 3 / 19 : 4 + (n - 20) / 10; this.total = Math.round((7 + n * 0.4) * (0.7 + k * 0.3)); this.cap = Math.min(16, Math.round((2.5 + n / 14) * (0.8 + k * 0.2))); }
+  /** Запасы хозяина: ban — запрещённое оружие, calm — гранат нет ни у кого. Боты меняют оружие сразу. */
+  limits(ban, calm, arms) { this.ban = ban; this.calm = calm; if (arms !== undefined) this.arms = arms; for (const p of this.P.values()) if (p.ai && (ban.includes(p.gun) || this.arms && !this.arms.includes(p.gun))) p.gun = arm(this); }
   start() { this.on = true; for (const p of this.P.values()) p.act = this.T; if (this.mode === 'mon') this.size(); }
   join(id, name, team, bot) { const p = { id, name, team, bot: !!bot, x: 0, y: 0, z: 0, yaw: 0, pitch: 0, fl: 0, gun: 'rifle', hp: this.life, ar: 0, sh: 0, mines: 0, act: this.T, kills: 0, deaths: 0, dead: 0, ping: 0 }; if (bot) { p.ai = this.brain(); p.vest = this.vests && this.rand() < 0.4; } this.P.set(id, p); this.place(p); return p; }
   brain() { return { think: 0, see: 0, strafe: 1, st: '', nd: 2, mag: 30, rel: 0, burst: 0, wait: 0, body: { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, h: TALL, r: 0.32 } }; }
