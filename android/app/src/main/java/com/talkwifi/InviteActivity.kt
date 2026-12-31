@@ -30,7 +30,7 @@ import androidx.lifecycle.repeatOnLifecycle
 /** Большое окно приглашения в игру: кто зовёт, на какой сервер, две крупные кнопки. Одно и то же внутри программы и поверх блокировки. */
 @Composable
 fun InviteCard(t: Map<String, String>, done: (Boolean) -> Unit) {
-    val c = Core; val a = c.storm.inp ?: return; val sv = c.storm.about; val life = (LocalContext.current as? ComponentActivity)?.lifecycle
+    val c = Core; val a = c.storm.inp ?: return; val sv = c.storm.about; val life = generateSequence(LocalContext.current) { (it as? android.content.ContextWrapper)?.baseContext }.firstNotNullOfOrNull { it as? ComponentActivity }?.lifecycle      // в окне-диалоге экран завёрнут в оболочку
     // спрятанный экран тоже перерисовывается: «увидели» — только когда окно действительно на экране, иначе уведомление убралось бы сразу
     LaunchedEffect(a, life) { if (life == null) c.storm.seen() else life.repeatOnLifecycle(Lifecycle.State.RESUMED) { c.storm.seen() } }
     val k by rememberInfiniteTransition(label = "inv").animateFloat(0.35f, 1f, infiniteRepeatable(tween(700), RepeatMode.Reverse), label = "inv")
