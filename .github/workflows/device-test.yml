@@ -157,7 +157,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with: { name: res-inet, path: "out/*[tg]" }
   windows:
-    if: "!contains(github.event.head_commit.message, '[msgs]') && !contains(github.event.head_commit.message, '[call]') && !contains(github.event.head_commit.message, '[inet]') && !contains(github.event.head_commit.message, '[ctl]') && !contains(github.event.head_commit.message, '[rc]')"
+    if: "!contains(github.event.head_commit.message, '[p2p]') && !contains(github.event.head_commit.message, '[msgs]') && !contains(github.event.head_commit.message, '[call]') && !contains(github.event.head_commit.message, '[inet]') && !contains(github.event.head_commit.message, '[ctl]') && !contains(github.event.head_commit.message, '[rc]')"
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
@@ -179,7 +179,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with: { name: res-windows, path: out }
   android:
-    if: "!contains(github.event.head_commit.message, '[msgs]') && !contains(github.event.head_commit.message, '[call]') && !contains(github.event.head_commit.message, '[inet]') && !contains(github.event.head_commit.message, '[win]') && !contains(github.event.head_commit.message, '[ctl]') && !contains(github.event.head_commit.message, '[rc]')"
+    if: "!contains(github.event.head_commit.message, '[p2p]') && !contains(github.event.head_commit.message, '[msgs]') && !contains(github.event.head_commit.message, '[call]') && !contains(github.event.head_commit.message, '[inet]') && !contains(github.event.head_commit.message, '[win]') && !contains(github.event.head_commit.message, '[ctl]') && !contains(github.event.head_commit.message, '[rc]')"
     runs-on: ubuntu-latest
     strategy: { fail-fast: false, matrix: { from: [release, source] } }     # из прошлого релиза и из текущего кода
     timeout-minutes: 45
@@ -208,7 +208,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with: { name: "res-android-${{ matrix.from }}", path: "out/*.txt" }
   ctl:
-    if: "!contains(github.event.head_commit.message, '[msgs]') && !contains(github.event.head_commit.message, '[call]') && !contains(github.event.head_commit.message, '[inet]') && !contains(github.event.head_commit.message, '[win]') && !contains(github.event.head_commit.message, '[rc]')"
+    if: "!contains(github.event.head_commit.message, '[p2p]') && !contains(github.event.head_commit.message, '[msgs]') && !contains(github.event.head_commit.message, '[call]') && !contains(github.event.head_commit.message, '[inet]') && !contains(github.event.head_commit.message, '[win]') && !contains(github.event.head_commit.message, '[rc]')"
     runs-on: windows-latest
     timeout-minutes: 20
     steps:
@@ -227,7 +227,7 @@ jobs:
         with: { name: res-ctl, path: out }
   report:
     if: always()
-    needs: [msgs, rc, call, inet, windows, android, ctl]
+    needs: [p2p, msgs, rc, call, inet, windows, android, ctl]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
