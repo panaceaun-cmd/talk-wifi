@@ -66,7 +66,9 @@ class LanLink(ctx: Context, private val myId: String, @Volatile var nick: String
     data class Info(val net: String = "", val gw: String = "", val ways: Map<String, Way> = emptyMap())
     @Volatile var info = Info(); private set
     /** Телефон сам раздаёт Wi-Fi: такая сеть среди обычных не числится, видна по имени. */
-    private fun sharing() = try { NetworkInterface.getNetworkInterfaces()?.toList()?.any { ni -> ni.isUp && Regex("^(ap|swlan|wlan|softap|wifi_ap|p2p)").containsMatchIn(ni.name) && ni.interfaceAddresses.any { it.address is Inet4Address } } == true } catch (e: Exception) { false }
+    private fun sharing() = try { NetworkInterface.getNetworkInterfaces()?.toList()?.any { ni -> ni.isUp && Regex("^(ap|swlan|wlan|softap|wifi_ap|p2p)").containsMatchIn(ni.name) && ni.interfaceAddresses.any { it.address is Inet4Address && (!ni.name.startsWith("p2p") || it.address.hostAddress?.endsWith(".1") == true) } } == true } catch (e: Exception) { false }
+    /** Вошли в сеть соседнего телефона (Wi-Fi Direct). */
+    private fun joined() = try { NetworkInterface.getNetworkInterfaces()?.toList()?.any { ni -> ni.isUp && ni.name.startsWith("p2p") && ni.interfaceAddresses.any { it.address is Inet4Address } } == true } catch (e: Exception) { false }
     private fun lookInfo() {
         val nets = wifiNets(); val gws = HashMap<String, String>()
         nets.forEach { n -> cm?.getLinkProperties(n)?.let { lp ->
@@ -76,7 +78,7 @@ class LanLink(ctx: Context, private val myId: String, @Volatile var nick: String
             val me = c.sock.localAddress?.hostAddress ?: ""; val peer = c.sock.inetAddress?.hostAddress ?: ""; val g = gws[me]
             when { cm == null || me.startsWith("127.") || me.isEmpty() -> Way("lan", "", peer); g.isNullOrEmpty() -> Way("own", "", peer); g == peer -> Way("ap", g, peer); else -> Way("router", g, peer) } }
         val cable = nets.isNotEmpty() && nets.none { cm?.getNetworkCapabilities(it)?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true }
-        val x = Info(if (cable) "cable" else if (nets.isNotEmpty()) "wifi" else if (sharing()) "ap" else "", gws.values.firstOrNull { it.isNotEmpty() } ?: "", ways)
+        val x = Info(if (cable) "cable" else if (nets.isNotEmpty()) "wifi" else if (sharing()) "ap" else if (joined()) "wifi" else "", gws.values.firstOrNull { it.isNotEmpty() } ?: "", ways)
         if (x != info) { info = x; main.post { cb.onInfo() } }
     }
 
