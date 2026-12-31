@@ -568,11 +568,6 @@ val page = c.started && c.open == null                    // вкладки: в�
                             PicTab(tabPic(c.lang, i, c.tab == i), t[k]!!, c.tab == i, { c.tab = i }, Modifier.weight(1f))
                         }
                     }
-                    // «Игра»: AR Дуэль, прохождение и режим «Штурм»; во время разговора камера занята звонком
-                    if (!c.finding) Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        GButton({ if (c.state != "idle") toast(ctx, t["duIdle"]!!) else try { ctx.startActivity(Intent(ctx, DuelActivity::class.java).putExtra("camp", true).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)) } catch (e: Exception) { toast(ctx, t["duWeb"]!!) } }, Modifier.weight(1.12f).height(34.dp), kind = GKind.Orange, contentPadding = PaddingValues(6.dp, 2.dp)) { Text("🎮 " + t["duel"], fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1, softWrap = false) }
-                        RecButton(Modifier.weight(0.88f).height(34.dp))
-                    }
                     if (c.tab == 0 || c.tab == 1) {
                         Image(painterResource(byLang(c.lang, R.drawable.btn_refresh_n_ru, R.drawable.btn_refresh_n_en)), t["refresh"]!!, Modifier.widthIn(max = 420.dp).fillMaxWidth().align(Alignment.CenterHorizontally).alpha(if (c.refreshing) 0.45f else 1f)
                             .clip(CircleShape).clickable(enabled = !c.refreshing) { c.refreshLinks() }, contentScale = ContentScale.FillWidth)
@@ -766,6 +761,11 @@ val page = c.started && c.open == null                    // вкладки: в�
                                 } }
                         }
                     }
+                    }
+                    // «Игра» и запись видео: всегда внизу экрана, на всех вкладках и при прокрутке; во время разговора камера занята звонком
+                    Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).padding(horizontal = 12.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        GButton({ if (c.state == "talk") { if (c.duel.inp != null) c.duel.accept() else c.duel.setup = true } else if (c.state != "idle") toast(ctx, t["duIdle"]!!) else try { ctx.startActivity(Intent(ctx, DuelActivity::class.java).putExtra("camp", true).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)) } catch (e: Exception) { toast(ctx, t["duWeb"]!!) } }, Modifier.weight(1.12f).height(40.dp), kind = GKind.Orange, contentPadding = PaddingValues(6.dp, 2.dp)) { Text("🎮 " + t["duel"], fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1, softWrap = false) }
+                        RecButton(Modifier.weight(0.88f).height(40.dp))
                     }
                 } else {
                     // ===== Чат =====

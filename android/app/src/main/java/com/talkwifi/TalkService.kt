@@ -53,6 +53,7 @@ class TalkService : Service() {
         if (i?.action == "stop") {
             Core.shutdown(); locks(); cancelWatchdog(this); ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE); stopSelf(); return START_NOT_STICKY
         }
+        if (i?.action == "nogame") { Core.storm.refuse(); return START_STICKY }
         if (i?.action == "decline") { Core.declineRing(); return START_STICKY }
         refresh()
         Core.ensureStarted(); locks(); watchdog(this)

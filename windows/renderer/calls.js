@@ -315,7 +315,7 @@ async function onSignal(m) {
   if (m.net) { if (call) call.peers.forEach(restart); return; }                       // сеть изменилась
   if (m.voice) { if (call && call.voice && call.vparts.has(m.addr)) call.voice.play(m.addr, m.data); return; }
   if (m.rec) { recSet(m.rec); render(); return; } if (m.recDone) { const d = m.recDone; ui.recMsg = d.ok ? '✅ ' + t('recOk') + ': ' + d.f + (d.err ? '. ⚠ ' + t('recFull') : '') : '⚠ ' + t(d.err === 'full' ? 'recFull' : d.err === 'write' ? 'recWr' : 'recBad'); if (!ui.rec) { ui.toast = ui.recMsg; setTimeout(() => { ui.toast = ''; render(); }, 7000); } render(); return; }
-  if (m.arena) { ui.game = m.arena; ui.gameT = Date.now(); beep(); setTimeout(() => { if (ui.game && Date.now() - ui.gameT > 80000) { ui.game = null; render(); } }, 81000); render(); return; }
+  if ('arena' in m) { ui.game = m.arena; ui.gameT = Date.now(); horn(!!m.arena); render(); return; }
   if (m.duel) { if (m.duel.k === 'i') say('🎮 ' + nameOf(m.addr) + ': ' + t('duelPc')); return; }
   const o = m.obj || {}; const c = call;
   if (!c && !incoming && m.addr && !m.gid && ['offer', 'ice', 'ri', 'far', 'vq', 'cam'].includes(o.t) && Date.now() - (byeAt.get(m.addr) || 0) > 1000) { byeAt.set(m.addr, Date.now()); sendAddr(m.addr, { t: 'bye' }); }      // собеседник думает, что разговор идёт: наше «положил трубку» потерялось
@@ -395,6 +395,8 @@ window.addEventListener('ask', (e) => { chain = chain.then(() => onSignal(e.deta
 const strayIce = [];
 let chain = Promise.resolve();                                                 // сигналы обрабатываются строго по порядку
 let pchain = Promise.resolve();
+/** Сигнал приглашения в игру: повторяется, пока не ответили; во время разговора — один раз и тише. */
+let invT = 0, invA = null; function horn(on) { clearInterval(invT); invT = 0; if (!on) { if (invA) invA.pause(); return; } let n = 0; const go = () => { if (!ui.game) { horn(false); return; } if (Date.now() - ui.gameT > 80000) { ui.game = null; cmd('arena', { no: true }); horn(false); render(); return; } if (n++ > (call ? 0 : 9)) return; window.invites = (window.invites || 0) + 1; invA = invA || new Audio('invite.ogg'); invA.currentTime = 0; invA.volume = call ? 0.35 : 0.9; invA.play().catch(() => {}); }; go(); invT = setInterval(go, 3600); }
 let beepAt = 0; const beep = () => { if (Date.now() - beepAt < 900) return; beepAt = Date.now(); window.beeps = (window.beeps || 0) + 1; const a = new Audio('msg.ogg'); a.volume = 0.8; a.play().catch(() => {}); };
 window.api.onSignal((m) => { if (m.beep) return beep(); if (m.voice || m.net || m.data !== undefined) onSignal(m); else if (m.pipe) pchain = pchain.then(() => onPipe(m)).catch(() => {}); else chain = chain.then(() => onSignal(m)).catch(() => {}); });
 

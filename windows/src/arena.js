@@ -46,6 +46,8 @@ class Arena {
     w.webContents.on('before-input-event', (e, i) => { if (i.type === 'keyDown' && i.key === 'F11') { w.setFullScreen(!w.isFullScreen()); e.preventDefault(); } }); w.webContents.setWindowOpenHandler(() => ({ action: 'deny' })); w.webContents.on('will-navigate', (e, u) => { if (!String(u).startsWith('arena://g/')) e.preventDefault(); });
     w.on('closed', () => { if (this.win === w) { this.win = null; this.ready = false; } }); w.loadURL('arena://g/arena.html?pc=1' + (call.length && !q ? '&call=1' : '') + (q ? '&join=' + encodeURIComponent(q.addr) : link && /^[a-z0-9]{4,20}$/.test(link.g) ? '&join=' + encodeURIComponent(link.a || link.h) + '&g=' + link.g + '&host=' + encodeURIComponent(link.h || '') : ''));
   }
+  /** На приглашение ответили (или оно устарело): окно программы больше не держим поверх остальных. */
+  calm() { if (!this.pop) return; this.pop = false; if (this.free) this.free(); }
   refuse() { const q = this.ask; this.ask = null; if (q && this.get().net) this.get()._sendTo(q.addr, { t: 'ar', k: 'n', g: q.obj.g, e: 'no' }); }
 }
 module.exports = { Arena, early, myIp };

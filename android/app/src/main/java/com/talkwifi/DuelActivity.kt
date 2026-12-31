@@ -30,11 +30,12 @@ class DuelActivity : ComponentActivity() {
     /** Позвали из меню игры, и там согласились: тот же экран начинается заново уже как дуэль или игра вместе. */
     private val joinTick = object : Runnable { override fun run() { if (isFinishing) return; if (camp && !coop && Core.duel.live != null) { setIntent(android.content.Intent(this@DuelActivity, DuelActivity::class.java).putExtra("coop", Core.duel.coop)); recreate(); return }; if (camp && !coop) stormAsk(); window.decorView.postDelayed(this, 400) } }
     /** Приглашение в «Штурм», пока открыто меню игры: окно главного экрана отсюда не видно. */
-    private var asked: android.app.AlertDialog? = null; private var askedBy: String? = null
-    private fun stormAsk() { val a = Core.storm.inp; if (a == askedBy) return; asked?.dismiss(); asked = null; askedBy = a; if (a == null || Core.locked) return; val t = S[Core.lang] ?: return
-        asked = android.app.AlertDialog.Builder(this).setCancelable(false).setTitle("⚔ " + t["storm"]).setMessage(Core.nameFor(a) + " " + t["stormAsk"])
-            .setPositiveButton(t["duGo"]) { _, _ -> Core.storm.accept()?.let { x -> if (Core.storm.start(this, x, menu = true)) finish() else toast(this, "WebView") } }
-            .setNegativeButton(t["duDecl"]) { _, _ -> Core.storm.refuse() }.show() }
+    private var asked: android.view.View? = null; private var askedBy: String? = null
+    private fun unask() { asked?.let { (it.parent as? android.view.ViewGroup)?.removeView(it) }; asked = null }
+    private fun stormAsk() { val a = Core.storm.inp; if (a == askedBy) return; unask(); askedBy = a; if (a == null || Core.locked) return; val t = S[Core.lang] ?: return
+        val v = androidx.compose.ui.platform.ComposeView(this).apply { isClickable = true; setBackgroundColor(0xCC000000.toInt()) }
+        v.setContent { TalkTheme { InviteCard(t) { yes -> if (!yes) Core.storm.refuse() else Core.storm.accept()?.let { x -> if (Core.storm.start(this, x, menu = true)) finish() else toast(this, "WebView") } } } }
+        asked = v; addContentView(v, android.view.ViewGroup.LayoutParams(-1, -1)) }
     private fun load() { web?.loadUrl("https://$host/index.html" + (if (coop) "?camp=1&coop=1" else if (camp) "?camp=1" else "?duel=1") + (if (again > 0) "&lite=1&again=$again" else "") + if (BuildConfig.SHOTS) "&soft=1" else "") }
     /** Сколько раз игру пришлось открывать заново. */
     private var again = 0
@@ -144,7 +145,7 @@ class DuelActivity : ComponentActivity() {
     override fun onNewIntent(i: android.content.Intent) { super.onNewIntent(i); if (i.getBooleanExtra("camp", false) != (camp && !coop) || i.getBooleanExtra("coop", false) != coop) { setIntent(i); recreate() } }
     /** Программу свернули — звук игры выключается, вернулись — включается. Разговор при этом продолжается. */
     private fun hush(on: Boolean) { web?.evaluateJavascript("window.gameHush&&gameHush($on)", null) }
-    override fun onStart() { super.onStart(); hush(false); window.decorView.removeCallbacks(joinTick); if (camp && !coop) window.decorView.postDelayed(joinTick, 400); if (sense == null && web != null) sense = DuelSense(this, BuildConfig.SHOTS && Core.noGyro).also { s -> val f = { eye?.let { c -> if (c.onEye == null) { c.onEye = { g, z -> s.look(g, z) }; c.restart() } } }; s.onWeak = { f() }; if (s.weak) f() }; sense?.start(); if (camUsed) eye?.start() }
-    override fun onStop() { asked?.dismiss(); asked = null; askedBy = null; hush(true); window.decorView.removeCallbacks(joinTick); sense?.stop(); eye?.stop(); super.onStop() }
+    override fun onStart() { super.onStart(); Core.storm.menu = camp && !coop; hush(false); window.decorView.removeCallbacks(joinTick); if (camp && !coop) window.decorView.postDelayed(joinTick, 400); if (sense == null && web != null) sense = DuelSense(this, BuildConfig.SHOTS && Core.noGyro).also { s -> val f = { eye?.let { c -> if (c.onEye == null) { c.onEye = { g, z -> s.look(g, z) }; c.restart() } } }; s.onWeak = { f() }; if (s.weak) f() }; sense?.start(); if (camUsed) eye?.start() }
+    override fun onStop() { unask(); askedBy = null; Core.storm.menu = false; hush(true); window.decorView.removeCallbacks(joinTick); sense?.stop(); eye?.stop(); super.onStop() }
     override fun onDestroy() { eye?.stop(); eye = null; web?.destroy(); web = null; if (isFinishing && (!camp || coop)) Core.duel.quit(); super.onDestroy() }
 }

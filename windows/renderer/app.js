@@ -479,7 +479,7 @@ function dialogs() {
     [btn(t('vn'), 'red', () => cmd('verify', { accept: false })), btn(t('vy'), 'green', () => cmd('verify', { accept: true, remember: ui.remember }))]));
   rcDialogs(out);
   if (ui.rec) { const d = recDialog(); if (d) out.push(d); }
-  if (ui.game) out.push(dialog('🎮 ' + ui.game.name, h('p', null, t('stormAsk')), [btn(t('no'), 'red', () => { ui.game = null; cmd('arena', { no: true }); render(); }), btn(t('stormYes'), 'green', () => { ui.game = null; cmd('arena', { join: true }); render(); })]));
+  if (ui.game) { const g = ui.game, end = (o) => () => { ui.game = null; horn(false); cmd('arena', o); render(); }, d = dialog('', h('div', { class: 'inv' }, h('div', { class: 'invi' }, '🎮'), avatar(g.addr, g.name, 'big'), h('h1', null, g.name), h('p', null, t('stormAsk')), g.sv ? h('p', { class: 'note' }, '«' + g.sv + '»') : null), [btn(t('stormYes'), 'green', end({ join: true }), { cls: 'big' }), btn(t('no'), 'red', end({ no: true }), { cls: 'big' })]); d.firstChild.classList.add('invite'); out.push(d); }
   if (incoming) out.push(dialog(t('inc_' + incoming.mode) + ': ' + incoming.name, h('p', null, incoming.gid ? t('from') + ': ' + incoming.from : '📞'), [btn(t('no'), 'red', declineCall), btn(t('yes'), 'green', acceptCall)]));
   out.slice(sys).forEach(topmost); return out;
 }
@@ -511,9 +511,8 @@ function render() {
     const body = h('div', { class: 'body' }, tabsBar());
     if (S.fw && ui.tab < 2) body.append(h('div', { class: 'card', id: 'fw' }, h('div', { class: 'grow' }, '🛡 ' + t('fwQ')), btn(t('fwNo'), 'light', () => cmd('fw', {}), { cls: 'small' }), btn(t('fwYes'), 'green', () => cmd('fw', { allow: true }), { cls: 'small' })));
     if (ui.tab < 2) body.append(pic('refresh*', t('refresh'), doRefresh, { cls: 'wide', disabled: ui.refreshing }), ui.refreshing ? h('div', { class: 'note', style: 'text-align:center' }, t('refreshing')) : '');
-    if (ui.tab === 0) body.append(h('div', { class: 'row gamerow' }, btn(t('storm'), 'green', () => cmd('arena', {}), { cls: 'storm' }), recBtn()));
     body.append([nearTab, contactsTab, callsTab, moreTab][ui.tab]());
-    kids.push(body);
+    kids.push(body, h('div', { class: 'row gamerow' }, btn(t('storm'), 'green', () => cmd('arena', {}), { cls: 'storm' }), recBtn()));                    // всегда внизу окна, на всех вкладках
   }
   root.className = S.started && ui.chat ? 'inchat' : 'page';                       // вкладки: вся страница прокручивается целиком, вместе с шапкой
   root.replaceChildren(...kids, ...(S.locked ? dialogs().filter((d) => d.classList.contains('over')) : dialogs()));

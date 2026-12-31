@@ -58,6 +58,8 @@
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode"/>
         <activity android:name=".StormActivity" android:exported="false" android:launchMode="singleTop" android:screenOrientation="sensorLandscape" android:hardwareAccelerated="true"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|keyboard|navigation|uiMode"/>
+        <!-- приглашение в игру поверх блокировки -->
+        <activity android:name=".InviteActivity" android:exported="false" android:launchMode="singleTask" android:taskAffinity="" android:excludeFromRecents="true" android:showWhenLocked="true" android:turnScreenOn="true"/>
         <activity android:name=".IncomingCallActivity" android:exported="false" android:launchMode="singleTask"
             android:taskAffinity="" android:excludeFromRecents="true" android:showWhenLocked="true" android:turnScreenOn="true"/>
         <receiver android:name=".BootReceiver" android:exported="true">

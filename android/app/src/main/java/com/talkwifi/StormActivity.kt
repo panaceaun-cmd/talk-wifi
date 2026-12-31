@@ -22,7 +22,7 @@ import org.json.JSONObject
 
 /** Открыть игру: join — к кому входим; во время разговора остальных зовёт сама страница. Разговор продолжается: звук на громкую, камера выключается. */
 fun Storm.start(x: android.content.Context, join: String? = null, link: StormLink? = null, menu: Boolean = false): Boolean { val talk = Core.state == "talk"; enter()
-    return try { x.startActivity(android.content.Intent(x, StormActivity::class.java).putExtra("join", join).putExtra("call", talk && join == null).putExtra("g", link?.g).putExtra("host", link?.h).putExtra("menu", menu).addFlags(android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP or android.content.Intent.FLAG_ACTIVITY_NO_USER_ACTION)); true } catch (e: Exception) { closed(); false } }
+    return try { x.startActivity(android.content.Intent(x, StormActivity::class.java).putExtra("join", join).putExtra("call", talk && join == null).putExtra("g", link?.g).putExtra("host", link?.h).putExtra("menu", menu).addFlags(android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP or android.content.Intent.FLAG_ACTIVITY_NO_USER_ACTION or (if (x is InviteActivity) android.content.Intent.FLAG_ACTIVITY_NEW_TASK else 0))); true } catch (e: Exception) { closed(); false } }
 /** Ссылка на сервер из переписки: h — адрес хозяина, g — номер игры. */
 class StormLink(val h: String, val g: String) { companion object { private val RE = Regex("talkwifi://storm\\?h=([^&\\s]{1,200})&g=([a-z0-9]{4,20})")
     fun parse(s: String): StormLink? { val m = RE.find(s) ?: return null; return StormLink(android.net.Uri.decode(m.groupValues[1]), m.groupValues[2]) }
