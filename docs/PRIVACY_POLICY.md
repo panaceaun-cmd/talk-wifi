@@ -47,6 +47,10 @@ Talk Wi-Fi — мессенджер: рядом работает без инте
 
 **Игра «AR Дуэль»:** начинается, только если согласились оба. Игра показывает на вашем экране картинку с камеры и прямо на телефоне ищет в кадре людей, а на телефонах без гироскопа ещё и определяет по картинке, куда повернулся телефон; картинка не записывается и никому не передаётся. Сопернику уходят только события боя (выбранное оружие, выстрел, бросок гранаты, попадание, здоровье). Датчик наклона телефона нужен только самому телефону, чтобы рассчитать бросок. В режиме «Тренировка» телефон так же сам ищет людей в кадре, чтобы в них нельзя было стрелять: картинка не записывается и никуда не передаётся.
 
+**Игра Game CS‑PANACEA:** данные боя (движение, выстрелы, рация) идут напрямую между устройствами или по цепочке устройств рядом. Если напрямую соединиться не удалось, программа спрашивает, можно ли играть через сервер Talk Wi‑Fi: только после вашего согласия через него идут зашифрованные данные боя, рация и разговоры — нет. Прочитать данные боя сервер не может.
+
+**Порт в роутере:** чтобы звонки и игра соединялись напрямую через интернет, программа может попросить ваш роутер (UPnP) временно открыть один порт. Он открывается на час, продлевается во время игры или разговора и закрывается после них. Если UPnP в роутере выключен, ничего не меняется.
+
 **Интернет через соседа:** если у вас есть интернет, а у подключённого рядом устройства нет, ваш телефон передаёт его зашифрованные пакеты (это расходует ваш трафик и выключается настройкой «Работать как ретранслятор»). Содержимое ему недоступно. Для голоса ваше устройство само соединяется с собеседником этого человека напрямую, поэтому они узнают IP-адреса друг друга (вашего устройства и собеседника); услышать разговор ваше устройство не может.
 
 **QR-код:** для добавления контакта приложение использует сканер QR-кодов Google Play services. Кадры обрабатываются на устройстве и не передаются нам; при первом использовании Google может один раз скачать модуль сканера через интернет.
@@ -94,6 +98,10 @@ Talk Wi-Fi is a messenger: nearby it works without internet, and when the other 
 **Device control (off until you open access yourself):** during a call you can let a person from your contacts control your device, with a password and a time limit you choose. Nobody can request this from you. While control is on, the screen shows who is in control and a Disconnect button; you can revoke access at any time under "More". The screen picture, taps and keys go directly between the devices and never reach us. On Android this uses an accessibility service that only you can turn on: it performs the other person's taps, inserts their text into the selected field, does not collect or send what is on the screen, and turns itself off when nobody has access.
 
 **AR Duel game:** it starts only when both people agree. The game shows your camera picture on your own screen and looks for people in it on the phone itself (on phones without a gyroscope it also uses the picture to tell which way the phone turned); the picture is not recorded or sent to anyone. The opponent receives only game events (chosen weapons, shot, grenade throw, hit, health). The phone's tilt sensor is used only on the phone, to aim the throw.
+
+**Game CS‑PANACEA:** battle data (movement, shots, radio) go directly between devices or through a chain of nearby devices. If a direct link cannot be made, the app asks whether it may play through the Talk Wi‑Fi server: only with your consent encrypted battle data pass through it; radio and calls never do. The server cannot read the battle data.
+
+**Router port:** to connect calls and the game directly over the internet, the app may ask your router (UPnP) to open one port for a while. It is opened for an hour, renewed during a game or a call and closed afterwards. If UPnP is off in the router, nothing changes.
 
 **Internet via a neighbor:** if you have internet and a connected nearby device does not, your phone forwards its encrypted packets (this uses your data and can be turned off with "Work as a relay"). Your phone cannot read them. For voice, your device connects directly to the person your neighbor is talking to, so your device and that person learn each other's IP addresses; your device cannot hear the conversation.
 

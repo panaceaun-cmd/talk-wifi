@@ -22,7 +22,7 @@ class Storm(private val c: Core) {
     private var horn: android.media.MediaPlayer? = null; private var left = 0; private var hornAt = 0L; var rang = 0; private set
     private fun ring() { if (left <= 0 || inp == null) return; left--; hornAt = now(); rang++
         try { val am = c.app.getSystemService(android.media.AudioManager::class.java)
-            if (am.ringerMode != android.media.AudioManager.RINGER_MODE_SILENT) { val v = c.app.getSystemService(android.content.Context.VIBRATOR_SERVICE) as android.os.Vibrator; val p = longArrayOf(0, 180, 90, 180, 90, 420); if (android.os.Build.VERSION.SDK_INT >= 26) v.vibrate(android.os.VibrationEffect.createWaveform(p, -1)) else @Suppress("DEPRECATION") v.vibrate(p, -1) }
+            if (am.ringerMode != android.media.AudioManager.RINGER_MODE_SILENT) { val v = c.app.getSystemService(android.os.Vibrator::class.java); val p = longArrayOf(0, 180, 90, 180, 90, 420); if (android.os.Build.VERSION.SDK_INT >= 26) v.vibrate(android.os.VibrationEffect.createWaveform(p, -1)) else @Suppress("DEPRECATION") v.vibrate(p, -1) }
             if (am.ringerMode != android.media.AudioManager.RINGER_MODE_NORMAL) return
             val p = horn ?: android.media.MediaPlayer().also { q -> q.setAudioAttributes(android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION_RINGTONE).setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION).build()); q.setDataSource(c.app, Notifs.horn(c.app)); q.prepare(); horn = q }
             if (c.state == "talk") p.setVolume(0.3f, 0.3f) else p.setVolume(1f, 1f); p.seekTo(0); p.start()
