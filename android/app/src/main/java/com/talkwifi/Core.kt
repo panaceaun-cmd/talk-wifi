@@ -757,7 +757,7 @@ object Core {
             override fun want() = !gone() && (state != "idle" || shown || storm.open || now() - shownAt < 600000)
             override fun links() = n.via(Direct.PRE)
             override fun busy() = state != "idle" || storm.open
-            override fun changed(m: String) { directSt = m + (if (m == "host" && direct != null) ":" + direct!!.members else ""); if (m == "in" || m == "host") { n.look(); listOf(1500L, 4000L, 9000L).forEach { main.postDelayed({ net?.look() }, it) } } }
+            override fun changed(m: String) { dw.log("$m links=${links()} busy=${busy()} want=${want()}"); directSt = m + (if (m == "host" && direct != null) ":" + direct!!.members else ""); if (m == "in" || m == "host") { n.look(); listOf(1500L, 4000L, 9000L).forEach { main.postDelayed({ net?.look() }, it) } } }
         })
         n.directOn = { directOn && !dw.none }; if (directOn) dw.start()
         m.onTick = { if (shown) shownAt = now(); direct?.tick(); shadeTick(); tun?.tick(); profTick(); qrTell(false); lookup(false); autoDial(); relayKb = m.relayedBytes / 1024; retryWipes(); pumpOutbox(); rc.tick(); duel.tick(); storm.tick(); pipes.toMap().forEach { (a, p) -> if (p.pipe?.open == true && files?.busy(a) != true && now() - p.used > 120000) pipeEnd(a) } }
