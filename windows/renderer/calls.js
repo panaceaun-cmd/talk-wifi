@@ -213,7 +213,9 @@ function restart(p) { if (!call || call.peers.get(p.addr) !== p || Date.now() - 
 /** Прямого соединения нет, а через сервер звук и видео не идут: честно говорим об этом. why: nodirect — сети не пускают, gw — у кого-то из двоих только интернет соседа. */
 let callFail = null;
 function failCall(name, why) { callFail = { name, why }; render(); }
-function noDirect(c, p) { sendAddr(p.addr, { t: 'nd', ...(c.gid ? { g: c.gid } : {}) }); lostDirect(c, p.addr, p.name, 'nodirect'); }
+/** Голос через сервер: настройка включена, собеседник в интернете, прямого пути (и пути через соседа) нет. */
+const viaSrv = (a) => !!(S && S.srvv && S.inetUp) && reachOf(a) >= WAN - 1 && !tunOn(a);
+function noDirect(c, p) { if (viaSrv(p.addr)) { goFar(c, p, true); return; } sendAddr(p.addr, { t: 'nd', ...(c.gid ? { g: c.gid } : {}) }); lostDirect(c, p.addr, p.name, 'nodirect'); }
 function lostDirect(c, addr, name, why) {
   c.vparts.delete(addr);
   if (!c.gid) { endCall(true); failCall(name, why); return; }
@@ -360,7 +362,7 @@ async function onSignal(m) {
   if (o.t === 'no' && m.gid) { if (c && c.gid === m.gid && c.invited.delete(m.addr)) { c.note = m.name + ' — ' + t('declined'); renderCall(); alone(c); } return; }
   if (o.t === 'vq') { const p = c && c.peers.get(m.addr); if (p) p.rx = { f: Number(o.f) || 0, t: Date.now() }; return; }
   if (o.t === 'cam') { const p = c && c.peers.get(m.addr); if (p) onCam(c, p, !!o.on, !!o.scr); return; }
-  if (o.t === 'ri' || o.t === 'far') { const p = c && c.peers.get(m.addr); if (p) { if (o.t === 'ri') restart(p); else if (o.gw || reachOf(m.addr) < WAN) goFar(c, p, false); else noDirect(c, p); } else if (o.gw && c && c.gid && c.stream && !c.vparts.has(m.addr) && othersOf(c.gid).some((x) => x.addr === m.addr) && (joins.get(c.gid) || new Map()).has(m.addr)) addFar(c, m.addr); return; }
+  if (o.t === 'ri' || o.t === 'far') { const p = c && c.peers.get(m.addr); if (p) { if (o.t === 'ri') restart(p); else if (o.gw || reachOf(m.addr) < WAN || S.srvv) goFar(c, p, false); else noDirect(c, p); } else if (c && !c.gid && c.addr === m.addr && c.state === 'talk') { if (!c.vparts.has(m.addr)) addFar(c, m.addr); } else if (o.gw && c && c.gid && c.stream && !c.vparts.has(m.addr) && othersOf(c.gid).some((x) => x.addr === m.addr) && (joins.get(c.gid) || new Map()).has(m.addr)) addFar(c, m.addr); return; }
   if (o.t === 'bz') { if (c && c.state === 'ringing' && c.addr === m.addr) { c.busy = true; renderCall(); } return; }
   if (o.t === 'no' || o.t === 'bye') {
     const k = !m.gid && asks.find((x) => x.m.addr === m.addr); if (k) { k.miss(); return; }
@@ -414,19 +416,19 @@ function watch() {
     if (p.bad && now - p.bad > 1500) weak = true;
     if (p.bad && u && now - (p.rs || p.bad) > 4000) restart(p);                                    // путь не нашёлся — пробуем ещё
     // разговор вдвоём уже шёл, и связь пропала: ждём 5 секунд. Рядом есть цепочка устройств — голос идёт через неё, иначе разговор закрывается сам
-    if (!c.gid && p.ok && p.bad && now - p.bad > QUIT) { const r = reachOf(p.addr); if (r >= 0 && r < WAN) { goFar(c, p, true); continue; } endCall(true); say(t('cut5')); return; }
-    if (p.bad && u && !p.lost && (p.caller || isGw(p.addr))) { const near = reachOf(p.addr) < WAN, w = now - p.bad; if (near && w > (p.ok ? 20000 : 12000)) { goFar(c, p, true); continue; } if (!near && w > (p.ok ? 45000 : 25000)) { noDirect(c, p); if (call !== c) return; continue; } }
+    if (!c.gid && p.ok && p.bad && now - p.bad > QUIT) { const r = reachOf(p.addr); if (r >= 0 && r < WAN || viaSrv(p.addr)) { goFar(c, p, true); continue; } endCall(true); say(t('cut5')); return; }
+    if (p.bad && u && !p.lost && (p.caller || isGw(p.addr))) { const near = reachOf(p.addr) < WAN, w = now - p.bad; if (near && w > (p.ok ? 20000 : 12000)) { goFar(c, p, true); continue; } if (!near && w > (S.srvv ? 11000 : p.ok ? 45000 : 25000)) { noDirect(c, p); if (call !== c) return; continue; } }
     if ((p.lost && now - p.lost > PATIENCE) || (p.bad && now - p.bad > PATIENCE + 15000)) { if (!c.gid) { endCall(true); return; } dropPeer(c, p.addr); }
   }
   // голос через соседа: сосед соединяется с собеседником напрямую; не вышло за 35 с (или 45 с после обрыва) — говорим об этом
   const need = [...c.vparts].filter((a) => reachOf(a) >= WAN - 1 || tunOn(a)); if (need.length) cmd('tun', { addrs: need }); c.tw = c.tw || new Map();
   for (const a of need) {
-    const w = c.tw.get(a) || { t: now, ok: false }; c.tw.set(a, w); if (tunOn(a)) { w.t = now; w.ok = true; } else if (w.ok && now - w.t > 1500) weak = true;
+    const w = c.tw.get(a) || { t: now, ok: false }; c.tw.set(a, w); if (tunOn(a)) { w.t = now; w.ok = true; } else if (viaSrv(a)) { w.t = now; w.ok = false; } else if (w.ok && now - w.t > 1500) weak = true;
     if (now - w.t > (w.ok ? 45000 : 35000)) { sendAddr(a, { t: 'nd', ...(c.gid ? { g: c.gid } : {}) }); c.vparts.delete(a); c.tw.delete(a); if (c.voice) c.voice.drop(a); lostDirect(c, a, c.gid ? nameIn(c, a) : c.name, 'gw'); if (call !== c) return; }
   }
-  if (!c.gid) { const p = c.peers.get(c.addr), far = c.vparts.has(c.addr), bad = far && reachOf(c.addr) >= WAN - 1 && !tunOn(c.addr); if ((far && tunOn(c.addr)) || (p && p.ok && !p.bad) || (upTo(c.addr) && !bad)) c.lost = 0; else if (!c.lost) c.lost = now; else if (now - c.lost > (far && (!c.tw || !c.tw.has(c.addr) || c.tw.get(c.addr).ok) ? QUIT * 2 : PATIENCE)) { endCall(false); say(t('cut5')); return; } }
+  if (!c.gid) { const p = c.peers.get(c.addr), far = c.vparts.has(c.addr), bad = far && reachOf(c.addr) >= WAN - 1 && !tunOn(c.addr) && !viaSrv(c.addr); if ((far && tunOn(c.addr)) || (p && p.ok && !p.bad) || (upTo(c.addr) && !bad)) c.lost = 0; else if (!c.lost) c.lost = now; else if (now - c.lost > (far && (!c.tw || !c.tw.has(c.addr) || c.tw.get(c.addr).ok) ? QUIT * 2 : PATIENCE)) { endCall(false); say(t('cut5')); return; } }
   if (c.gid) {
-    for (const a of [...c.vparts]) { const ok = othersOf(c.gid).some((m) => m.addr === a && ((m.reach >= 0 && m.reach < WAN - 1) || tunOn(a))); c.far = c.far || {}; if (ok) delete c.far[a]; else if (Date.now() - (c.far[a] = c.far[a] || Date.now()) > PATIENCE) { c.vparts.delete(a); if (c.voice) c.voice.drop(a); renderCall(); } }
+    for (const a of [...c.vparts]) { const ok = othersOf(c.gid).some((m) => m.addr === a && ((m.reach >= 0 && m.reach < WAN - 1) || tunOn(a) || viaSrv(a))); c.far = c.far || {}; if (ok) delete c.far[a]; else if (Date.now() - (c.far[a] = c.far[a] || Date.now()) > PATIENCE) { c.vparts.delete(a); if (c.voice) c.voice.drop(a); renderCall(); } }
     if (s % 4 === 0 && c.stream) othersOf(c.gid).forEach((m) => { if (canTalk(m.reach) && !skipNd(c, m.addr) && !inCall(c, m.addr) && !c.invited.has(m.addr)) sendAddr(m.addr, hello(c)); });     // вдруг первое «я вошёл» потерялось
     for (const [a, at] of c.invited) if (Date.now() - at > 50000) { c.invited.delete(a); c.note = nameIn(c, a) + ' — ' + t('noanswer'); renderCall(); }
     alone(c); if (call !== c) return;
@@ -532,7 +534,7 @@ function renderCall() {
   if (c.tmp && c.gid && groupOf(c.gid)) c.name = '👥 ' + groupOf(c.gid).name;                      // добавили ещё кого-то
   const kids = [linkBar(), h('div', { class: 'callname' }, (video ? '🎥 ' : c.mode === 'w' ? '🎙 ' : '📞 ') + c.name),
     h('div', { id: 'ctimer' }, c.state === 'ringing' ? t(c.busy ? 'bzwait' : 'ringing') : t('talk')),
-    c.gid ? h('div', { class: 'note' }, t('incall') + ': ' + (1 + c.peers.size + c.vparts.size)) : null, c.vparts.size && [...c.vparts].some((a) => reachOf(a) >= WAN - 1 || tunOn(a)) ? h('div', { class: 'note', id: 'viaTun' }, t('viaTun')) : c.relay ? h('div', { class: 'note' }, t('viaNet')) : null,
+    c.gid ? h('div', { class: 'note' }, t('incall') + ': ' + (1 + c.peers.size + c.vparts.size)) : null, c.vparts.size && [...c.vparts].some((a) => reachOf(a) >= WAN - 1 || tunOn(a)) ? h('div', { class: 'note', id: 'viaTun' }, t([...c.vparts].some(viaSrv) ? 'viaSrv' : 'viaTun')) : c.relay ? h('div', { class: 'note' }, t('viaNet')) : null,
     c.noCam || c.camErr ? h('div', { class: 'note' }, t('nocam')) : null, c.scrErr ? h('div', { class: 'note' }, t('scrBad')) : null, c.scr && c.sndNo ? h('div', { class: 'note' }, t('scrSndNo')) : c.mix && c.mix.on ? h('div', { class: 'note' }, '🎧 ' + t('scrSndTip')) : null, c.invited.size ? h('div', { class: 'note' }, '📞 ' + t('calling') + ': ' + [...c.invited.keys()].map((a) => nameIn(c, a)).join(', ')) : c.note ? h('div', { class: 'note' }, c.note) : null];
   if (c.scr) kids.push(h('div', { class: 'scrOn', id: 'scrOn', title: t('scrSndTip') }, '🖥 ' + t('scrNow'), c.mix ? btn((c.mix.on ? '🔊 ' : '🔇 ') + t('scrSnd'), c.mix.on ? 'orange' : 'light', () => { c.mix.on = !c.mix.on; c.mix.set(); renderCall(); }, { cls: 'small', title: t('scrSndTip') }) : null, btn(t('scrStop'), 'red', stopScreen, { cls: 'small' })));
   const topN = kids.length; let vidsEl = null;

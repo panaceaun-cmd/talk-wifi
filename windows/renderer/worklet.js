@@ -16,9 +16,9 @@ class Play extends AudioWorkletProcessor {
     super(); this.src = new Map();
     this.port.onmessage = ({ data: d }) => {
       if (d.drop) { this.src.delete(d.from); return; }
-      let s = this.src.get(d.from); if (!s) { s = { q: [], pos: 0, on: false }; this.src.set(d.from, s); }
-      s.q.push(d.pcm); if (s.q.length > 6) { s.q.shift(); s.pos = 0; }          // старое выбрасываем, задержка не копится
-      if (s.q.length >= 2) s.on = true;                                          // небольшой запас против дрожания сети
+      let s = this.src.get(d.from); if (!s) { s = { q: [], pos: 0, on: false, need: 2, calm: 0 }; this.src.set(d.from, s); }
+      s.q.push(d.pcm); if (s.q.length > s.need + 4) { s.q.shift(); s.pos = 0; }          // старое выбрасываем, задержка не копится
+      if (s.q.length >= s.need) s.on = true;                                          // запас против дрожания сети: иссяк посреди речи — берём больше (до 240 мс)
     };
   }
   process(_i, outputs) {
@@ -26,8 +26,8 @@ class Play extends AudioWorkletProcessor {
     for (const s of this.src.values()) {
       if (!s.on) continue;
       for (let i = 0; i < o.length; i++) {
-        if (!s.q.length) { s.on = false; break; }
-        o[i] += s.q[0][s.pos++] / 32768; if (s.pos >= s.q[0].length) { s.q.shift(); s.pos = 0; }
+        if (!s.q.length) { s.on = false; s.need = Math.min(6, s.need + 1); s.calm = 0; break; }
+        o[i] += s.q[0][s.pos++] / 32768; if (s.pos >= s.q[0].length) { s.q.shift(); s.pos = 0; if (++s.calm > 750 && s.need > 2) { s.need--; s.calm = 0; } }
       }
     }
     for (let i = 0; i < o.length; i++) o[i] = Math.max(-1, Math.min(1, o[i]));

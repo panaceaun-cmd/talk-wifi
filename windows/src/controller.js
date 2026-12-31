@@ -130,7 +130,7 @@ class Controller extends EventEmitter {
       locked: this.locked, pin: !!this.d.pin, lockMin: this.d.lockMin, pinWait: this._pinWait(), theme: this.d.theme, receipts: !!this.d.receipts, trTo: this.d.trTo, myLang: this.d.myLang, typing: this._typing(),
       peers, contacts, groups, net: this._netInfo(), paths: this._paths(), known: Object.values(this.d.contacts).filter((c) => c.implicit && this.reach(c.addr) > 0).map((c) => ({ addr: c.addr, name: c.name, reach: this.reach(c.addr) })), chats, calls: this.locked ? [] : this.d.calls.slice(0, 200), unread: { ...this.unread }, counts: Object.fromEntries(Object.entries(this.d.chats).map(([k, v]) => [k, v.length])), names: { ...this.d.names }, photoVer: this.photoVer,
       verify: this.verifyQ[0] || null, alert: this.alertNick, offer: this.offers[0] && !this.locked ? { ...this.offers[0], from: this.title(this.offers[0].addr) } : null, request: this.locked ? null : this.d.reqs[0] || null, phone: this.d.phone, look: this.d.look.map((l) => l.ph), tun: this.tun ? this.tun.list() : [], viaNear: !!(this.wan && this.wan.viaNear),
-      progress: this.files ? this.files.list() : [], inet: !!this.d.inet, inetUp: !!(this.wan && this.wan.up), 
+      progress: this.files ? this.files.list() : [], inet: !!this.d.inet, srvv: this.d.srvv !== false, inetUp: !!(this.wan && this.wan.up), 
       relay: this.d.relay, relayKb: this.mesh ? Math.floor(this.mesh.relayedBytes / 1024) : 0, autostart: !!this.d.autostart, noSleep: !!this.d.noSleep,
       version: this.version, update: this.updater ? { ...this.updater.state } : null,
       rc: this.rc.view(), trusted: Object.entries(this.trust.all()).map(([nick, fp]) => ({ nick, fp: Ident.short(fp) })),
@@ -167,7 +167,7 @@ class Controller extends EventEmitter {
     this.d.nick = nick; this.d.auto = true; this.store.save(); if (this.host.setAutostart) this.host.setAutostart(this.d.autostart);
     const n = this.net = new Net(this.ident, this.trust, nick, { ...this.netOpts, mine: () => Object.values(this.d.contacts).filter((c) => !c.implicit).map((c) => c.addr),
       tokFor: (g) => { const e = g && [...this.qTok].find(([x]) => x.startsWith(g)); return e ? e[1].q : ''; }, scanned: (q, pub, ek, nm) => this._scanned(q, pub.toString('base64'), ek, nm) });
-    const m = this.mesh = new Mesh(n, this.ident, () => this.d.contacts, this.netOpts); this.routes.tick(true); this._wanStart();
+    const m = this.mesh = new Mesh(n, this.ident, () => this.d.contacts, this.netOpts); m.srv = () => this.d.srvv !== false; this.routes.tick(true); this._wanStart();
     m.relay = this.d.relay; n.relay = this.d.relay;
     m.onJson = (addr, j) => this._safe(() => this._onMsg('m:' + addr, j));
     m.onAudio = (addr, b) => this.host.signal({ voice: true, addr, data: b });
@@ -646,6 +646,7 @@ class Controller extends EventEmitter {
       case 'setPhone': return this.setPhone(String(a.text || '').trim());
       case 'dial': return this.dial(String(a.text || ''), a.mode);
       case 'lookEnd': this.d.look = this.d.look.filter((l) => l.ph !== a.ph); this.store.save(); this.push(); return true;
+      case 'srvv': this.d.srvv = !!a.on; this.store.save(); this.push(); return true;
       case 'inet': this.d.inet = !!a.on; if (n) { if (a.on) this._wanStart(); else this._wanStop(); } this.store.save(); this.push(); return true;
       case 'netChanged': this.netChanged(); return true;
       case 'pipe': { const x = String(a.addr), p = this.pipes.get(x); if (n && x.startsWith('v:')) { this.tun.local(x.slice(2), a); return true; } if (!n || !p) return false;                      // окно сообщает о прямом канале

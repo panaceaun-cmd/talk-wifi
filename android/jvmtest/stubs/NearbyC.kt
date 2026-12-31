@@ -7,8 +7,8 @@ object ConnectionsStatusCodes { const val STATUS_CONNECTION_REJECTED = 8004; con
 class ConnectionInfo(val endpointName: String, val authenticationDigits: String)
 class ConnectionResolution(val status: Status)
 class DiscoveredEndpointInfo(val endpointName: String)
-class PayloadTransferUpdate
-class Payload(private val b: ByteArray) { fun asBytes(): ByteArray? = b; companion object { @JvmStatic fun fromBytes(b: ByteArray) = Payload(b) } }
+class PayloadTransferUpdate(val payloadId: Long = 0, val status: Int = 1) { object Status { const val SUCCESS = 1; const val FAILURE = 2; const val IN_PROGRESS = 3; const val CANCELED = 4 } }
+class Payload(private val b: ByteArray) { val id: Long = System.nanoTime(); fun asBytes(): ByteArray? = b; companion object { @JvmStatic fun fromBytes(b: ByteArray) = Payload(b) } }
 abstract class ConnectionLifecycleCallback { abstract fun onConnectionInitiated(id: String, info: ConnectionInfo); abstract fun onConnectionResult(id: String, r: ConnectionResolution); abstract fun onDisconnected(id: String); open fun onBandwidthChanged(id: String, b: BandwidthInfo) {} }
 class BandwidthInfo(val quality: Int) { object Quality { const val LOW = 1; const val MEDIUM = 2; const val HIGH = 3 } }
 abstract class PayloadCallback { abstract fun onPayloadReceived(id: String, p: Payload); abstract fun onPayloadTransferUpdate(id: String, u: PayloadTransferUpdate) }

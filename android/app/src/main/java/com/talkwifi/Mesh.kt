@@ -15,6 +15,8 @@ import java.security.SecureRandom
  */
 /** «Число переходов» для связи через интернет. */
 const val WAN = 99
+/** «Срок жизни» пакета, которым телефон просит отвечать через интернет, а не через соседей. */
+const val NETTTL = 13
 class Mesh(private val net: Net, private val main: Handler, private val contacts: () -> Map<String, Contact>) {
     val me: String = Ident.addr(Ident.pub())
     private val mePub: ByteArray = Ident.pub()
@@ -52,7 +54,13 @@ class Mesh(private val net: Net, private val main: Handler, private val contacts
     private fun b64(b: ByteArray) = Base64.encodeToString(b, Base64.NO_WRAP)
     private fun neighbors() = net.connected.filter { !it.startsWith("m:") }
     /** Путь к контакту: рядом → через цепочку устройств → через интернет. */
-    private fun near(a: String): Route? = routes[a]?.takeIf { it.exp > now() }
+    private fun raw(a: String): Route? = routes[a]?.takeIf { it.exp > now() }
+    private fun near(a: String): Route? = if (netFirst(a)) null else raw(a)
+    /** У телефона включён мобильный интернет (а Wi-Fi нет): до тех, кто сам в интернете, идём через него, а не через соседние телефоны. */
+    var own: () -> Boolean = { false }
+    private val pw = HashMap<String, Long>()                    // собеседник сам идёт к нам через интернет и просит отвечать так же
+    fun inNet(a: String) = (wr[a] ?: 0L) > now() && wan?.up == true
+    private fun netFirst(a: String) = inNet(a) && wan?.viaNear == false && (own() || (pw[a] ?: 0L) > now())
     private fun route(a: String): Route? = near(a) ?: (wr[a] ?: 0L).takeIf { it > now() && wan?.up == true }?.let { Route("W", if (wan?.viaNear == true) WAN - 1 else WAN, it) }
     private fun tx(r: Route, dst: String, b: ByteArray, bulk: Boolean = false) { if (r.via == "W") wan?.send(dst, b, bulk = bulk) else net.sendBin(r.via, b) }
     // ---- интернет ----
@@ -68,6 +76,7 @@ class Mesh(private val net: Net, private val main: Handler, private val contacts
         val t = now(); if (kind == 5) { wr.remove(a); left[a] = t; refresh(); return }
         if (t - (left[a] ?: 0L) < 1500) { if (kind == 1) main.postDelayed({ wrq(a) }, 1600); return }      // запоздалое по второму узлу не должно «оживить» ушедшего
         val fresh = !wr.containsKey(a); wr[a] = t + 75000
+        if (kind == 3) { if (b[1].toInt() == NETTTL) pw[a] = t + 20000 else pw.remove(a) }
         when (kind) { 1 -> { onHello(a); wan?.send(a, pkt(2, 1, me, a, 0, ByteArray(0))); if (fresh) pump(a) }; 2 -> pump(a); 3 -> data(a, b.copyOfRange(43, b.size)) }
         refresh()
     }
@@ -100,7 +109,7 @@ class Mesh(private val net: Net, private val main: Handler, private val contacts
         pending.keys.toList().forEach { if (until[it] == null) pending.remove(it) else pump(it) }
         // Сами ищем контактов: нет маршрута или он скоро устареет — раз в 15 секунд спрашиваем сеть; путь есть, но проверка не завершена — продолжаем.
         contacts().keys.forEach { a ->
-            val r = near(a); val st = sess[a]; val alive = (wr[a] ?: 0L) > t; if (!alive) wr.remove(a)
+            val r = raw(a); val st = sess[a]; val alive = (wr[a] ?: 0L) > t; if (!alive) wr.remove(a)
             if (t - (wrqAt[a] ?: 0L) > (if (alive) 30000 else 90000)) wrq(a)
             val stale = r == null || (r.exp != Long.MAX_VALUE && r.exp - t < 60000)
             if (stale && t - (probeAt[a] ?: 0) > 15000) { probeAt[a] = t; sendRq(a) }
@@ -109,7 +118,7 @@ class Mesh(private val net: Net, private val main: Handler, private val contacts
         carried.entries.removeAll { it.value.exp < t }
         carried.entries.toList().forEach { (k, c) ->
             val dst = hex(c.b, 18)
-            if (near(dst) != null) { forward(c.b, dst, c.b[1].toInt() and 0xff, c.b[42].toInt() and 0xff); carried.remove(k) }
+            if (raw(dst) != null) { forward(c.b, dst, c.b[1].toInt() and 0xff, c.b[42].toInt() and 0xff); carried.remove(k) }
         }
         refresh(); onTick()
     }
@@ -143,22 +152,24 @@ class Mesh(private val net: Net, private val main: Handler, private val contacts
         val old = routes[src]
         if (old == null || (old.exp != Long.MAX_VALUE && (old.exp < now() || hops + 1 <= old.hops))) routes[src] = Route(from, hops + 1, now() + 120000)
         when (kind) {
-            1 -> if (dst == me) { if (contacts().containsKey(src)) near(src)?.let { net.sendBin(it.via, pkt(2, 12, me, src, 0, ByteArray(0))) } }   // отвечаем только контактам
+            1 -> if (dst == me) { if (contacts().containsKey(src)) raw(src)?.let { net.sendBin(it.via, pkt(2, 12, me, src, 0, ByteArray(0))) } }   // отвечаем только контактам
                  else if (ttl > 1 && canRelay(b.size)) neighbors().filter { it != from }.forEach { net.sendBin(it, b.copyOf().also { c -> c[1] = (ttl - 1).toByte(); c[42] = (hops + 1).toByte() }) }
             2 -> if (dst == me) { pump(src); refresh() } else forward(b, dst, ttl, hops)
             3 -> if (dst == me) data(src, b.copyOfRange(43, b.size)) else forward(b, dst, ttl, hops)
             4 -> if (dst == me) openSealed(src, b.copyOfRange(43, b.size)) else relayOrCarry(b, dst, ttl, hops, from, pid)
+            6 -> if (dst == me && b.size == 59) { val x = hex(b, 43); if (routes[x]?.let { it.via == from && it.exp != Long.MAX_VALUE } == true) { routes.remove(x); sendRq(x); wrq(x); refresh() } } else forward(b, dst, ttl, hops)      // сосед больше не знает дороги: не ждать, пока путь устареет сам
         }
     }
+    private val lost = HashMap<String, Long>()
     private fun forward(b: ByteArray, dst: String, ttl: Int, hops: Int) {
         if (ttl <= 1 || !canRelay(b.size)) return
-        val r = near(dst) ?: return
+        val r = raw(dst) ?: run { if (b[0].toInt() == 3) { val src = hex(b, 2); if (now() - (lost[src + dst] ?: 0L) > 2000) { if (lost.size > 200) lost.clear(); lost[src + dst] = now(); raw(src)?.let { net.sendBin(it.via, pkt(6, 12, me, src, 0, unhex(dst))) } } }; return }
         net.sendBin(r.via, b.copyOf().also { it[1] = (ttl - 1).toByte(); it[42] = (hops + 1).toByte() })
     }
     /** Чужое запечатанное сообщение: есть путь — передаём дальше, нет — носим с собой и отдаём, когда получатель или путь к нему появится. */
     private fun relayOrCarry(b: ByteArray, dst: String, ttl: Int, hops: Int, from: String, pid: Long) {
         if (!relay || ttl <= 1) return
-        val r = near(dst)
+        val r = raw(dst)
         if (r != null && r.via != from) { forward(b, dst, ttl, hops); return }
         if (carried.size >= 100) carried.remove(carried.keys.first())
         carried[pid] = Carried(b.copyOf(), now() + 24 * 3600 * 1000L)
@@ -197,6 +208,7 @@ class Mesh(private val net: Net, private val main: Handler, private val contacts
                             if (j.getString("t") == "id") { if (!st.authed) authId(src, c, st, j) else if (!j.has("re")) sendId(src, st, true) }   // мы уже проверили его, а он нас ещё нет: повторяем
                             else if (st.authed) onJson(src, j) }
                         'A' -> if (st.authed) onAudio(src, plain.copyOfRange(1, plain.size))
+                        'B' -> if (st.authed) { var i = 1; while (i + 2 <= plain.size) { val n = ((plain[i].toInt() and 255) shl 8) or (plain[i + 1].toInt() and 255); i += 2; if (n == 0 || i + n > plain.size) break; onAudio(src, plain.copyOfRange(i, i + n)); i += n } }      // два кусочка голоса сразу: через сервер так вдвое меньше пакетов
                     }
                 }
             }
@@ -211,7 +223,7 @@ class Mesh(private val net: Net, private val main: Handler, private val contacts
     // ---- отправка ----
     private fun sendData(dst: String, payload: ByteArray, bulk: Boolean = false): Boolean {
         val r = route(dst) ?: return false
-        tx(r, dst, pkt(3, 12, me, dst, 0, payload), bulk); return true
+        tx(r, dst, pkt(3, if (r.via == "W" && own()) NETTTL else 12, me, dst, 0, payload), bulk); return true
     }
     private fun sendHk(dst: String, st: Sess) { st.hkSent = true; sendData(dst, byteArrayOf(0) + Base64.decode(st.s.publicKey(), Base64.NO_WRAP)) }
     private fun sendEnc(dst: String, st: Sess, plain: ByteArray, bulk: Boolean = false) { sendData(dst, byteArrayOf(1) + st.s.encrypt(plain), bulk) }
@@ -246,12 +258,19 @@ class Mesh(private val net: Net, private val main: Handler, private val contacts
         pump(dst)
     }
     var tun: Tun? = null
-    /** Голос — напрямую, по цепочке устройств рядом или через прямой канал соседа с интернетом (tun). Через сервер он не идёт никогда. */
+    /** Разрешён ли голос через сервер, когда прямого пути нет (настройка). Он зашифрован для собеседника: сервер его услышать не может. */
+    var srv: () -> Boolean = { false }
+    private val duo = HashMap<String, ByteArray>()
+    /** Голос — напрямую, по цепочке устройств рядом, через прямой канал соседа с интернетом (tun), а если ничего этого нет — через сервер. */
     fun sendAudio(dst: String, frame: ByteArray) {
         val st = sess[dst] ?: return
         if (!st.authed) return; val plain = byteArrayOf('A'.code.toByte()) + frame
-        if (near(dst) != null) sendEnc(dst, st, plain, true) else tun?.let { if (it.on(dst)) it.send(dst, pkt(3, 1, me, dst, 0, byteArrayOf(1) + st.s.encrypt(plain))) }
+        if (near(dst) != null) sendEnc(dst, st, plain, true) else tun?.let { if (it.on(dst)) it.send(dst, pkt(3, 1, me, dst, 0, byteArrayOf(1) + st.s.encrypt(plain))) else if (srv() && inNet(dst)) {
+            val a = duo.remove(dst); if (a == null) duo[dst] = frame else sendEnc(dst, st, byteArrayOf('B'.code.toByte()) + part(a) + part(frame), true) } }
     }
+    private fun part(f: ByteArray) = byteArrayOf((f.size shr 8).toByte(), f.size.toByte()) + f
+    /** Через кого идёт связь рядом (для защиты от очереди в медленном Bluetooth). */
+    fun first(a: String): String? = near(a)?.via
     /** Сервера сейчас нет, а канал через соседа есть: сигналы (например, «отбой») идут по нему. */
     fun tunJson(dst: String, j: JSONObject): Boolean {
         val st = sess[dst] ?: return false; val u = tun ?: return false; if (!st.authed || !u.on(dst)) return false

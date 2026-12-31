@@ -5,7 +5,7 @@ const { Secure } = require('./secure');
 const { Ident } = require('./ident');
 const sealed = require('./sealed');
 
-const RQ = 1, RP = 2, DATA = 3, SEALED = 4, BYE = 5, HEAD = 43;
+const RQ = 1, RP = 2, DATA = 3, SEALED = 4, BYE = 5, LOST = 6, HEAD = 43, NETTTL = 13;      // NETTTL — «отвечай через интернет»: у телефона включён мобильный интернет
 const WAN = 99;                                                               // «число переходов» для связи через интернет
 const DAY = 24 * 3600 * 1000;
 
@@ -16,12 +16,16 @@ class Mesh {
     this.tickMs = opts.tickMs || 3000;
     this.onJson = () => {}; this.onAudio = () => {}; this.onChange = () => {}; this.onTick = () => {}; this.onHello = () => {};
     this.routes = new Map(); this.seen = new Map(); this.sess = new Map(); this.pending = new Map(); this.until = new Map();
-    this.wan = null; this.wr = new Map(); this.wrqAt = new Map(); this.left = new Map();                   // связь через интернет: адрес -> до какого времени считаем его в сети
+    this.pw = new Map(); this.lost = new Map(); this.duo = new Map(); this.srv = () => false; this.wan = null; this.wr = new Map(); this.wrqAt = new Map(); this.left = new Map();                   // связь через интернет: адрес -> до какого времени считаем его в сети
     this.rqAt = new Map(); this.probeAt = new Map(); this.carried = new Map(); this.wStart = 0; this.wCnt = 0;
   }
   neighbors() { return [...this.net.connected].filter((x) => !x.startsWith('m:')); }
   /** Путь к контакту: рядом → через цепочку устройств → через интернет. */
-  near(a) { const r = this.routes.get(a); return r && r.exp > Date.now() ? r : null; }
+  raw(a) { const r = this.routes.get(a); return r && r.exp > Date.now() ? r : null; }
+  near(a) { return this._netFirst(a) ? null : this.raw(a); }
+  inNet(a) { return (this.wr.get(a) || 0) > Date.now() && !!(this.wan && this.wan.up); }
+  /** Собеседник сам идёт к нам через интернет (у него включён мобильный) и просит отвечать так же, а не через соседние телефоны. */
+  _netFirst(a) { return (this.pw.get(a) || 0) > Date.now() && this.inNet(a) && !this.wan.viaNear; }
   route(a) { return this.near(a) || ((this.wr.get(a) || 0) > Date.now() && this.wan && this.wan.up ? { via: 'W', hops: this.wan.viaNear ? WAN - 1 : WAN, exp: this.wr.get(a) } : null); }
   _tx(r, dst, b, o) { if (r.via === 'W') this.wan.send(dst, b, o); else this.net.sendBin(r.via, b); }
   // ---- интернет ----
@@ -36,6 +40,7 @@ class Mesh {
     if (kind === BYE) { this.wr.delete(a); this.left.set(a, Date.now()); this.refresh(); return; }
     if (Date.now() - (this.left.get(a) || 0) < 1500) { if (kind === RQ) setTimeout(() => this._wrq(a), 1600); return; }      // запоздалое по второму узлу не должно «оживить» ушедшего
     const fresh = !this.wr.has(a); this.wr.set(a, Date.now() + 75000);
+    if (kind === DATA) { if (b[1] === NETTTL) this.pw.set(a, Date.now() + 20000); else this.pw.delete(a); }
     if (kind === RQ) { this.onHello(a); this.wan.send(a, this._pkt(RP, 1, this.me, a, Buffer.alloc(0))); if (fresh) this.pump(a); }
     else if (kind === RP) this.pump(a); else if (kind === DATA) this._data(a, b.subarray(HEAD));
     this.refresh();
@@ -65,7 +70,7 @@ class Mesh {
     for (const [a, u] of this.until) if (u < t) { this.until.delete(a); this.pending.delete(a); }
     for (const a of [...this.pending.keys()]) this.pump(a);
     for (const a of Object.keys(this.contacts())) {
-      const n = this.near(a), st = this.sess.get(a), alive = (this.wr.get(a) || 0) > t; if (!alive) this.wr.delete(a);
+      const n = this.raw(a), st = this.sess.get(a), alive = (this.wr.get(a) || 0) > t; if (!alive) this.wr.delete(a);
       if (t - (this.wrqAt.get(a) || 0) > (alive ? 30000 : 90000)) this._wrq(a);
       if ((!n || (n.exp !== Infinity && n.exp - t < 60000)) && t - (this.probeAt.get(a) || 0) > 15000) { this.probeAt.set(a, t); this._sendRq(a); }
       if (this.route(a) && !(st && st.authed)) this.pump(a);
@@ -73,7 +78,7 @@ class Mesh {
     for (const [k, c] of [...this.carried]) {
       if (c.exp < t) { this.carried.delete(k); continue; }
       const dst = c.b.toString('hex', 18, 34);
-      if (this.near(dst)) { this._forward(c.b, dst); this.carried.delete(k); }
+      if (this.raw(dst)) { this._forward(c.b, dst); this.carried.delete(k); }
     }
     this.refresh(); this.onTick();
   }
@@ -101,19 +106,22 @@ class Mesh {
     if (!old || (old.exp !== Infinity && (old.exp < Date.now() || hops + 1 <= old.hops))) this.routes.set(src, { via: from, hops: hops + 1, exp: Date.now() + 120000 });
     const mine = dst === this.me;
     if (kind === RQ) {
-      if (mine) { const r = this.contacts()[src] && this.near(src); if (r) this.net.sendBin(r.via, this._pkt(RP, 12, this.me, src, Buffer.alloc(0))); }   // отвечаем только контактам
+      if (mine) { const r = this.contacts()[src] && this.raw(src); if (r) this.net.sendBin(r.via, this._pkt(RP, 12, this.me, src, Buffer.alloc(0))); }   // отвечаем только контактам
       else if (ttl > 1 && this._canRelay(b.length)) for (const n of this.neighbors()) if (n !== from) this.net.sendBin(n, Mesh._hop(b, ttl, hops));
     } else if (kind === RP) { if (mine) { this.pump(src); this.refresh(); } else this._forward(b, dst); }
     else if (kind === DATA) { if (mine) this._data(src, b.subarray(HEAD)); else this._forward(b, dst); }
     else if (kind === SEALED) { if (mine) this._openSealed(src, b.subarray(HEAD)); else this._relayOrCarry(b, dst, from, pid); }
+    else if (kind === LOST) { if (!mine) this._forward(b, dst); else if (b.length === 59) { const x = b.toString('hex', 43), r = this.routes.get(x); if (r && r.via === from && r.exp !== Infinity) { this.routes.delete(x); this._sendRq(x); this._wrq(x); this.refresh(); } } }      // сосед больше не знает дороги: не ждать, пока путь устареет сам
   }
   _forward(b, dst) {
     if (b[1] <= 1 || !this._canRelay(b.length)) return;
-    const r = this.near(dst); if (r) this.net.sendBin(r.via, Mesh._hop(b, b[1], b[42]));
+    const r = this.raw(dst); if (r) { this.net.sendBin(r.via, Mesh._hop(b, b[1], b[42])); return; }
+    if (b[0] !== DATA) return; const src = b.toString('hex', 2, 18), k = src + dst, t = Date.now(); if (t - (this.lost.get(k) || 0) < 2000) return; if (this.lost.size > 200) this.lost.clear(); this.lost.set(k, t);
+    const q = this.raw(src); if (q) this.net.sendBin(q.via, this._pkt(LOST, 12, this.me, src, Buffer.from(dst, 'hex')));
   }
   _relayOrCarry(b, dst, from, pid) {
     if (!this.relay || b[1] <= 1) return;
-    const r = this.near(dst);
+    const r = this.raw(dst);
     if (r && r.via !== from) { this._forward(b, dst); return; }
     if (this.carried.size >= 100) this.carried.delete(this.carried.keys().next().value);
     this.carried.set(pid, { b: Buffer.from(b), exp: Date.now() + DAY });
@@ -145,6 +153,7 @@ class Mesh {
           if (j.t === 'id') { if (!st.authed) this._authId(src, c, st, j); else if (!j.re) this._sendId(src, st, true); }   // мы уже проверили его, а он нас ещё нет: повторяем
           else if (st.authed) this.onJson(src, j);
         } else if (plain[0] === 0x41 && st.authed) this.onAudio(src, plain.subarray(1));
+        else if (plain[0] === 0x42 && st.authed) for (let i = 1; i + 2 <= plain.length;) { const n = plain.readUInt16BE(i); i += 2; if (!n || i + n > plain.length) break; this.onAudio(src, plain.subarray(i, i + n)); i += n; }      // два кусочка голоса сразу: через сервер так вдвое меньше пакетов
       }
     } catch (e) { /* повреждённый или чужой пакет */ }
   }
@@ -188,8 +197,8 @@ class Mesh {
     }
     this.pump(dst);
   }
-  /** Голос — напрямую, по цепочке устройств рядом или через прямой канал соседа с интернетом (tun). Через сервер он не идёт никогда. */
-  sendAudio(dst, frame) { const st = this.sess.get(dst); if (!st || !st.authed) return; if (this.near(dst)) this._sendEnc(dst, st, 0x41, frame, { bulk: true }); else if (this.tun && this.tun.on(dst)) this.tun.send(dst, this._pkt(DATA, 1, this.me, dst, Buffer.concat([Buffer.from([1]), st.s.encrypt(Buffer.concat([Buffer.from([0x41]), frame]))]))); }
+  /** Голос — напрямую, по цепочке устройств рядом или через прямой канал соседа с интернетом (tun). А если ничего этого нет и настройка разрешает — через сервер: голос зашифрован для собеседника. */
+  sendAudio(dst, frame) { const st = this.sess.get(dst); if (!st || !st.authed) return; if (this.near(dst)) this._sendEnc(dst, st, 0x41, frame, { bulk: true }); else if (this.tun && this.tun.on(dst)) this.tun.send(dst, this._pkt(DATA, 1, this.me, dst, Buffer.concat([Buffer.from([1]), st.s.encrypt(Buffer.concat([Buffer.from([0x41]), frame]))]))); else if (this.srv() && this.inNet(dst)) { const a = this.duo.get(dst); this.duo.delete(dst); if (!a) this.duo.set(dst, frame); else this._sendEnc(dst, st, 0x42, Buffer.concat([a, frame].flatMap((f) => [Buffer.from([f.length >> 8, f.length & 255]), f])), { bulk: true }); } }
   /** Сервера сейчас нет, а канал через соседа есть: сигналы (например, «отбой») идут по нему. */
   tunJson(dst, j) { const st = this.sess.get(dst); if (!st || !st.authed || !this.tun || !this.tun.on(dst)) return false; this.tun.send(dst, this._pkt(DATA, 1, this.me, dst, Buffer.concat([Buffer.from([1]), st.s.encrypt(Buffer.concat([Buffer.from([0x4a]), Buffer.from(JSON.stringify(j))]))]))); return true; }
   handleTun(a, b) { if (b.length < HEAD || b[0] !== DATA || b.toString('hex', 2, 18) !== a || b.toString('hex', 18, 34) !== this.me || this._see(Mesh._pid(b))) return; this._data(a, b.subarray(HEAD)); }

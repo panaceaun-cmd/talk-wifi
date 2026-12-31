@@ -59,7 +59,11 @@ class RelayVoice(private val ctx: Context, private val onFrame: (ByteArray) -> U
     @Volatile private var running = false
     private val rate = 16000
     private val frame = 640                                   // 40 мс
-    private val sources = java.util.concurrent.ConcurrentHashMap<String, ArrayBlockingQueue<ShortArray>>()
+    /** Кадры одного собеседника. Начинаем с небольшим запасом; иссякло посреди речи — сеть неровная, запас больше (до 240 мс); накопилось лишнее — догоняем. */
+    private class Src { private val q = ArrayBlockingQueue<ShortArray>(24); private var need = 2; private var on = false; private var calm = 0
+        fun put(p: ShortArray) { if (!q.offer(p)) { q.poll(); q.offer(p) } }
+        fun next(): ShortArray? { if (!on) { if (q.size < need) return null; on = true }; val p = q.poll(); if (p == null) { on = false; need = minOf(6, need + 1); calm = 0; return null }; if (++calm > 750 && need > 2) { need--; calm = 0 }; if (q.size > need + 3) q.poll(); return p } }
+    private val sources = java.util.concurrent.ConcurrentHashMap<String, Src>()
     private val decoders = java.util.concurrent.ConcurrentHashMap<String, Adpcm>()
     private var rec: AudioRecord? = null
     private var trk: AudioTrack? = null
@@ -90,7 +94,7 @@ class RelayVoice(private val ctx: Context, private val onFrame: (ByteArray) -> U
             val mix = IntArray(frame)
             while (running) {
                 java.util.Arrays.fill(mix, 0)
-                for (q in sources.values) { val p = q.poll() ?: continue; for (i in 0 until minOf(frame, p.size)) mix[i] += p[i].toInt() }
+                for (q in sources.values) { val p = q.next() ?: continue; for (i in 0 until minOf(frame, p.size)) mix[i] += p[i].toInt() }
                 val out = ShortArray(frame) { mix[it].coerceIn(-32768, 32767).toShort() }
                 if (sources.isNotEmpty()) ScreenRec.far(out, rate); trk?.write(out, 0, frame)
             }
@@ -99,8 +103,7 @@ class RelayVoice(private val ctx: Context, private val onFrame: (ByteArray) -> U
     fun play(from: String, b: ByteArray) {
         if (b.size < 6 || b.size > 2000) return
         val pcm = decoders.getOrPut(from) { Adpcm() }.decode(b)
-        val q = sources.getOrPut(from) { ArrayBlockingQueue(5) }   // короткая очередь: старое выбрасывается, задержка не копится
-        if (!q.offer(pcm)) { q.poll(); q.offer(pcm) }
+        sources.getOrPut(from) { Src() }.put(pcm)
     }
     fun drop(from: String) { sources.remove(from); decoders.remove(from) }
     fun stop() {

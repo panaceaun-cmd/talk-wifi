@@ -187,14 +187,14 @@ class Net(
     private val hits = mutableMapOf<String, ArrayDeque<Long>>()
 
     private fun clean(s: String) = s.filter { !it.isISOControl() }.take(20).ifBlank { "?" }
-    private fun tx(id: String, bytes: ByteArray) { if (isTun(id)) via[id.substring(2)]?.let { send(it, JSONObject().put("t", "tn").put("to", id.substring(2)).put("d", b64(bytes))) } else if (isLan(id)) lan.send(id, bytes) else client.sendPayload(id, Payload.fromBytes(bytes)) }
+    private fun tx(id: String, bytes: ByteArray) { if (isTun(id)) via[id.substring(2)]?.let { send(it, JSONObject().put("t", "tn").put("to", id.substring(2)).put("d", b64(bytes))) } else if (isLan(id)) lan.send(id, bytes) else { val p = Payload.fromBytes(bytes); if (load.size > 3000) load.clear(); load[p.id] = id to bytes.size; client.sendPayload(id, p).addOnFailureListener { load.remove(p.id) } } }
     private fun txDisconnect(id: String) { try { if (isTun(id)) { if (sess.containsKey(id)) raw(id, JSONObject().put("t", "x")); dropTunnel(id) } else if (isLan(id)) lan.disconnect(id) else client.disconnectFromEndpoint(id) } catch (e: Exception) { } }
     private fun raw(id: String, o: JSONObject) = tx(id, o.toString().toByteArray())
     private val prov = mutableSetOf<String>(); private val noAuto = mutableSetOf<String>()      // подключили по Bluetooth без вопроса, пока на экране наш QR-код: без метки из него не пускаем
     private fun sendIdMsg(id: String, s: Secure) =
         send(id, JSONObject().put("t", "id").apply { val u = uidOf(id); if (u.length == 16) tokFor(u.drop(8)).let { if (it.isNotEmpty()) put("q", it) } }.put("k", b64(Ident.pub())).put("e", Ident.encPubB64()).put("sig", b64(Ident.sign(s.signData()))))
     private fun dropped(id: String) {
-        val was = id in connected
+        val was = id in connected; shade -= id; load.entries.removeAll { it.value.first == id }
         connected -= id; pubs.remove(id); encPubs.remove(id); linkAddr.remove(id); lastRx.remove(id); firstSeen.remove(id); via.entries.removeAll { it.value == id }; onUnverify(id); if (was) onDown(id)
         pending.remove(id); sess.remove(id); remember.remove(id); lanWait.remove(id); heldId.remove(id); okd.remove(id); asking.remove(id); prov.remove(id); bw.remove(id); onChange()
     }
@@ -260,7 +260,7 @@ class Net(
     }
     private val payloadCb = object : PayloadCallback() {
         override fun onPayloadReceived(id: String, p: Payload) { p.asBytes()?.let { onBytes(id, it) } }
-        override fun onPayloadTransferUpdate(id: String, u: PayloadTransferUpdate) {}
+        override fun onPayloadTransferUpdate(id: String, u: PayloadTransferUpdate) { if (u.status != PayloadTransferUpdate.Status.IN_PROGRESS) load.remove(u.payloadId) }
     }
     private fun onBytes(id: String, bytes: ByteArray) {
         run {
@@ -268,7 +268,7 @@ class Net(
             try {
                 if (lastRx.containsKey(id)) lastRx[id] = System.currentTimeMillis()
                 if (bytes[0] == 0x42.toByte()) {                       // бинарный пакет сети ретрансляции
-                    val bs = sess[id]; if (bs != null && bs.ready && id in connected) onBin(id, bs.decrypt(bytes.copyOfRange(1, bytes.size)))
+                    val bs = sess[id]; if (bs != null && bs.ready && (id in connected || id in shade)) onBin(id, bs.decrypt(bytes.copyOfRange(1, bytes.size)))
                     return
                 }
                 val j = JSONObject(String(bytes)); val t = j.getString("t")
@@ -286,7 +286,7 @@ class Net(
                         if (inner.optString("t") == "lp") { if (id in connected && isLan(id)) onGossip(id, inner) }
                         else if (inner.optString("t") == "tn") { if (id in connected && isLan(id)) onTunnel(id, inner) }
                         else if (inner.optString("t") == "hb") { if (id in connected) { if (isLan(id)) lastRx[id] = System.currentTimeMillis(); inner.optString("n").let { if (it.isNotEmpty()) { names[id] = clean(it); onChange() } } } }
-                        else if (id in connected) onMsg(id, inner) else if (inner.getString("t") == "id") auth(id, s, inner)
+                        else if (id in connected || id in shade) onMsg(id, inner) else if (inner.getString("t") == "id") auth(id, s, inner)
                     }
                 }
             } catch (e: Exception) { txDisconnect(id) }
@@ -365,16 +365,24 @@ class Net(
         main.postDelayed({ connected.filter { isLan(it) && (lastRx[it] ?: Long.MAX_VALUE) < t }.forEach { txDisconnect(it) } }, 7500)
         fails.clear(); failAt.clear(); lan.refresh()
     }
-    fun stop() { gen++; main.removeCallbacks(beat); client.stopAllEndpoints(); client.stopAdvertising(); client.stopDiscovery(); lan.stop(); sess.clear(); connected.clear() }
+    fun stop() { gen++; main.removeCallbacks(beat); client.stopAllEndpoints(); client.stopAdvertising(); client.stopDiscovery(); lan.stop(); sess.clear(); connected.clear(); shade.clear(); load.clear() }
     /** Отправка только по зашифрованному каналу (до проверки подлинности — только служебное сообщение «id»). */
     fun sendBin(id: String, b: ByteArray) {
-        val s = sess[id] ?: return; if (!s.ready || id !in connected) return
+        val s = sess[id] ?: return; if (!s.ready || id !in connected && id !in shade) return
         tx(id, byteArrayOf(0x42) + s.encrypt(b))
     }
+    // ---- связь по Bluetooth «в тени»: у одного из двоих включён мобильный интернет, и оба идут через него. Соединение не рвём: пропадёт интернет — оно тут же вернётся.
+    val shade = mutableSetOf<String>()
+    fun blue() = connected.filter { !isLan(it) && !isTun(it) && !it.startsWith("m:") }
+    fun hide(id: String) { if (id !in connected || isLan(id)) return; connected -= id; shade += id; onDown(id); onChange() }
+    fun show(id: String) { if (!shade.remove(id)) return; val p = pubs[id] ?: return; connected += id; onAuthed(id, p); onChange() }
+    private val load = java.util.concurrent.ConcurrentHashMap<Long, Pair<String, Int>>()
+    /** Bluetooth не успевает: новое место игрока важнее старого, поэтому лишнее не ставим в очередь (иначе она растёт до минут). */
+    fun jam(id: String?) = id != null && !isLan(id) && load.values.sumOf { if (it.first == id) it.second else 0 } > 5000
     fun send(id: String, o: JSONObject) {
         if (id.startsWith("m:")) { routeJson(id.removePrefix("m:"), o); return }
         val s = sess[id] ?: return; if (!s.ready) return
-        if (id !in connected && o.optString("t") != "id") return
+        if (id !in connected && id !in shade && o.optString("t") != "id") return
         raw(id, JSONObject().put("t", "e").put("d", b64(s.encrypt(o.toString().toByteArray()))))
     }
 }

@@ -45,6 +45,8 @@ fun main() {
     try { o.put("r", onUi { when (j.getString("c")) {
       "start" -> { c.begin(j.getString("n")); "ok" }
       "accept" -> { c.verifyAccept(true); "ok" }
+      "cell" -> { val f = c.javaClass.getDeclaredField("mesh"); f.isAccessible = true; (f.get(c) as Mesh).own = { j.getBoolean("on") }; "ok" }
+      "srv" -> { c.switchSrv(j.getBoolean("on")); "ok" }
       "text" -> { c.sendText(j.getString("k"), j.getString("x")); "ok" }
       "byid" -> c.addContactById(j.getString("x")).toString()
       "add" -> c.addContactNearby(c.directId(j.getString("a"))!!).toString()
