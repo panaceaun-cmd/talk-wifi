@@ -19,15 +19,20 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
 
 /** Большое окно приглашения в игру: кто зовёт, на какой сервер, две крупные кнопки. Одно и то же внутри программы и поверх блокировки. */
 @Composable
 fun InviteCard(t: Map<String, String>, done: (Boolean) -> Unit) {
-    val c = Core; val a = c.storm.inp ?: return; val sv = c.storm.about; LaunchedEffect(a) { c.storm.seen() }
+    val c = Core; val a = c.storm.inp ?: return; val sv = c.storm.about; val life = (LocalContext.current as? ComponentActivity)?.lifecycle
+    // спрятанный экран тоже перерисовывается: «увидели» — только когда окно действительно на экране, иначе уведомление убралось бы сразу
+    LaunchedEffect(a, life) { if (life == null) c.storm.seen() else life.repeatOnLifecycle(Lifecycle.State.RESUMED) { c.storm.seen() } }
     val k by rememberInfiniteTransition(label = "inv").animateFloat(0.35f, 1f, infiniteRepeatable(tween(700), RepeatMode.Reverse), label = "inv")
     BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding().padding(12.dp), contentAlignment = Alignment.Center) { val low = maxHeight < 470.dp      // телефон лежит боком: всё ниже, кнопки в ряд
         Column(Modifier.widthIn(max = if (low) 560.dp else 460.dp).fillMaxWidth().background(Color(0xFF16212C), RoundedCornerShape(24.dp)).border(4.dp, Color(0xFFFFB300).copy(alpha = k), RoundedCornerShape(24.dp)).verticalScroll(rememberScrollState()).padding(if (low) 14.dp else 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
