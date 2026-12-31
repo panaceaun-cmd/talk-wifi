@@ -133,6 +133,8 @@ export class Maze {
       for (const s of this.B[y * this.W + x]) { if (s.k === 'glass' || thru && s.soft) continue; let a = 0, b = best, ax = -1; const lo = [s.x0, s.y0, s.z0], hi = [s.x1, s.y1, s.z1]; for (let i = 0; i < 3; i++) { if (Math.abs(d[i]) < 1e-9) { if (o[i] < lo[i] || o[i] > hi[i]) { a = 1e9; break; } continue; } let p = (lo[i] - o[i]) / d[i], q = (hi[i] - o[i]) / d[i]; if (p > q) [p, q] = [q, p]; if (p > a) { a = p; ax = i; } if (q < b) b = q; if (a > b) break; } if (a <= b && a < best && ax >= 0) { best = a; n = [0, 0, 0]; n[ax] = d[ax] > 0 ? -1 : 1; hit = s.k; } }
       if (tx < ty) { at = tx; tx += dx; x += sx; } else { at = ty; ty += dy; y += sy; } }
     void L; return { t: best, n, k: hit }; }
+  /** Машины двора по порядку: одинаково у всех. */
+  get cars() { return this.P.filter((o) => o.f === 'car'); }
   sees(a, b, thru) { const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], l = Math.hypot(...d); return l < 0.01 || this.ray(a, d.map((v) => v / l), l, thru).t >= l - 0.02; }
 
   /** Движение тела: b = {x,y,z,vx,vy,vz,h,r,ground}. Столкновения — выталкиванием из ящиков, на низкое можно встать. */
