@@ -57,12 +57,12 @@ class Direct(private val radio: Radio, private val env: Env) {
                 set("host", g.n); if (g.n > 0 || links > 0) { alone = t; turns = 0 }
                 if (env.busy() && (g.n > 0 || links > 0)) return
                 if (!env.want() && links == 0 && g.n == 0 && t - alone > 60000) { radio.leave { }; set("off"); return }
-                if (g.n == 0 && links == 0) { if (t > till) { turns++; radio.leave { }; search(t) }; return }
+                if (g.n == 0 && links == 0) { if (t > till) { turns++; again(t) }; return }
                 // рядом вторая такая же сеть: одна из двух должна уступить, иначе люди в разных сетях не увидят друг друга
-                if (t - split > 120000 && radio.rival()) { if (rivalAt == 0L) rivalAt = t + 4000 + env.rnd(26000) else if (t > rivalAt) { rivalAt = 0L; split = t; radio.leave { }; search(t) } } else rivalAt = 0L
+                if (t - split > 120000 && t - born > 40000 && radio.rival()) { if (rivalAt == 0L) rivalAt = t + 4000 + env.rnd(26000) else if (t > rivalAt) { rivalAt = 0L; split = t; again(t) } } else rivalAt = 0L
             } else {
                 if (mode != "in") { alone = t; turns = 0 }; set("in"); if (links > 0) alone = t
-                if (!env.busy() && links == 0 && t - alone > (if (env.want()) 90000 else 60000)) { radio.leave { }; if (env.want()) search(t) else set("off") }      // в сети, но программы ни у кого нет
+                if (!env.busy() && links == 0 && t - alone > (if (env.want()) 90000 else 60000)) { if (env.want()) again(t) else { radio.leave { }; set("off") } }      // в сети, но программы ни у кого нет
             }
             return
         }
@@ -76,4 +76,6 @@ class Direct(private val radio: Radio, private val env: Env) {
     }
     private fun serve(t: Long) { till = t + 8000; radio.leave { radio.host { ok -> if (!ok) till = env.now() + 2000 + env.rnd(3000) } } }
     private fun search(t: Long) { set("find"); till = t + JOIN; radio.join { ok -> if (!ok) till = env.now() + 2500 } }
+    /** Выйти и искать заново: просить о подключении можно, только когда прежняя сеть закрыта, иначе Android откажет. */
+    private fun again(t: Long) { set("find"); till = t + JOIN; radio.leave { if (mode == "find") search(env.now()) } }
 }

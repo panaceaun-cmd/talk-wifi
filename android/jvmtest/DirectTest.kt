@@ -3,13 +3,13 @@ import java.util.Random
 /** Порядок «без роутера» на выдуманном радио: телефоны и ноутбук (только входит) встречаются в одной сети. Запуск: bash android/jvmtest/direct.sh */
 class Air { val nets = ArrayList<Dev>(); var t = 1000000L; val later = ArrayList<Pair<Long, () -> Unit>>(); fun after(ms: Long, f: () -> Unit) { later.add(t + ms to f) }; fun run() { later.filter { it.first <= t }.also { later.removeAll(it) }.forEach { it.second() } } }
 class Dev(val air: Air, val name: String, seed: Int, val hears: (Dev) -> Boolean = { true }, val canHost: Boolean = true) {
-  val r = Random(seed.toLong() * 7919 + 13); var host: Dev? = null; val mem = HashSet<Dev>(); var on = true; var router = false; var busy = false; var app = true; var op = 0; var leaves = 0
+  val r = Random(seed.toLong() * 7919 + 13); var host: Dev? = null; val mem = HashSet<Dev>(); var on = true; var router = false; var busy = false; var app = true; var op = 0; var leaves = 0; var shut = 0L
   fun quit() { op++; val h = host; host = null; if (h === this) { air.nets.remove(this); mem.toList().forEach { it.host = null }; mem.clear() } else h?.mem?.remove(this) }
   val radio = object : Direct.Radio {
     override fun look(cb: (Direct.Group?) -> Unit) { val h = host; cb(if (h == null) null else Direct.Group(true, h === this@Dev, mem.size)) }
-    override fun join(cb: (Boolean) -> Unit) { if (host != null) { cb(false); return }; val k = ++op; cb(true); air.after(2500L + r.nextInt(2500)) { val h = air.nets.firstOrNull { hears(it) }; if (k == op && h != null && host == null) { host = h; h.mem.add(this@Dev) } } }
+    override fun join(cb: (Boolean) -> Unit) { if (host != null || air.t < shut) { cb(false); return }; val k = ++op; cb(true); air.after(2500L + r.nextInt(2500)) { val h = air.nets.firstOrNull { hears(it) }; if (k == op && h != null && host == null) { host = h; h.mem.add(this@Dev) } } }
     override fun host(cb: (Boolean) -> Unit) { if (host != null || r.nextInt(8) == 0) { cb(false); return }; val k = ++op; cb(true); air.after(700L + r.nextInt(1500)) { if (k == op && host == null) { host = this@Dev; air.nets.add(this@Dev) } } }
-    override fun leave(cb: () -> Unit) { if (host != null) leaves++; quit(); air.after(300) { cb() } }
+    override fun leave(cb: () -> Unit) { if (host != null) { leaves++; shut = air.t + 300 }; quit(); air.after(300) { cb() } }
     override fun rival() = air.nets.any { it !== this@Dev && hears(it) }
   }
   val d = Direct(radio, object : Direct.Env { override fun now() = air.t; override fun rnd(n: Int) = r.nextInt(n); override fun gone() = router || !on; override fun want() = !gone() && app
