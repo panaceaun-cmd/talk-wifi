@@ -28,7 +28,7 @@ jobs:
           target: google_apis
           arch: x86_64
           force-avd-creation: true
-          emulator-options: -no-window -gpu swangle_indirect -noaudio -no-boot-anim -memory 2560
+          emulator-options: -no-window -gpu swangle_indirect -noaudio -no-boot-anim -memory 2560 -wifi-server-port 5999
           script: node .github/device/p2p.js > out/p2p.txt 2>&1 || (tail -40 out/p2p.txt; exit 1)
       - if: always()
         uses: actions/upload-artifact@v4
