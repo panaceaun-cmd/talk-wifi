@@ -110,8 +110,15 @@ class StormActivity : ComponentActivity() {
     private fun hideBars() { WindowCompat.getInsetsController(window, window.decorView).apply { systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE; hide(WindowInsetsCompat.Type.systemBars()) } }
     override fun onWindowFocusChanged(f: Boolean) { super.onWindowFocusChanged(f); if (f) hideBars() }
     private fun hush(on: Boolean) { web?.evaluateJavascript("window.gameHush&&gameHush($on)", null) }
-    override fun onStart() { super.onStart(); hush(false); if (sense == null) sense = DuelSense(this, BuildConfig.SHOTS && Core.noGyro); sense?.start(); shown = true; if (eyeOn) eyeSet() }
-    override fun onStop() { hush(true); sense?.stop(); shown = false; eyeSet(); super.onStop() }
+    override fun onStart() { super.onStart(); hush(false); if (sense == null) sense = DuelSense(this, BuildConfig.SHOTS && Core.noGyro); sense?.start(); shown = true; fast(true); if (eyeOn) eyeSet() }
+    override fun onStop() { fast(false); hush(true); sense?.stop(); shown = false; eyeSet(); super.onStop() }
+    /** Пока игра на экране, Wi‑Fi не дремлет между пакетами: иначе пинг напрямую скачет на 50–150 мс. Без Wi‑Fi не мешает. */
+    private var quick: android.net.wifi.WifiManager.WifiLock? = null
+    private fun fast(on: Boolean) { try {
+        if (on && quick == null) { @Suppress("DEPRECATION") val mode = if (Build.VERSION.SDK_INT >= 29) android.net.wifi.WifiManager.WIFI_MODE_FULL_LOW_LATENCY else android.net.wifi.WifiManager.WIFI_MODE_FULL_HIGH_PERF
+            quick = (applicationContext.getSystemService(WIFI_SERVICE) as android.net.wifi.WifiManager).createWifiLock(mode, "talkwifi:storm").apply { setReferenceCounted(false); acquire() } }
+        if (!on) { quick?.release(); quick = null }
+    } catch (e: Exception) { } }
     /** Закрываемся сразу, а не когда Android дойдёт до onDestroy (бывает и через 10 секунд): новое приглашение должно показать программа, а не уходящий экран. */
     private var done = false
     private fun over() { if (done) return; done = true; web?.evaluateJavascript("window.ARENA&&ARENA.act('x')", null); Core.storm.closed() }
