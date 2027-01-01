@@ -238,9 +238,9 @@ class RecActivity : ComponentActivity() {
     private val perms = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { next() }
     private val tree = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { u ->
         if (u == null) finish() else { try { contentResolver.takePersistableUriPermission(u, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION); ScreenRec.set(this, "dir", u.toString()) } catch (e: Exception) { }; if (intent.getBooleanExtra("dir", false)) finish() else consent() } }
-    private val grab = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r -> val d = r.data
+    private val grab = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r -> Upright.done(this) { val d = r.data
         if (r.resultCode == RESULT_OK && d != null) try { passed = true; ContextCompat.startForegroundService(this, Intent(this, RecService::class.java).putExtra("code", r.resultCode).putExtra("data", d)) } catch (e: Exception) { passed = false; ScreenRec.err = "screen" } else ScreenRec.err = "no"
-        finish() }
+        finish() } }
     override fun onCreate(b: Bundle?) {
         super.onCreate(b); if (b != null) { finish(); return }; Core.busyUi = true; if (intent.getBooleanExtra("dir", false)) { folder(); return }
         val l = ArrayList<String>(); if (!ScreenRec.may(this, Manifest.permission.RECORD_AUDIO)) l += Manifest.permission.RECORD_AUDIO; if (Build.VERSION.SDK_INT >= 33 && !ScreenRec.may(this, Manifest.permission.POST_NOTIFICATIONS)) l += Manifest.permission.POST_NOTIFICATIONS; if (Build.VERSION.SDK_INT < 29 && !ScreenRec.may(this, Manifest.permission.WRITE_EXTERNAL_STORAGE)) l += Manifest.permission.WRITE_EXTERNAL_STORAGE
@@ -248,7 +248,7 @@ class RecActivity : ComponentActivity() {
     }
     private fun next() { if (intent.getBooleanExtra("ask", false)) folder() else consent() }
     private fun folder() { try { tree.launch(ScreenRec.dir(this).takeIf { it.isNotEmpty() }?.let { val t = Uri.parse(it); DocumentsContract.buildDocumentUriUsingTree(t, DocumentsContract.getTreeDocumentId(t)) } ?: DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:Movies")) } catch (e: Exception) { if (intent.getBooleanExtra("dir", false)) finish() else consent() } }      // на телефоне нет выбора папок — пишем в папку по умолчанию
-    private fun consent() { try { val mp = getSystemService(MediaProjectionManager::class.java); grab.launch(if (Build.VERSION.SDK_INT >= 34) mp.createScreenCaptureIntent(MediaProjectionConfig.createConfigForDefaultDisplay()) else mp.createScreenCaptureIntent()) } catch (e: Exception) { ScreenRec.err = "screen"; finish() } }
+    private fun consent() = Upright.ask(this) { try { val mp = getSystemService(MediaProjectionManager::class.java); grab.launch(if (Build.VERSION.SDK_INT >= 34) mp.createScreenCaptureIntent(MediaProjectionConfig.createConfigForDefaultDisplay()) else mp.createScreenCaptureIntent()) } catch (e: Exception) { ScreenRec.err = "screen"; finish() } }
     override fun finish() { Core.busyUi = false; if (!passed) ScreenRec.busy = false; super.finish(); @Suppress("DEPRECATION") overridePendingTransition(0, 0) }
     override fun onDestroy() { if (isFinishing) Core.busyUi = false; super.onDestroy() }
 }

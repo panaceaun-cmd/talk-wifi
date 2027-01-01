@@ -48,7 +48,7 @@ object Core {
     fun toldOnce(k: String) = prefs.getStringSet("told", emptySet())!!.contains(k)
     fun told(k: String) { prefs.edit().putStringSet("told", prefs.getStringSet("told", emptySet())!! + k).apply() }
     fun ui(r: () -> Unit) { if (Looper.myLooper() == Looper.getMainLooper()) r() else main.post(r) }
-    private fun now() = System.currentTimeMillis()
+    fun now() = System.currentTimeMillis()
     private fun b64(b: ByteArray) = Base64.encodeToString(b, Base64.NO_WRAP)
 
     // ---- состояние для экрана ----
@@ -757,10 +757,12 @@ object Core {
             override fun want() = !gone() && (state != "idle" || shown || storm.open || now() - shownAt < 600000)
             override fun links() = n.via(Direct.PRE)
             override fun busy() = state != "idle" || storm.open
-            override fun changed(m: String) { dw.log("$m links=${links()} busy=${busy()} want=${want()}"); directSt = m + (if (m == "host" && direct != null) ":" + direct!!.members else ""); if (m == "in" || m == "host") { n.look(); listOf(1500L, 4000L, 9000L).forEach { main.postDelayed({ net?.look() }, it) } } }
+            override fun role() = prefs.getInt("dirRole", 0)
+            override fun met(role: Int) { if (role != prefs.getInt("dirRole", 0)) prefs.edit().putInt("dirRole", role).apply() }
+            override fun changed(m: String) { main.post { linkTick() }; dw.log("$m links=${links()} busy=${busy()} want=${want()}"); directSt = m + (if (m == "host" && direct != null) ":" + direct!!.members else ""); if (m == "in" || m == "host") { n.look(); listOf(1500L, 4000L, 9000L).forEach { main.postDelayed({ net?.look() }, it) } } }
         })
         n.directOn = { directOn && !dw.none }; if (directOn) dw.start()
-        m.onTick = { if (shown) shownAt = now(); direct?.tick(); shadeTick(); tun?.tick(); profTick(); qrTell(false); lookup(false); autoDial(); relayKb = m.relayedBytes / 1024; retryWipes(); pumpOutbox(); rc.tick(); duel.tick(); storm.tick(); pipes.toMap().forEach { (a, p) -> if (p.pipe?.open == true && files?.busy(a) != true && now() - p.used > 120000) pipeEnd(a) } }
+        m.onTick = { if (shown) shownAt = now(); direct?.tick(); linkTick(); shadeTick(); tun?.tick(); profTick(); qrTell(false); lookup(false); autoDial(); relayKb = m.relayedBytes / 1024; retryWipes(); pumpOutbox(); rc.tick(); duel.tick(); storm.tick(); pipes.toMap().forEach { (a, p) -> if (p.pipe?.open == true && files?.busy(a) != true && now() - p.used > 120000) pipeEnd(a) } }
         n.onAuthed = { id, pub -> ui {
             val a = Ident.addr(pub); val e = n.encPubs[id]
             contacts[a]?.let { c -> if (e != null && c.ek != e) { contacts[a] = c.copy(ek = e); persist(); wan?.sync() } }   // обновить ключ шифрования знакомого устройства
@@ -844,6 +846,15 @@ object Core {
     private var direct: Direct? = null; private var radio: DirectWifi? = null; private var shownAt = 0L
     var directOn by mutableStateOf(true); private set
     var directSt by mutableStateOf("off"); private set
+    /** Что сейчас происходит с подключением: ключ подписи и имя; пусто — всё соединено. linkFrom — с какого времени ждём. */
+    var linkStep by mutableStateOf(""); private set
+    var linkWho by mutableStateOf(""); private set
+    var linkFrom = 0L; private set
+    private fun linkTick() { val n = net; val near = if (n == null) emptyList() else callPeople().filter { it.st == "near" }; val own = direct?.mode ?: "off"
+        val k = if (n == null || n.connected.isNotEmpty() && near.isEmpty() && verifyQ.isEmpty()) "" else if (verifyQ.isNotEmpty()) "cs_code" else if (near.isNotEmpty()) "cs_near" else when (own) { "find" -> "cs_find"; "host" -> if (direct!!.members > 0) "cs_host1" else "cs_host0"; "in" -> "cs_in0"; else -> "cs_look" }
+        if (k.isEmpty()) linkFrom = 0L else if (linkFrom == 0L) linkFrom = now(); linkWho = near.joinToString(", ") { it.name }; linkStep = k }
+    /** Разговор принят, а звук ещё не пошёл: сколько секунд соединяем (−1 — уже слышно). */
+    fun voiceWait(): Int { if (state != "talk" || gcall != null || relink || calls.isEmpty() || calls.values.any { it.ok } || vparts.isNotEmpty()) return -1; return ((now() - talkStart) / 1000).toInt() }
     fun directSay(t: Map<String, String>): String { val (m, n) = (directSt + ":").split(":").let { it[0] to it[1] }; return (t[if (radio?.none == true) "dr_none" else "dr_$m"] ?: "") + (if (m == "host") " $n" else "") + (radio?.err?.takeIf { it.isNotEmpty() && m == "find" }?.let { " ($it)" } ?: "") }
     fun switchDirect(on: Boolean) { directOn = on; prefs.edit().putBoolean("direct", on).apply(); if (on) { radio?.start(); direct?.kick() } else direct?.stop() }
     fun setInet(on: Boolean) { inetOn = on; prefs.edit().putBoolean("inet", on).apply(); if (on) startWan() else stopWan() }
@@ -1003,7 +1014,7 @@ object Core {
     private val NEAR = setOf("fl", "gi", "gs", "gp", "gr", "gv")
     private val FILE = setOf("fy", "fn", "fa", "fc", "fe", "fd", "fx", "rc", "du")
     fun shutdown() {
-        endCall(true); direct?.stop(); direct = null; radio?.stop(); radio = null; directSt = "off"; files?.let { savedFiles = it.save(); it.stop() }; tun?.stop(); tun = null; vpipes.values.toList().forEach { it.close() }; vpipes.clear(); pipes.keys.toList().forEach { pipeEnd(it) }; stopWan(); mesh?.stop(); net?.stop(); net = null; mesh = null; files = null; started = false; verifyQ.clear(); gws.clear(); gwSubs.clear(); tick++
+        endCall(true); direct?.stop(); direct = null; radio?.stop(); radio = null; directSt = "off"; linkStep = ""; linkFrom = 0L; files?.let { savedFiles = it.save(); it.stop() }; tun?.stop(); tun = null; vpipes.values.toList().forEach { it.close() }; vpipes.clear(); pipes.keys.toList().forEach { pipeEnd(it) }; stopWan(); mesh?.stop(); net?.stop(); net = null; mesh = null; files = null; started = false; verifyQ.clear(); gws.clear(); gwSubs.clear(); tick++
         prefs.edit().putBoolean("auto", false).apply()
         try { app.stopService(Intent(app, TalkService::class.java)) } catch (e: Exception) { }
     }

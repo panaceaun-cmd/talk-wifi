@@ -3,7 +3,7 @@
 // Чужие подключения не трогаем: пробуем, только когда Wi-Fi ноутбука ни к чему не подключён; вошли, а собеседников нет — выходим, чтобы Windows вернулась к домашней сети.
 const os = require('os'), fs = require('fs'), path = require('path'); const { execFile } = require('child_process');
 const NAME = 'DIRECT-TW-TalkWiFi', PASS = 'talkwifi-direct-1', PRE = '192.168.49.', PROFILE = 'Talk Wi-Fi Direct';
-const FREE = 12000, EVERY = 14000, LONELY = 60000, REST = 45000;
+const FREE = 8000, EVERY = 9000, LONELY = 60000, REST = 45000;
 const xml = () => `<?xml version="1.0"?><WLANProfile xmlns="http://www.microsoft.com/networking/WLAN/profile/v1"><name>${PROFILE}</name><SSIDConfig><SSID><hex>${Buffer.from(NAME).toString('hex').toUpperCase()}</hex><name>${NAME}</name></SSID></SSIDConfig><connectionType>ESS</connectionType><connectionMode>manual</connectionMode><MSM><security><authEncryption><authentication>WPA2PSK</authentication><encryption>AES</encryption><useOneX>false</useOneX></authEncryption><sharedKey><keyType>passPhrase</keyType><protected>false</protected><keyMaterial>${PASS}</keyMaterial></sharedKey></security></MSM></WLANProfile>`;
 const run = (f, a) => new Promise((ok) => execFile(f, a, { windowsHide: true, timeout: 20000 }, (e, out) => ok({ err: e, out: String(out || '') })));
 class Direct {

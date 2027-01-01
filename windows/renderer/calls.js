@@ -434,7 +434,8 @@ function watch() {
     alone(c); if (call !== c) return;
   }
   if (s % 2 === 0 && c.peers.size) quality(c);
-  if (el) el.textContent = (c.lost || weak ? t('relink') : t('talk')) + ' · ' + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+  const wait = !c.gid && c.peers.size > 0 && !c.vparts.size && ![...c.peers.values()].some((p) => p.ok);      // приняли, а звук ещё не пошёл
+  if (el) el.textContent = (wait ? t(s < 5 ? 'cs_voice' : 'cs_voice2') : c.lost || weak ? t('relink') : t('talk')) + ' · ' + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
 }
 setInterval(watch, 1000);
 
