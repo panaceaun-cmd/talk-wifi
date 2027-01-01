@@ -309,7 +309,7 @@ function linkStep() {
   return [t(S.direct && S.directSt === 'find' ? 'cs_find' : S.direct && S.directSt === 'in' ? 'cs_in0' : 'cs_look'), 1];
 }
 function linkText(q) { const s = Math.floor((Date.now() - linkFrom) / 1000); return [q[0] + ' · ' + s + ' ' + t('cs_sec'), q[1] ? t(s < 120 ? 'cs_tip' : 'cs_long') : '']; }
-function linkBar() { const q = linkStep(); if (!q) { linkFrom = 0; return null; } if (!linkFrom) linkFrom = Date.now(); const [a, b] = linkText(q); return h('div', { class: 'card', id: 'linkBar' }, h('div', { class: 'grow' }, h('b', { id: 'lkA' }, a), q[1] ? h('div', { class: 'runbar' }, h('i', {})) : null, h('div', { class: 'note', id: 'lkB' }, b))); }
+function stepBar() { const q = linkStep(); if (!q) { linkFrom = 0; return null; } if (!linkFrom) linkFrom = Date.now(); const [a, b] = linkText(q); return h('div', { class: 'card', id: 'stepBar' }, h('div', { class: 'grow' }, h('b', { id: 'lkA' }, a), q[1] ? h('div', { class: 'runbar' }, h('i', {})) : null, h('div', { class: 'note', id: 'lkB' }, b))); }
 setInterval(() => { const a = document.getElementById('lkA'), q = a && S && linkStep(); if (!q) return; const x = linkText(q); a.textContent = x[0]; document.getElementById('lkB').textContent = x[1]; }, 1000);
 
 function nearTab() {
@@ -521,7 +521,7 @@ function render() {
   else if (ui.chat) kids.push(chatView());
   else {
     const body = h('div', { class: 'body' }, tabsBar());
-    if (ui.tab === 0) { const b = linkBar(); if (b) body.append(b); }
+    if (ui.tab === 0) { const b = stepBar(); if (b) body.append(b); }
     if (S.fw && ui.tab < 2) body.append(h('div', { class: 'card', id: 'fw' }, h('div', { class: 'grow' }, '🛡 ' + t('fwQ')), btn(t('fwNo'), 'light', () => cmd('fw', {}), { cls: 'small' }), btn(t('fwYes'), 'green', () => cmd('fw', { allow: true }), { cls: 'small' })));
     if (ui.tab < 2) body.append(pic('refresh*', t('refresh'), doRefresh, { cls: 'wide', disabled: ui.refreshing }), ui.refreshing ? h('div', { class: 'note', style: 'text-align:center' }, t('refreshing')) : '');
     body.append([nearTab, contactsTab, callsTab, moreTab][ui.tab]());

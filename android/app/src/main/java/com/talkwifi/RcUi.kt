@@ -199,11 +199,11 @@ fun RcDialogs(t: Map<String, String>) {
     LaunchedEffect(c.rcOn() == null) { RcView.reset() }; LaunchedEffect(c.state) { if (c.state != "talk") RcView.give = null }
     val hold = RcView.give != null || rc.inp != null || rc.offer != null; LaunchedEffect(hold) { c.busyUi = hold }
     // доступ открыт — Android спрашивает хозяина о показе экрана (каждый раз; обойти это нельзя и не нужно)
-    val go = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r -> c.busyUi = false; val d = r.data; if (r.resultCode == android.app.Activity.RESULT_OK && d != null) { c.rcScreen(d); if (rc.ses != null) (ctx as? android.app.Activity)?.moveTaskToBack(true) } else rc.refuse() }
+    val go = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r -> val f = { c.busyUi = false; val d = r.data; if (r.resultCode == android.app.Activity.RESULT_OK && d != null) { c.rcScreen(d); if (rc.ses != null) (ctx as? android.app.Activity)?.moveTaskToBack(true) } else rc.refuse() }; val a = ctx as? android.app.Activity; if (a == null) f() else Upright.done(a, f) }
     val askNow = rc.ask != null && c.appVisible && c.canCam()
     LaunchedEffect(rc.ask, askNow, c.resumeTick) { val a = rc.ask ?: return@LaunchedEffect; if (!askNow) { if (!c.appVisible) c.rcNote(a, "rcask"); return@LaunchedEffect }; if (rc.hands == null) { rc.noHands(a); RcView.give = a; return@LaunchedEffect }
         if (c.scrOn) { rc.session(a, true); return@LaunchedEffect }
-        try { c.busyUi = true; c.busyOut = System.currentTimeMillis(); val mp = ctx.getSystemService(android.media.projection.MediaProjectionManager::class.java); go.launch(if (Build.VERSION.SDK_INT >= 34) mp.createScreenCaptureIntent(android.media.projection.MediaProjectionConfig.createConfigForDefaultDisplay()) else mp.createScreenCaptureIntent()) } catch (e: Exception) { c.busyUi = false; rc.refuse() } }
+        try { c.busyUi = true; c.busyOut = System.currentTimeMillis(); val mp = ctx.getSystemService(android.media.projection.MediaProjectionManager::class.java); val f = { try { go.launch(if (Build.VERSION.SDK_INT >= 34) mp.createScreenCaptureIntent(android.media.projection.MediaProjectionConfig.createConfigForDefaultDisplay()) else mp.createScreenCaptureIntent()) } catch (e: Exception) { c.busyUi = false; rc.refuse() } }; val act = ctx as? android.app.Activity; if (act == null) f() else Upright.ask(act, f) } catch (e: Exception) { c.busyUi = false; rc.refuse() } }
 
     rc.inp?.let { i -> var p by remember(i.id) { mutableStateOf("") }
         AlertDialog(onDismissRequest = {}, modifier = Modifier.imePadding(), title = { Text("🖱 " + t["rcInT"]) }, text = { Column(Modifier.verticalScroll(rememberScrollState())) {
