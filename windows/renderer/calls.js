@@ -246,6 +246,12 @@ function ring(addr, id, name, mode, rc) {
   call = newCall({ addr, name, key: addr, mode: relay && mode === 'v' ? 'a' : mode, role: 'caller', state: 'ringing', relay, dir: 'out', rc: !!rc });
   sendAddr(addr, { t: 'ring', m: call.mode, ...(rc ? { rc: 1 } : {}), ...(relay ? {} : { w: 1 }) }); Ringer.play('out'); renderCall();
 }
+/** Трубка в игре (окно игры отдельно, а разговор живёт здесь): st — что сейчас, hang — положить, take — ответить, dial — позвонить. */
+window.gameCall = (k, l) => {
+  if (k === 'hang') { if (incoming) declineCall(); else endCall(true); } else if (k === 'take') acceptCall();
+  else if (k === 'dial' && !call && !incoming) { const on = l.filter((a) => linkTo(a)); if (on.length) { const a = on[0]; ring(a, linkTo(a).id, nameOf(a), 'a'); const c = call; if (c) c.more = on.slice(1); const go = setInterval(() => { if (call !== c || !c.more.length) clearInterval(go); else if (c.state === 'talk' && !c.adding) addToCall(c.more.shift()); }, 1500); } }
+  const c = call, s = incoming ? 'in' : !c ? 'idle' : c.state === 'talk' ? 'talk' : 'ring'; return { s, n: incoming ? incoming.name : c ? c.name.replace(/^👥 /, '') : '', a: s === 'talk' ? (c.gid ? people(c) : [c.addr]) : [] };
+};
 /** Кто доступен по цепочке устройств — с теми голос; с остальными напрямую, с видео. */
 function ringGroup(gid, mode) {
   const g = groupOf(gid), on = othersOf(gid).filter((m) => canTalk(m.reach)); if (call || incoming || !g || !on.length) return;

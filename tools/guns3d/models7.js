@@ -18,4 +18,4 @@ export function scope2(m) {
   for (const [z, r, a] of [[6.03, 1.5, 0], [-6.23, 1.7, Math.PI]]) { const o = new T.Mesh(new T.CircleGeometry(r, 28), new T.MeshStandardMaterial({ color: 0x0c2230, roughness: 0.08, metalness: 0.9 })); o.position.set(0, y, z); o.rotation.y = a; root.add(o); } root.userData = { y }; return root;
 }
 /** Куда ставится: верх планки и место вдоль ствола. */
-export const SEAT = { rifle: [2.8, -1.4], ak: [2.72, -0.6], ppsh: [2.1, 5.2], pkm: [2.85, 1.6] };
+export const SEAT = { rifle: [2.8, -1.4], ak: [2.72, -0.6], ppsh: [2.1, 5.2], pkm: [2.85, 1.6], pistol: [1.72, -3.6, 0.72], revolver: [2.1, -5.5, 0.78], flint: [1.5, -8, 0.78] };

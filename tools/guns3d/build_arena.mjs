@@ -1,0 +1,3 @@
+// Сборка игры: three берётся через arena/three_lite.js.   npm run -s arena
+import { build } from 'esbuild'; import path from 'path'; import { fileURLToPath } from 'url'; const D = path.dirname(fileURLToPath(import.meta.url)), L = path.join(D, 'arena/three_lite.js');
+await build({ absWorkingDir: D, entryPoints: ['arena/main.js'], bundle: true, minify: true, format: 'iife', target: 'es2019', legalComments: 'eof', outfile: '../../android/app/src/main/assets/duel/arena.js', logLevel: 'info', plugins: [{ name: 'lite', setup(b) { b.onResolve({ filter: /^three$/ }, (a) => (a.importer === L || a.pluginData === 'raw' ? undefined : { path: L })); } }] });

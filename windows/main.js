@@ -105,6 +105,8 @@ else app.whenReady().then(() => {
         if (Notification.isSupported()) { const n = new Notification({ title, body, silent: true }); n.on('click', show); n.show(); }
         if (alive()) win.flashFrame(true);
       },
+      gameCall: (k, l) => (alive() ? win.webContents.executeJavaScript(`window.gameCall(${JSON.stringify(k)},${JSON.stringify(l)})`, true).catch(() => null) : null),
+      gaming: () => !!arena && arena.alive(),
       arena: (addr, name, o) => { const was = arena.ask, hit = arena.on(addr, name, o); if (was && !arena.ask) { arena.calm(); if (alive()) win.webContents.send('signal', { arena: null }); } if (!hit) return; arena.pop = true; const s = o.s || {}; if (alive()) win.webContents.send('signal', { arena: { addr, name, sv: String(s.n || '').slice(0, 32) } }); if (alive() && !process.env.TALKWIFI_DATA) { if (win.isMinimized()) win.restore(); else win.showInactive(); win.setAlwaysOnTop(true, 'screen-saver'); } /* приглашение: окно поверх остальных, пока не ответили */ if (!alive() || !win.isFocused()) { if (Notification.isSupported()) { const n = new Notification({ title: name, body: ctl.ru('🎮 Зовёт вас в игру Game CS-PANACEA', '🎮 Invites you to play Game CS-PANACEA') }); n.on('click', show); n.show(); } if (alive()) win.flashFrame(true); } },
       arenaOpen: (join, call, link) => { arena.calm(); arena.open(join, call, link); }, arenaNo: () => { arena.calm(); arena.refuse(); },
       ringEnd: () => { if (alive()) { win.setAlwaysOnTop(false); win.flashFrame(false); } },

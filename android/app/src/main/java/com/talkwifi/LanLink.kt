@@ -124,6 +124,8 @@ class LanLink(ctx: Context, private val myId: String, @Volatile var nick: String
     fun onWifi() = wifiNets().isNotEmpty()
     /** Раздаёт ли телефон обычную точку доступа (своя сеть Wi-Fi Direct не в счёт). */
     fun hotspot() = try { NetworkInterface.getNetworkInterfaces()?.toList()?.any { ni -> ni.isUp && Regex("^(ap|swlan|softap|wifi_ap|wlan)").containsMatchIn(ni.name) && ni.interfaceAddresses.any { it.address is Inet4Address && it.address.isSiteLocalAddress } } == true } catch (e: Exception) { false }
+    /** Адрес собеседника, с которым есть связь в общей сети. */
+    fun ipOf(id: String): InetAddress? = conns[id]?.sock?.inetAddress
     /** Сколько собеседников связано через сеть с таким началом адреса. */
     fun via(pre: String) = conns.values.count { it.sock.inetAddress?.hostAddress?.startsWith(pre) == true }
     private fun num(a: InetAddress): Int { val b = a.address; return ((b[0].toInt() and 255) shl 24) or ((b[1].toInt() and 255) shl 16) or ((b[2].toInt() and 255) shl 8) or (b[3].toInt() and 255) }

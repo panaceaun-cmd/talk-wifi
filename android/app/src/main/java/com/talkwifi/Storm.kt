@@ -35,7 +35,7 @@ class Storm(private val c: Core) {
     /** На экране меню игры: приглашение покажет оно. */
     var menu = false
     fun on(a: String, m: JSONObject) {
-        if (!known(a)) return; val k = m.optString("k")
+        if (!known(a)) return; val k = m.optString("k"); if (k == "w") { if (open) quick.on(a, m); return }
         if (open) { page?.invoke(a, m) ?: if (wait.size < 40) wait.add(a to m) else Unit; return }
         if (k == "i") { if (c.state != "idle" && c.state != "talk" || c.duel.live != null || c.rc.ses != null) { send(a, JSONObject().put("t", "ar").put("k", "n").put("g", m.optString("g")).put("e", "busy")); return }; val again = a == inp && msg?.optString("g") == m.optString("g"); inp = a; msg = m; at = now(); if (again) return; if (!c.appVisible && !(menu && !c.locked)) Notifs.post(c.app, 13, Notifs.game(c.app, c.nameFor(a), Notifs.s("storm") + (if (about.isEmpty()) "" else ": «$about»"))) else { left = if (c.state == "talk") 1 else 10; ring() } }
         else if (k == "x" && a == inp) drop()
@@ -46,8 +46,15 @@ class Storm(private val c: Core) {
     fun refuse() { val a = inp ?: return; val g = msg?.optString("g"); drop(); send(a, JSONObject().put("t", "ar").put("k", "n").put("g", g).put("e", "no")) }
     fun ready(f: (String, JSONObject) -> Unit) { page = f; while (wait.isNotEmpty()) wait.removeFirst().let { f(it.first, it.second) } }
     /** Экран игры открывается: см. start в StormActivity.kt. */
-    fun enter() { c.busyOut = now(); if (!open) c.stormOn(); open = true }
-    fun closed() { if (open) c.stormOff(); open = false; page = null; wait.clear() }
+    /** Быстрый канал в общей сети (Quick.kt). Пакеты складываем и отдаём странице пачкой: один вызов вместо десятка. */
+    private val pack = java.util.concurrent.ConcurrentLinkedQueue<Pair<String, String>>(); private val due = java.util.concurrent.atomic.AtomicBoolean(); var fastOut: ((String) -> Unit)? = null
+    val quick = Quick({ a, j -> c.onMain { send(a, j) } }, { a -> c.directId(a)?.let { c.lanIp(it) } }) { a, s -> if (pack.size < 400) pack.add(a to s); if (due.compareAndSet(false, true)) c.onMain { due.set(false); val l = org.json.JSONArray(); while (true) { val q = pack.poll() ?: break; l.put(org.json.JSONArray().put(q.first).put(q.second)) }; if (l.length() > 0) fastOut?.invoke(l.toString()) } }
+    fun enter() { quick.start(); c.busyOut = now(); if (!open) c.stormOn(); open = true }
+    fun closed() { quick.stop(); fastOut = null; front = false; if (open) c.stormOff(); open = false; page = null; wait.clear() }
     fun send(a: String, m: JSONObject): Boolean = m.optString("t") == "ar" && known(a) && c.stormSay(a, m)
-    fun tick() { if (inp != null && now() - at > 80000) { refuse(); return }; if (inp != null && left > 0 && now() - hornAt > 3500) ring() }
+    /** Игра сейчас на экране: о звонке скажет она сама. */
+    @Volatile var front = false
+    private var talked = false
+    fun tick() { val tk = open && c.state == "talk"; if (tk && !talked && now() - c.busyOut > 1500) c.stormOn(); talked = tk; if (open) c.gameAddTick()
+        if (inp != null && now() - at > 80000) { refuse(); return }; if (inp != null && left > 0 && now() - hornAt > 3500) ring() }
 }

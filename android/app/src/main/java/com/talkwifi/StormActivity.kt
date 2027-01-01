@@ -52,18 +52,23 @@ class StormActivity : ComponentActivity() {
         @JavascriptInterface fun me(): String = JSONObject().put("a", Core.myAddr).put("n", Core.nick.ifEmpty { "Игрок" }).toString()
         @JavascriptInterface fun people(): String { if (Core.locked) return "[]"; val l = try { Core.gamePeople() } catch (e: Exception) { emptyList() }; known = l.map { it.first }.toSet(); return org.json.JSONArray(l.map { JSONObject().put("k", it.first).put("n", it.second).put("on", it.third > 0).put("talk", it.third == 2) }).toString() }
         @JavascriptInterface fun send(a: String, m: String): Boolean { if (m.length > 60000) return false; val j = try { JSONObject(m) } catch (e: Exception) { return false }; if (j.optString("k") == "i" && Core.reach(a) < 0) return false; runOnUiThread { Core.storm.send(a, j) }; return true }
+        /** Короткий пакет игры прямо в общей сети; false — быстрого канала нет, страница пошлёт обычным путём. */
+        @JavascriptInterface fun fast(a: String, s: String): Boolean = Core.storm.quick.send(a, s)
+        /** Разговор: что с ним сейчас и «положить — ответить — позвонить» прямо из игры. */
+        @JavascriptInterface fun call(): String = try { Core.gameCall() } catch (e: Exception) { "{\"s\":\"idle\",\"n\":\"\"}" }
+        @JavascriptInterface fun callDo(k: String, l: String) { val a = try { org.json.JSONArray(l).let { j -> (0 until minOf(8, j.length())).map { j.getString(it) } } } catch (e: Exception) { emptyList() }; runOnUiThread { Core.gameCallDo(k, a) } }
         @JavascriptInterface fun near(a: String): Boolean = try { Core.reach(a) == 0 } catch (e: Exception) { false }
         /** Каким путём доходят сообщения: 0 — никак, 1 — одна сеть, 2 — цепочка телефонов рядом, 3 — через интернет. */
         @JavascriptInterface fun way(a: String): Int = try { Core.reach(a).let { if (it < 0) 0 else if (it == 0) 1 else if (it < WAN - 1) 2 else 3 } } catch (e: Exception) { 0 }
         /** Попросить роутер открыть порт (Upnp.kt); ответ — в MAPS[key]. */
         @JavascriptInterface fun map(port: Int, key: String) { if (!Regex("m\\d{1,5}").matches(key)) return; Upnp.map(port) { r -> runOnUiThread { web?.evaluateJavascript("window.MAPS&&MAPS['$key']&&MAPS['$key']('$r')", null) } } }
         /** Адрес телефона в сети Wi-Fi: WebView прячет его за именем *.local, которое другие устройства не поймут. */
-        @JavascriptInterface fun ip(): String = try { val l = java.net.NetworkInterface.getNetworkInterfaces().toList().filter { it.isUp && !it.isLoopback }.flatMap { n -> n.inetAddresses.toList().filter { it is java.net.Inet4Address && it.isSiteLocalAddress }.map { n.name to it.hostAddress!! } }; (l.firstOrNull { it.first.startsWith("wlan") } ?: l.firstOrNull { Regex("^(ap|swlan|softap|eth)").containsMatchIn(it.first) } ?: l.firstOrNull())?.second ?: "" } catch (e: Exception) { "" }
+        @JavascriptInterface fun ip(): String = try { val l = java.net.NetworkInterface.getNetworkInterfaces().toList().filter { it.isUp && !it.isLoopback }.flatMap { n -> n.inetAddresses.toList().filter { it is java.net.Inet4Address && it.isSiteLocalAddress }.map { n.name to it.hostAddress!! } }; (l.firstOrNull { it.first.startsWith("wlan") } ?: l.firstOrNull { it.first.startsWith("p2p") } /* своя сеть без роутера важнее мобильной */ ?: l.firstOrNull { Regex("^(ap|swlan|softap|eth)").containsMatchIn(it.first) } ?: l.firstOrNull())?.second ?: "" } catch (e: Exception) { "" }
         @JavascriptInterface fun inet(): Boolean = Core.inetOn
         @JavascriptInterface fun heat(): Int = if (Build.VERSION.SDK_INT >= 29) try { getSystemService(android.os.PowerManager::class.java).currentThermalStatus } catch (e: Exception) { 0 } else 0
         @Suppress("DEPRECATION")
         @JavascriptInterface fun vibrate(ms: Int) { if (Core.duelVib) try { val v = getSystemService(VIBRATOR_SERVICE) as Vibrator; val t = ms.coerceIn(1, 500).toLong(); if (Build.VERSION.SDK_INT >= 26) v.vibrate(VibrationEffect.createOneShot(t, VibrationEffect.DEFAULT_AMPLITUDE)) else v.vibrate(t) } catch (e: Exception) { } }
-        @JavascriptInterface fun ready() { runOnUiThread { Core.storm.ready { a, m -> web?.evaluateJavascript("window.arenaMsg&&arenaMsg(${JSONObject.quote(a)},$m,${JSONObject.quote(Core.nameFor(a))})", null) } } }
+        @JavascriptInterface fun ready() { runOnUiThread { Core.storm.fastOut = { l -> web?.evaluateJavascript("window.arenaFast&&arenaFast($l)", null) }; Core.storm.ready { a, m -> web?.evaluateJavascript("window.arenaMsg&&arenaMsg(${JSONObject.quote(a)},$m,${JSONObject.quote(Core.nameFor(a))})", null) } } }
         /** Опыт и покупки — общие с «Прохождением» AR Дуэли. */
         @JavascriptInterface fun progress(): String = Core.prog.toString()
         @JavascriptInterface fun earn(n: Int): String = Core.gameEarn(n, 1)
@@ -110,8 +115,8 @@ class StormActivity : ComponentActivity() {
     private fun hideBars() { WindowCompat.getInsetsController(window, window.decorView).apply { systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE; hide(WindowInsetsCompat.Type.systemBars()) } }
     override fun onWindowFocusChanged(f: Boolean) { super.onWindowFocusChanged(f); if (f) hideBars() }
     private fun hush(on: Boolean) { web?.evaluateJavascript("window.gameHush&&gameHush($on)", null) }
-    override fun onStart() { super.onStart(); hush(false); if (sense == null) sense = DuelSense(this, BuildConfig.SHOTS && Core.noGyro); sense?.start(); shown = true; fast(true); if (eyeOn) eyeSet() }
-    override fun onStop() { fast(false); hush(true); sense?.stop(); shown = false; eyeSet(); super.onStop() }
+    override fun onStart() { super.onStart(); hush(false); if (sense == null) sense = DuelSense(this, BuildConfig.SHOTS && Core.noGyro); sense?.start(); shown = true; Core.storm.front = true; fast(true); if (eyeOn) eyeSet() }
+    override fun onStop() { fast(false); hush(true); sense?.stop(); shown = false; Core.storm.front = false; eyeSet(); super.onStop() }
     /** Пока игра на экране, Wi‑Fi не дремлет между пакетами: иначе пинг напрямую скачет на 50–150 мс. Без Wi‑Fi не мешает. */
     private var quick: android.net.wifi.WifiManager.WifiLock? = null
     private fun fast(on: Boolean) { try {

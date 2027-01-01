@@ -9,7 +9,7 @@ HERE="$(cd "$(dirname "$0")" && pwd)"; K="$HERE/../app/src/main/java/com/talkwif
 [ -d ap ] || { git clone -q --depth 1 --filter=blob:none --sparse https://github.com/Sable/android-platforms ap; git -C ap sparse-checkout set android-37; }
 rm -rf kt2 classes; mkdir kt2 classes; JAR=ap/android-37/android.jar
 javac -nowarn -d classes -cp $JAR $(find "$HERE/android-src" json/src/main/java -name '*.java')
-for f in Vq Fetch Wan Tun Phone Place Pipe Net LanLink Core Call Files Mesh Sealed Secure Ident Store Updater AudioRoute Remote Duel Storm Upnp Direct; do cp "$K/$f.kt" kt2/; done
+for f in Vq Fetch Wan Tun Phone Place Pipe Net LanLink Core Call Files Mesh Sealed Secure Ident Store Updater AudioRoute Remote Duel Storm Upnp Direct Quick; do cp "$K/$f.kt" kt2/; done
 python3 -I - "$K" <<'P'
 import sys,re
 K=sys.argv[1]
@@ -36,7 +36,7 @@ package com.talkwifi
 import org.json.JSONObject
 import org.json.JSONArray
 object Notifs { val log = java.util.concurrent.CopyOnWriteArrayList<String>(); fun init(c: Any) {}; fun s(k: String) = k; fun shadeHidden(a: Any) = true; fun message(a: Any, i: Int, t: String, x: String) = "$t: $x"; fun beep(c: Any) {}; fun horn(a: Any) = android.net.Uri.parse("a:b"); fun game(a: Any, t: String, x: String) = "$t: $x"; fun simple(a: Any, t: String, x: String) = "$t: $x"; fun ring(a: Any, t: String, x: String) = "RING $t"; fun post(c: Any, i: Int, n: String) { log.add(n) }; fun cancel(c: Any, i: Int) {} }
-class DirectWifi(c: Any, val e: () -> Unit) : Direct.Radio { fun log(s: String) {}; val none = System.getProperty("tw.direct") == null; var err = ""; fun allowed() = true; fun wifiOn() = true; fun start() {}; fun stop() {}; override fun look(cb: (Direct.Group?) -> Unit) = cb(null); override fun join(cb: (Boolean) -> Unit) = cb(true); override fun host(cb: (Boolean) -> Unit) = cb(true); override fun leave(cb: () -> Unit) = cb(); override fun rival() = false }
+class DirectWifi(c: Any, val e: () -> Unit) : Direct.Radio { fun log(s: String) {}; val none = System.getProperty("tw.direct") == null; var err = ""; fun allowed() = true; fun wifiOn() = true; fun start() {}; fun stop() {}; override fun look(cb: (Direct.Group?) -> Unit) = cb(null); override fun join(wide: Boolean, cb: (Boolean) -> Unit) = cb(true); override fun host(cb: (Boolean) -> Unit) = cb(true); override fun leave(cb: () -> Unit) = cb(); override fun rival() = false }
 class TalkService { fun refresh() {}; fun locks() {}; companion object { var instance: TalkService? = null } }
 fun <T> onUi(f: () -> T): T { val r = java.util.concurrent.CompletableFuture<T>(); Core.ui { try { r.complete(f()) } catch (e: Throwable) { r.completeExceptionally(e) } }; return r.get() }
 @Volatile var trR = ""; val duEv = java.util.concurrent.CopyOnWriteArrayList<String>(); val handsLog = java.util.concurrent.CopyOnWriteArrayList<String>(); @Volatile var handsOn = false
@@ -69,7 +69,8 @@ fun main() {
       "earn" -> c.gameEarn(j.getInt("n"), j.getInt("l"))
       "buy" -> c.gameBuy(j.getString("k"))
       "storm" -> JSONObject().put("in", c.storm.inp ?: "").put("ev", duEv.joinToString("|")).toString()
-      "stGo" -> { val a = c.storm.accept(); c.storm.enter(); c.storm.ready { x, m -> duEv.add(x.take(6) + m) }; a ?: "" }
+      "stGo" -> { val a = c.storm.accept(); c.storm.enter(); c.storm.ready { x, m -> duEv.add(x.take(6) + m) }; c.storm.fastOut = { l -> duEv.add("FAST" + l) }; a ?: "" }
+      "stFast" -> c.storm.quick.send(j.getString("a"), j.getString("s"))
       "upnp" -> { Upnp.port = j.getInt("p"); Upnp.host = j.getString("h"); Upnp.any = true; val q = java.util.concurrent.LinkedBlockingQueue<String>(); Upnp.map(j.getInt("x")) { q.add(it) }; q.poll(9, java.util.concurrent.TimeUnit.SECONDS) ?: "?" }
       "stNo" -> { c.storm.refuse(); "ok" }
       "stSend" -> c.storm.send(j.getString("a"), j.getJSONObject("m")).toString()

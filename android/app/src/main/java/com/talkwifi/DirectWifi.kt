@@ -24,7 +24,7 @@ class DirectWifi(private val ctx: Context, private val onEvent: () -> Unit) : Di
     /** Телефон сообщил, что так не умеет. */
     var none = Build.VERSION.SDK_INT < 29 || p2p == null || !ctx.packageManager.hasSystemFeature(PackageManager.FEATURE_WIFI_DIRECT); private set
     var err = ""; private set
-    private var seen = ""; private var freq = 0
+    private var seen = ""; private var freq = 0; private var noCh = false
     private val rx = object : BroadcastReceiver() { override fun onReceive(c: Context?, i: Intent?) { onEvent() } }
     private var on = false
     fun allowed() = ContextCompat.checkSelfPermission(ctx, if (Build.VERSION.SDK_INT >= 33) Manifest.permission.NEARBY_WIFI_DEVICES else Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
@@ -41,9 +41,12 @@ class DirectWifi(private val ctx: Context, private val onEvent: () -> Unit) : Di
     }
     private fun conf() = WifiP2pConfig.Builder().setNetworkName(Direct.NAME).setPassphrase(Direct.PASS)
     override fun look(cb: (Direct.Group?) -> Unit) { val c = chan() ?: return cb(null); try { p2p!!.requestGroupInfo(c) { g -> val x = if (g == null) "-" else "${g.networkName} go=${g.isGroupOwner} n=${g.clientList?.size}"; if (x != seen) { seen = x; log(x) }; freq = g?.frequency ?: 0; cb(g?.let { Direct.Group(it.networkName == Direct.NAME, it.isGroupOwner, it.clientList?.size ?: 0) }) } } catch (e: Exception) { err = "look ${e.message}"; cb(null) } }
-    override fun join(cb: (Boolean) -> Unit) { val c = chan() ?: return cb(false); try { p2p!!.connect(c, conf().build(), act("join", cb)) } catch (e: Exception) { err = "join ${e.message}"; cb(false) } }
-    /** 2,4 ГГц: этот диапазон есть у всех телефонов и ноутбуков и берёт дальше. */
-    override fun host(cb: (Boolean) -> Unit) { val c = chan() ?: return cb(false); try { p2p!!.createGroup(c, conf().setGroupOperatingBand(WifiP2pConfig.GROUP_OWNER_BAND_2GHZ).build(), act("host", cb)) } catch (e: Exception) { err = "host ${e.message}"; cb(false) } }
+    override fun join(wide: Boolean, cb: (Boolean) -> Unit) { val c = chan() ?: return cb(false); try { p2p!!.connect(c, (if (wide) conf().setGroupOperatingBand(WifiP2pConfig.GROUP_OWNER_BAND_2GHZ) else conf().setGroupOperatingFrequency(Direct.FREQ)).build(), act(if (wide) "join wide" else "join", cb)) } catch (e: Exception) { err = "join ${e.message}"; cb(false) } }
+    /** 2,4 ГГц: этот диапазон есть у всех телефонов и ноутбуков и берёт дальше. Канал — наш общий; занять его не вышло — любой в этом диапазоне. */
+    override fun host(cb: (Boolean) -> Unit) { val c = chan() ?: return cb(false)
+        val wide = { try { p2p!!.createGroup(c, conf().setGroupOperatingBand(WifiP2pConfig.GROUP_OWNER_BAND_2GHZ).build(), act("host wide", cb)) } catch (e: Exception) { err = "host ${e.message}"; cb(false) } }
+        if (noCh) return wide()
+        try { p2p!!.createGroup(c, conf().setGroupOperatingFrequency(Direct.FREQ).build(), act("host") { ok -> if (ok) cb(true) else { noCh = true; wide() } }) } catch (e: Exception) { noCh = true; wide() } }
     /** Отменить незаконченное подключение и выйти из группы: отказ («нечего отменять») — это тоже готово. */
     override fun leave(cb: () -> Unit) {
         log("leave")

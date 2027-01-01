@@ -341,6 +341,7 @@ class Net(
     fun onWifi() = lan.onWifi()
     fun hotspot() = lan.hotspot()
     fun via(pre: String) = lan.via(pre)
+    fun ipOf(id: String) = lan.ipOf(id)
     fun look() = lan.look()
     /** В общей Wi-Fi сети Bluetooth-связь не должна выбивать телефон из этой сети: там его ищет компьютер. */
     private fun kind() = if (lan.onWifi() || directOn()) ConnectionType.NON_DISRUPTIVE else ConnectionType.BALANCED

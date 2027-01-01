@@ -119,6 +119,8 @@ object Core {
     /** Только проверочная сборка: считать, что гироскопа нет. */
     var noGyro = false
     /** Игра «Штурм»: см. Storm.kt. */
+    internal fun onMain(f: () -> Unit) { main.post(f) }
+    internal fun lanIp(id: String) = net?.ipOf(id)
     val storm = Storm(this); internal fun stormSay(a: String, m: JSONObject): Boolean { if (m.optString("k") == "m" && !m.optString("d").startsWith("~") && !m.optString("d").startsWith("^") && net?.jam(directId(a) ?: mesh?.first(a)) == true) return true; return sendToAddr(a, m) }
     val duel = Duel(this); private var duelCam = false; private var duelMic = false; private var duelSpk = false
     /** Началась игра: камеру отдаём ей, звук на громкую; рядом друг с другом микрофон выключаем, иначе телефоны засвистят. */
@@ -131,6 +133,18 @@ object Core {
     /** «Штурм» во время разговора: слышно должно быть и собеседника, и игру; камеру выключаем, микрофон остаётся. */
     private var stCam = false; private var stSpk = false
     internal fun stormOn() { stCam = false; stSpk = false; if (state != "talk") return; if (scrOn) stopScreen(); stCam = camOn; if (camOn) toggleCamera(); stSpk = !speaker && !AudioRoute.headset(app); if (stSpk) toggleSpeaker() }
+    // ---- трубка в игре ----
+    private var gameAdd = emptyList<String>()
+    /** s: idle — разговора нет, ring — звоним, in — звонят нам, talk — говорим; n — с кем, a — адреса. */
+    fun gameCall(): String { val s = if (ringFrom != null) "in" else if (state == "ringing") "ring" else if (state == "talk") "talk" else "idle"; val id = ringFrom ?: peer; val g = ringGid ?: gcall
+        return JSONObject().put("s", s).put("n", if (s == "idle") "" else if (g != null) groups[g]?.let { gtitle(it) } ?: "" else id?.let { titleFor(it) } ?: "").put("a", JSONArray(if (s == "talk") callWith() else emptyList<String>())).toString() }
+    fun gameCallDo(k: String, who: List<String>) { when (k) {
+        "hang" -> { gameAdd = emptyList(); if (ringFrom != null) declineRing() else if (state != "idle") endCall(true) }
+        "take" -> if (ringFrom != null) acceptRing()
+        "dial" -> if (state == "idle" && ringFrom == null) { val l = who.filter { it != myAddr && reach(it) >= 0 }; val id = l.firstOrNull()?.let { targetFor(it) }; if (id != null) { gameAdd = l.drop(1); ring(id, "a") } } }
+        TalkService.instance?.refresh() }
+    /** Играли втроём и больше: остальных добавляем, когда первый ответил. */
+    internal fun gameAddTick() { if (gameAdd.isEmpty()) return; if (state == "idle") gameAdd = emptyList() else if (state == "talk") { val a = gameAdd.first(); gameAdd = gameAdd.drop(1); if (a !in callWith()) addToCall(a) } }
     internal fun stormOff() { busyOut = now(); if (state == "talk") { if (stSpk && speaker && !stCam) toggleSpeaker(); if (stCam && !camOn) toggleCamera() }; stCam = false; stSpk = false }
     internal fun rcSay(a: String, j: JSONObject) = sendToAddr(a, j)
     /** Идёт поиск: кнопка «Игра» уступает место найденному. */
@@ -758,10 +772,11 @@ object Core {
             override fun links() = n.via(Direct.PRE)
             override fun busy() = state != "idle" || storm.open
             override fun role() = prefs.getInt("dirRole", 0)
+            override fun strong() = strongPhone
             override fun met(role: Int) { if (role != prefs.getInt("dirRole", 0)) prefs.edit().putInt("dirRole", role).apply() }
-            override fun changed(m: String) { main.post { linkTick() }; dw.log("$m links=${links()} busy=${busy()} want=${want()}"); directSt = m + (if (m == "host" && direct != null) ":" + direct!!.members else ""); if (m == "in" || m == "host") { n.look(); listOf(1500L, 4000L, 9000L).forEach { main.postDelayed({ net?.look() }, it) } } }
+            override fun changed(m: String) { main.post { linkTick() }; dw.log("$m links=${links()} busy=${busy()} want=${want()}"); directSt = m + (if (m == "host" && direct != null) ":" + direct!!.members else ""); if (m == "in" || m == "host") { n.look(); listOf(400L, 1000L, 2000L, 4000L, 9000L).forEach { main.postDelayed({ net?.look() }, it) } } }
         })
-        n.directOn = { directOn && !dw.none }; if (directOn) dw.start()
+        n.directOn = { directOn && !dw.none }; if (directOn) dw.start(); main.removeCallbacks(quickDir); main.postDelayed(quickDir, 700)
         m.onTick = { if (shown) shownAt = now(); direct?.tick(); linkTick(); shadeTick(); tun?.tick(); profTick(); qrTell(false); lookup(false); autoDial(); relayKb = m.relayedBytes / 1024; retryWipes(); pumpOutbox(); rc.tick(); duel.tick(); storm.tick(); pipes.toMap().forEach { (a, p) -> if (p.pipe?.open == true && files?.busy(a) != true && now() - p.used > 120000) pipeEnd(a) } }
         n.onAuthed = { id, pub -> ui {
             val a = Ident.addr(pub); val e = n.encPubs[id]
@@ -843,6 +858,9 @@ object Core {
     fun switchSrv(on: Boolean) { srvVoice = on; prefs.edit().putBoolean("srvv", on).apply() }
     fun viaSrv(a: String) = srvVoice && mesh?.inNet(a) == true && !tunOn(a) && reach(a) >= WAN - 1
     // ---- своя сеть Wi-Fi без роутера (Direct.kt) ----
+    /** Пока ищем соседей без роутера, радио проверяем чаще, чем раз в три секунды. */
+    private val quickDir = object : Runnable { override fun run() { if (net == null) return; val m = direct?.mode; if (m == "find" || m == "host" && direct?.members == 0) direct?.tick(); main.postDelayed(this, if (m == "find") 600 else 1500) } }
+    private val strongPhone by lazy { try { val i = android.app.ActivityManager.MemoryInfo(); app.getSystemService(android.app.ActivityManager::class.java).getMemoryInfo(i); i.totalMem > 5_300_000_000L } catch (e: Exception) { false } }
     private var direct: Direct? = null; private var radio: DirectWifi? = null; private var shownAt = 0L
     var directOn by mutableStateOf(true); private set
     var directSt by mutableStateOf("off"); private set
@@ -1437,7 +1455,7 @@ object Core {
                     }
                 }
                 if (title != null) {
-                    if (!appVisible) Notifs.post(app, 2, Notifs.ring(app, title, text)) else startRing()
+                    if (!appVisible && !(storm.front && !locked)) Notifs.post(app, 2, Notifs.ring(app, title, text)) else startRing()
                     main.postDelayed({ if (ringFrom == cid && state == "idle") missRing() }, 45000)
                 }
             } else if (!m.has("g")) n.send(id, JSONObject().put("t", "no"))

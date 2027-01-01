@@ -851,10 +851,6 @@ function frame(now){
   if(reloadUntil && now >= reloadUntil){ ammo[reloadGun] = GUNS[reloadGun].mag; reloadUntil = 0; hud(); }
   shotFlash *= .72; marker *= .84;
   if(!$('game').classList.contains('hidden')){
-    if(performance.now() - seenAt < maxAge()){
-      g.strokeStyle = '#ffd54a99'; g.lineWidth = 2;
-      people.map(toScreen).forEach(([x,y,w,h]) => g.strokeRect(x,y,w,h));
-    }
     effects = effects.filter(e => now - e.t < (e.hit ? 900 : 350));
     effects.forEach(e => {
       const age = Math.max(0, now - e.t);
