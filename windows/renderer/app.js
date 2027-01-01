@@ -73,7 +73,7 @@ direct: "Связь без роутера (своя сеть Wi-Fi)", directTip:
     reqT: "👤 Запрос в контакты",
     reqQ: "хочет общаться с вами. Добавить в контакты? Имя мог написать кто угодно: если сомневаетесь, сверьте отпечаток.",
     f_wait: "ждём прямую связь, продолжим с этого места",
-    f_ask: "ждём согласия получателя",
+    f_ask: "жду, когда собеседник нажмёт «Да»", f_out: "Отправляю", f_in: "Получаю", f_of: "из", f_left: "осталось", f_h: "ч", f_m: "мин", f_s: "с", f_start: "начинаю…", f_to: "для", f_from: "от", dropT: "Отпустите — отправлю", dropNo: "Наведите файл на человека или откройте переписку с ним", dropOff: "Этому человеку сейчас нельзя отправить файл", dropEmpty: "Это не файл: перетащите файл из папки",
     f_big: "больше 25 МБ: ждём прямую связь или общий Wi-Fi",
     f_cancel: "Отменить передачу", nick: 'Ваш ник', go: 'Войти', near: 'Рядом', empty: 'Никого нет рядом…', tab_con: 'Контакты', tab_more: 'Ещё',
     refresh: 'Обновить связь', refreshing: 'Обновляем… ищем устройства и контакты', on: 'в сети', search: 'поиск…', offline: 'Нет связи — ждём восстановления',
@@ -168,7 +168,7 @@ direct: "Link without a router (own Wi-Fi network)", directTip: "When there is n
     reqT: "👤 Contact request",
     reqQ: "wants to talk to you. Add to contacts? Anyone can type any name: if in doubt, compare the fingerprint.",
     f_wait: "waiting for a direct link, will continue from here",
-    f_ask: "waiting for the recipient to accept",
+    f_ask: "waiting for the recipient to press Yes", f_out: "Sending", f_in: "Receiving", f_of: "of", f_left: "left", f_h: "h", f_m: "min", f_s: "s", f_start: "starting…", f_to: "to", f_from: "from", dropT: "Release to send", dropNo: "Point at a person or open a chat with them", dropOff: "You cannot send a file to this person now", dropEmpty: "This is not a file: drag a file from a folder",
     f_big: "over 25 MB: waiting for a direct link or shared Wi-Fi",
     f_cancel: "Cancel transfer", nick: 'Your nickname', go: 'Start', near: 'Nearby', empty: 'Nobody nearby…', tab_con: 'Contacts', tab_more: 'More',
     refresh: 'Refresh connection', refreshing: 'Refreshing… searching for devices and contacts', on: 'online', search: 'searching…', offline: 'No link — waiting to reconnect',
@@ -317,7 +317,7 @@ function nearTab() {
   const rows = [...new Set([...Object.keys(S.chats).filter((k) => S.chats[k].length && !(isG(k) && !groups.some((g) => 'g:' + g.id === k))), ...groups.map((g) => 'g:' + g.id)])].sort((a, b) => ((last(b) || {}).t || 0) - ((last(a) || {}).t || 0));
   const row = (k) => {
     const m = last(k), g = isG(k) ? groupBy(k) : null, link = g ? null : linkTo(k), on = g ? g.members.some((x) => !x.me && x.reach >= 0) : !!link;
-    return h('div', { class: 'card click chatrow', onclick: () => openChat(k) }, g ? h('div', { class: 'face' }, h('div', { class: 'avatar' }, '👥'), h('i', { class: 'dot' + (on ? ' on' : '') })) : face(k, nameOf(k), on),
+    return h('div', { class: 'card click chatrow', 'data-key': k, onclick: () => openChat(k) }, g ? h('div', { class: 'face' }, h('div', { class: 'avatar' }, '👥'), h('i', { class: 'dot' + (on ? ' on' : '') })) : face(k, nameOf(k), on),
       h('div', { class: 'grow', style: 'min-width:0' }, h('div', { class: 'nm' }, g ? g.name : nameOf(k)), h('div', { class: 'sub last' + (typingText(k) ? ' typing' : '') }, typingText(k) ? typingText(k) : m ? (m.m ? (m.s ? MARK[m.s].trim() + ' ' : '') + t('you') + ': ' : '') + plain(m) : g ? g.members.map((x) => x.name).join(', ') : '')),
       h('div', { class: 'when' }, m ? (dayOf(m.t) === dayOf(Date.now()) ? fmtTime(m.t) : dayName(m.t)) : '', badge(k)),
       g ? callPic('a', (e) => { e.stopPropagation(); ringGroup(g.id, 'a'); }, { disabled: !on || !!call }) : callPic('a', (e) => { e.stopPropagation(); const l = linkTo(k); if (l) ring(k, l.id, nameOf(k), 'a'); }, { disabled: !link || !!call }));
@@ -361,7 +361,7 @@ const reachText = (c) => (c.reach === 0 ? t('direct') : c.reach === WAN ? '🌐 
 function contactsTab() {
   return h('div', { class: 'scroll', id: 'scroll' },
     h('div', { class: 'row' }, h('h3', { class: 'grow' }, `${t('conOn')} ${S.contacts.filter((c) => c.online).length} ${t('of')} ${S.contacts.length}`), pic('addc*', t('addc'), () => { ui.add = true; ui.paste = ''; ui.addErr = false; cmd('qrShow', { fresh: true }); render(); })),
-    S.contacts.length ? S.contacts.slice().sort(byOnline).map((c) => h('div', { class: 'card click', onclick: () => openChat(c.addr) },
+    S.contacts.length ? S.contacts.slice().sort(byOnline).map((c) => h('div', { class: 'card click', 'data-key': c.addr, onclick: () => openChat(c.addr) },
       face(c.addr, c.name, c.online), h('div', { class: 'grow' }, h('div', { class: 'nm' }, c.name), h('div', { class: 'sub' }, (c.phone ? c.phone + ' · ' : '') + reachText(c))), badge(c.addr),
       callButtons(c.addr, linkTo(c.addr), c.name), btn('✏', 'light', (e) => { e.stopPropagation(); ui.edit = c.addr; ui.editName = c.name; ui.editPh = c.phone; ui.phErr = false; render(); }, { cls: 'small' }))) : h('p', null, t('nocon')));
 }
@@ -401,6 +401,31 @@ function moreTab() {
     S.trusted.length ? S.trusted.map((x) => h('div', { class: 'row' }, h('span', { class: 'grow note' }, x.nick + ' · ' + x.fp), pic('delete_s', t('pdel'), () => cmd('forgetTrust', { nick: x.nick })))) : h('p', { class: 'note' }, t('none')),
     h('div', { class: 'row', style: 'margin-top:10px' }, btn(t('clear'), 'light', () => { ui.confirmClear = true; render(); }), btn(t('quit'), 'red', () => { if (call) endCall(true); cmd('stop'); }))));
 }
+/** «45,2 МБ» — с десятыми, чтобы было видно, что передача идёт. */
+function mb(n) { const u = S.lang === 'en' ? ['KB', 'MB', 'GB'] : ['КБ', 'МБ', 'ГБ'], g = n >= 1073741824 ? 2 : n >= 1048576 ? 1 : 0, v = n / 1024 ** (g + 1); return v.toLocaleString(S.lang === 'en' ? 'en' : 'ru', { minimumFractionDigits: g ? g : 0, maximumFractionDigits: g ? g : 0 }) + ' ' + u[g]; }
+function leftText(s) { s = Math.ceil(s); return s >= 3600 ? Math.floor(s / 3600) + ' ' + t('f_h') + ' ' + Math.floor(s % 3600 / 60) + ' ' + t('f_m') : s >= 60 ? Math.floor(s / 60) + ' ' + t('f_m') + ' ' + s % 60 + ' ' + t('f_s') : s + ' ' + t('f_s'); }
+/** Ход передачи файла: сколько мегабайт, процентов, скорость и сколько осталось. who — показать, кому или от кого. */
+function fileBar(p, who) {
+  const a = p.st === 'ask' ? mb(p.size) + ' · ⏳ ' + t('f_ask') : mb(p.got) + ' ' + t('f_of') + ' ' + mb(p.size) + ' · ' + p.pct + '%' + (p.st !== 'go' ? ' · ⏸ ' + t('f_' + p.st) : p.bps ? ' · ' + mb(p.bps) + '/' + t('f_s') + ' · ' + t('f_left') + ' ' + leftText((p.size - p.got) / p.bps) : ' · ' + t('f_start'));
+  return h('div', { class: 'card fbar' + (who ? ' click' : ''), onclick: who ? () => openChat(p.addr) : null }, h('div', { class: 'grow', style: 'min-width:0' }, h('b', { class: 'fn' }, (p.mine ? '📤 ' + t('f_out') : '📥 ' + t('f_in')) + (who ? ' ' + t(p.mine ? 'f_to' : 'f_from') + ' ' + nameOf(p.addr) : '') + ': ' + p.name), h('div', { class: 'fbl' }, h('i', { style: 'width:' + p.pct + '%' })), h('div', { class: 'ft' }, a)),
+    btn('✖', 'light', (e) => { if (e) e.stopPropagation(); cmd('fileCancel', { key: p.key }); }, { cls: 'small', title: t('f_cancel') }));
+}
+/** Файл тащат мышью: подсказка поверх окна и отправка тому, на кого навели, или в открытую переписку. */
+const canSend = (key) => isG(key) ? !!groupBy(key) : !!linkTo(key) || !!((contact(key) || {}).later);
+const dropKey = (e) => { if (ui.chat) return ui.chat; const r = e.target && e.target.closest && e.target.closest('[data-key]'); return r ? r.dataset.key : ''; };
+let dropOff = 0;
+function dropShow(key) {
+  let d = document.getElementById('dropL'); if (key === null) { if (d) d.remove(); return; } const s = !key ? '📎 ' + t('dropNo') : canSend(key) ? '📥 ' + t('dropT') + ': ' + nameOf(key) : '⛔ ' + t('dropOff') + ': ' + nameOf(key);
+  if (!d) { d = document.createElement('div'); d.id = 'dropL'; d.append(document.createElement('b')); document.body.append(d); } d.className = key && canSend(key) ? 'yes' : ''; d.firstChild.textContent = s;
+}
+function toast(x) { ui.toast = x; clearTimeout(ui.toastT); ui.toastT = setTimeout(() => { ui.toast = ''; render(); }, 6000); render(); }
+function dragOver(e) { if (!S || !S.started || S.locked || !e.dataTransfer || ![...e.dataTransfer.types].includes('Files')) return; e.preventDefault(); const k = dropKey(e); e.dataTransfer.dropEffect = k && canSend(k) ? 'copy' : 'none'; dropShow(k); clearTimeout(dropOff); dropOff = setTimeout(() => dropShow(null), 900); }
+async function dropFiles(e) {
+  if (!S || !e.dataTransfer || ![...e.dataTransfer.types].includes('Files')) return; e.preventDefault(); clearTimeout(dropOff); dropShow(null); if (!S.started || S.locked) return;
+  const k = dropKey(e), l = [...e.dataTransfer.files]; if (!k) { toast('📎 ' + t('dropNo')); return; } if (!canSend(k)) { toast('⛔ ' + t('dropOff')); return; } if (!l.length) { toast('📎 ' + t('dropEmpty')); return; }
+  if (ui.chat !== k) openChat(k); if (!await window.api.drop(k, ...l)) toast('⚠ ' + t('dropEmpty'));
+}
+if (document.addEventListener) { document.addEventListener('dragenter', dragOver); document.addEventListener('dragover', dragOver); document.addEventListener('drop', dropFiles); }
 const MARK = { ok: ' ✓', wait: ' ⏳', fail: ' ✗', read: ' ✓✓' };
 function chatView() {
   const key = ui.chat, grp = isG(key) ? groupBy(key) : null, c = contact(key), link = grp ? null : linkTo(key), msgs = S.chats[key] || [];
@@ -422,7 +447,7 @@ function chatView() {
     h('div', { class: 'msgs', id: 'msgs' }, (S.counts[key] || 0) > msgs.length ? btn(t('older'), 'light', () => cmd('older', { key }), { cls: 'small older' }) : null,
       msgs.map((m, i) => [!i || dayOf(m.t) !== dayOf(msgs[i - 1].t) ? h('div', { class: 'day' }, dayName(m.t)) : null,
         msgView(key, m)])),
-    S.progress.filter((p) => p.addr === key || (grp && grp.members.some((m) => m.addr === p.addr))).map((p) => h('div', { class: 'note file' }, h('div', { class: 'row' }, h('span', { class: 'grow' }, (p.mine ? '📤 ' : '📥 ') + p.name + ' · ' + p.pct + '%' + (p.st === 'go' ? '' : ' · ' + t('f_' + p.st))), btn('✖', 'light', () => cmd('fileCancel', { key: p.key }), { cls: 'small', title: t('f_cancel') })), h('progress', { max: 100, value: p.pct, style: 'width:100%' }))),
+    S.progress.filter((p) => p.addr === key || (grp && grp.members.some((m) => m.addr === p.addr))).map((p) => fileBar(p)),
     ui.re ? h('div', { class: 'rebar', id: 'rebar' }, h('div', { class: 'quote grow' }, h('b', null, ui.re.m ? t('you') : isG(key) ? ui.re.x.split(': ')[0] : nameOf(key)), h('span', null, bare(ui.re, key).slice(0, 120))), btn('✖', 'light', () => { ui.re = null; render(); }, { cls: 'small' })) : null,
     h('div', { class: 'row' }, rec && rec.key === key ? h('div', { class: 'recbar grow' + (rec.off ? ' off' : ''), id: 'recbar' }, h('b', null, '🔴 '), h('b', { id: 'recT' }, mmss((Date.now() - rec.t) / 1000)), h('span', null, rec.off ? t('recOff') : t('recNow')), h('small', null, rec.off ? '' : t('recNo'))) : [h('div', { style: 'position:relative' }, btn('📎', 'light', () => { ui.att = !ui.att; render(); }, { disabled: !can }), ui.att ? h('div', { class: 'menu up' }, btn(t('attShot'), 'light', () => { ui.att = false; render(); takeShot(key); }), btn(t('attPlace'), 'light', () => { ui.att = false; render(); sharePlace(key); }), btn(t('attFile'), 'light', () => { ui.att = false; render(); cmd('pickFile', { key }); })) : null),
       h('input', { type: 'text', id: 'draft', class: 'grow', maxlength: 2000, placeholder: t('msg'), value: ui.draft, disabled: !can,
@@ -524,6 +549,7 @@ function render() {
     if (ui.tab === 0) { const b = stepBar(); if (b) body.append(b); }
     if (S.fw && ui.tab < 2) body.append(h('div', { class: 'card', id: 'fw' }, h('div', { class: 'grow' }, '🛡 ' + t('fwQ')), btn(t('fwNo'), 'light', () => cmd('fw', {}), { cls: 'small' }), btn(t('fwYes'), 'green', () => cmd('fw', { allow: true }), { cls: 'small' })));
     if (ui.tab < 2) body.append(pic('refresh*', t('refresh'), doRefresh, { cls: 'wide', disabled: ui.refreshing }), ui.refreshing ? h('div', { class: 'note', style: 'text-align:center' }, t('refreshing')) : '');
+    if (S.progress.length) body.append(h('div', { id: 'fbars' }, S.progress.map((p) => fileBar(p, true))));
     body.append([nearTab, contactsTab, callsTab, moreTab][ui.tab]());
     kids.push(body, h('div', { class: 'row gamerow' }, btn(t('storm'), 'green', () => cmd('arena', {}), { cls: 'storm' }), recBtn()));                    // всегда внизу окна, на всех вкладках
   }

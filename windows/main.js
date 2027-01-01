@@ -129,7 +129,8 @@ else app.whenReady().then(() => {
       setAutostart, power: (on, video) => { if (on !== undefined) { inCall = on; inVideo = !!video; if (!on) callMic = false; rec.mic(); } power(); },
     },
   });
-  ipcMain.handle('cmd', (e, name, args) => (name === 'rec' ? rec.cmd(args) : name === 'recMic' ? (callMic = !!(args && args.on), rec.mic(), true) : ctl.cmd(String(name), args && typeof args === 'object' ? args : {})));
+  ipcMain.handle('drop', (e, key, paths) => ctl.cmd('dropFiles', { key, paths }));
+  ipcMain.handle('cmd', (e, name, args) => (name === 'dropFiles' ? false : name === 'rec' ? rec.cmd(args) : name === 'recMic' ? (callMic = !!(args && args.on), rec.mic(), true) : ctl.cmd(String(name), args && typeof args === 'object' ? args : {})));
   // Брандмауэр мешает телефонам находить ноутбук — предложим разрешить (один раз; «Не сейчас» больше не спрашивает до следующей версии).
   const fwCheck = async () => { if (process.platform !== 'win32' || !app.isPackaged || process.env.PORTABLE_EXECUTABLE_FILE) return; const ok = await firewall.check(process.execPath); ctl.d.fwAsk = ok === false && ctl.d.fwNo !== app.getVersion(); if (!ctl.d.fwAsk) ctl.d.fwNo = ok ? '' : ctl.d.fwNo; ctl.push(); };
   setTimeout(fwCheck, 6000);

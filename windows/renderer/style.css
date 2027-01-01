@@ -177,3 +177,8 @@ html:has(#callLayer .call) { overflow: hidden; }
 .btn.storm { flex: 1 1 0; min-width: 0; padding: 7px 6px; font-size: 14px; line-height: 17px; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .runbar { height: 8px; border-radius: 5px; background: #8883; overflow: hidden; margin: 8px 0; } .runbar i { display: block; width: 35%; height: 100%; border-radius: 5px; background: #f0a81c; animation: runbar 1.4s ease-in-out infinite; }
 @keyframes runbar { 0% { transform: translateX(-100%); } 100% { transform: translateX(290%); } }
+
+/* ход передачи файла и подсказка при перетаскивании */
+.fbar { align-items: center; gap: 10px; } .fbar .fn { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; } .fbar .ft { font-size: 13px; font-variant-numeric: tabular-nums; }
+.fbl { height: 10px; border-radius: 6px; background: #8883; overflow: hidden; margin: 5px 0; } .fbl i { display: block; height: 100%; border-radius: 6px; background: linear-gradient(90deg, #1c8a3c, #35c463); transition: width .4s linear; }
+#dropL { position: fixed; inset: 10px; z-index: 99; pointer-events: none; border: 4px dashed #f0a81c; border-radius: 18px; background: #0b1c2ecc; color: #fff; display: flex; align-items: center; justify-content: center; text-align: center; font-size: 24px; padding: 20px; } #dropL.yes { border-color: #35c463; background: #0c3a1ecc; }

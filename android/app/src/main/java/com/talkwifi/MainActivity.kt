@@ -91,7 +91,7 @@ private val S1 = mapOf(
         "reqT" to "👤 Запрос в контакты",
         "reqQ" to "хочет общаться с вами. Добавить в контакты? Имя мог написать кто угодно: если сомневаетесь, сверьте отпечаток.",
         "f_wait" to "ждём прямую связь, продолжим с этого места",
-        "f_ask" to "ждём согласия получателя",
+        "f_ask" to "жду, когда собеседник нажмёт «Да»", "f_out" to "Отправляю", "f_in" to "Получаю", "f_of" to "из", "f_left" to "осталось", "f_h" to "ч", "f_m" to "мин", "f_s" to "с", "f_start" to "начинаю…", "f_to" to "для", "f_from" to "от", "f_u" to "КБ,МБ,ГБ",
         "f_big" to "больше 25 МБ: ждём прямую связь или общий Wi-Fi",
         "relink" to "Связь прервалась, восстанавливаем…",
         "share" to "📤 Отправить мой ID",
@@ -149,7 +149,7 @@ private val S1 = mapOf(
         "reqT" to "👤 Contact request",
         "reqQ" to "wants to talk to you. Add to contacts? Anyone can type any name: if in doubt, compare the fingerprint.",
         "f_wait" to "waiting for a direct link, will continue from here",
-        "f_ask" to "waiting for the recipient to accept",
+        "f_ask" to "waiting for the recipient to press Yes", "f_out" to "Sending", "f_in" to "Receiving", "f_of" to "of", "f_left" to "left", "f_h" to "h", "f_m" to "min", "f_s" to "s", "f_start" to "starting…", "f_to" to "to", "f_from" to "from", "f_u" to "KB,MB,GB",
         "f_big" to "over 25 MB: waiting for a direct link or shared Wi-Fi",
         "relink" to "Connection lost, reconnecting…",
         "share" to "📤 Send my ID",
@@ -578,6 +578,7 @@ val page = c.started && c.open == null                    // вкладки: в�
                     when (c.tab) {
                         0 -> { // ===== Рядом + группы =====
                             if (c.linkStep.isNotEmpty()) item { LinkSteps(t) }
+                            item { val xt = c.xferTick; val fs = c.files; if (fs != null) Column { c.xfers.filter { it.vm == null }.forEach { x -> FileBar(x, fs, t, xt, c.nameOf(x.addr)) { c.open = "c:" + x.addr } } } }
                             else if (c.directOn && c.directSt != "off") item { Text(c.directSay(t), Modifier.fillMaxWidth().padding(vertical = 4.dp), style = MaterialTheme.typography.bodyMedium) }
                             if (probs.isNotEmpty() || nerr.isNotEmpty()) item { Column(Modifier.fillMaxWidth().card().padding(8.dp)) {
                                 Text("⚠️ " + t["d_title"]!!, style = MaterialTheme.typography.titleSmall)
@@ -835,13 +836,7 @@ val page = c.started && c.open == null                    // вкладки: в�
                     @Suppress("UNUSED_VARIABLE") val xt = c.xferTick
                     val who = if (g != null) c.memberAddrs(g) else listOfNotNull(addr)
                     c.xfers.filter { it.addr in who && it.vm == null }.forEach { x -> val fs = c.files
-                        if (fs != null) Column(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text((if (x.mine) "📤 " else "📥 ") + x.name + " · ${fs.pct(x)}%" + (if (fs.st(x) == "go") "" else " · " + t["f_" + fs.st(x)]), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
-                                GButton({ fs.cancel(x) }, kind = GKind.Light, contentPadding = PaddingValues(8.dp, 2.dp)) { Text("✖", color = Color(0xFFD32F2F)) }
-                            }
-                            LinearProgressIndicator(progress = { fs.pct(x) / 100f }, modifier = Modifier.fillMaxWidth())
-                        }
+                        if (fs != null) FileBar(x, fs, t, xt, null)
                     }
                     re?.let { m -> Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) { QuoteBox(c.quote(ck, m), Modifier.weight(1f)); GButton({ re = null }, Modifier.padding(start = 6.dp), kind = GKind.Light, contentPadding = PaddingValues(10.dp, 6.dp)) { Text("✖") } } }
                     Row(verticalAlignment = Alignment.CenterVertically) {

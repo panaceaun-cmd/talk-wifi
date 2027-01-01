@@ -25,16 +25,18 @@ class Files {
     for (const k of ['fo', 'fi']) for (const [key, x] of Object.entries(d[k])) { if (t - x.t > MONTH) { if (k === 'fi') this._rm(x); delete d[k][key]; } else x.st = 'wait'; }
     // После внезапного выключения хвост файла мог не дописаться на диск: перепроверяем последний мегабайт, скачав его ещё раз.
     for (const x of Object.values(d.fi)) { try { const n = Math.max(0, fs.statSync(x.out + '.part').size - (x.clean ? 0 : 1 << 20)); fs.truncateSync(x.out + '.part', n); x.got = n; } catch (e) { x.got = 0; } x.clean = false; }
-    store.save(); this.jobs = new Map(); this.fds = new Map(); this.timer = setInterval(() => this._tick(), 500);
+    store.save(); this.sp = new WeakMap(); this.jobs = new Map(); this.fds = new Map(); this.timer = setInterval(() => this._tick(), 500);
   }
   get outs() { return this.store.data.fo; }
   get ins() { return this.store.data.fi; }
   /** Для экрана: что передаётся и что ждёт связи. */
   list() {
     const seen = (x) => !x.vm;                                                 // у голосовых своя отметка в переписке
-    const f = (mine) => ([key, x]) => ({ key, addr: x.addr, name: x.name, mine, pct: Math.min(99, Math.floor((mine ? x.ack || 0 : x.got || 0) * 100 / x.size)), st: mine && !x.ok ? 'ask' : x.st || 'wait' });
+    const f = (mine) => ([key, x]) => ({ key, addr: x.addr, name: x.name, mine, size: x.size, got: (mine ? x.ack : x.got) || 0, bps: this._speed(x), pct: Math.min(99, Math.floor((mine ? x.ack || 0 : x.got || 0) * 100 / x.size)), st: mine && !x.ok ? 'ask' : x.st || 'wait' });
     return [...Object.entries(this.outs).filter(([, x]) => seen(x)).map(f(true)), ...Object.entries(this.ins).filter(([, x]) => seen(x)).map(f(false))];
   }
+  /** Сколько прошло, с какой скоростью и сколько ещё: скорость — среднее за последние секунды. */
+  _speed(x) { const s = this.sp.get(x); return s && x.st === 'go' && Date.now() - s.t < 4000 ? Math.round(s.v) : 0; }
   _st(x, st) { if (x.st !== st) { x.st = st; this.change(); } }
   _fo(x) { return { t: 'fo', v: 2, f: x.f, n: x.name, s: x.size, ...(x.vm ? { vm: x.vm } : {}) }; }
   /** Строка в переписке о передаче; о голосовом сообщает само голосовое. */
@@ -43,7 +45,7 @@ class Files {
   offer(file, addrs, vm) {
     let s = null; try { s = fs.statSync(file); } catch (e) { /* нет файла */ }
     const name = safe(path.basename(file)); if (!addrs.length) return false;
-    if (!s || !s.isFile() || s.size <= 0 || s.size > MAX) { this.note(addrs[0], `⚠ ${name}: max 4 GB`, true); return false; }
+    if (!s || !s.isFile() || s.size <= 0 || s.size > MAX) { const en = this.store.data.lang === 'en'; this.note(addrs[0], `⚠ ${name}: ` + (!s ? (en ? 'file not found' : 'файл не найден') : s.isDirectory() ? (en ? 'a folder cannot be sent: pack it into a ZIP archive' : 'папку отправить нельзя: упакуйте её в архив ZIP') : s.size > MAX ? (en ? 'larger than 4 GB' : 'больше 4 ГБ, такой файл не отправить') : (en ? 'the file is empty' : 'файл пустой')), true); return false; }
     const f = crypto.randomBytes(6).toString('hex');
     for (const a of addrs) { this.outs[`${a}|${f}`] = { f, addr: a, file, name, size: s.size, mt: Math.floor(s.mtimeMs), t: Date.now(), ack: 0, ok: false, st: 'wait', ...(vm ? { vm } : {}) }; this.host.sure(a, this._fo(this.outs[`${a}|${f}`])); if (!vm) this.note(a, `📎 → ${name}`, true, file); }
     this.store.save(); this.change(); return true;
@@ -105,7 +107,11 @@ class Files {
     }
   }
   _ack(a, i) { clearTimeout(i.ackT); delete i.ackT; i.sentAck = i.got; this.host.send(a, { t: 'fa', f: i.f, n: i.got }); }
-  _pct(x, n) { const p = Math.floor(n * 100 / x.size); if (p !== x.p) { x.p = p; this.change(); } }
+  _pct(x, n) {
+    const t = Date.now(), p = Math.floor(n * 100 / x.size); let s = this.sp.get(x), go = false; if (!s || t - s.t > 4000 || n < s.n) { s = { t, n, v: 0 }; this.sp.set(x, s); go = true; }
+    else if (t - s.t >= 500) { const v = (n - s.n) * 1000 / (t - s.t); s.v = s.v ? s.v * 0.7 + v * 0.3 : v; s.t = t; s.n = n; go = true; }      // большой файл: процент меняется редко, а мегабайты — дважды в секунду
+    if (p !== x.p || go) { x.p = p; this.change(); }
+  }
   _finish(a, key, i) {
     clearTimeout(i.ackT); try { fs.fsyncSync(this.fds.get(key)); } catch (e) { /* ignore */ } this._close(key); delete this.ins[key]; this._done(key);
     try { let out = i.out; const { dir, name, ext } = path.parse(out); for (let n = 1; fs.existsSync(out); n++) out = path.join(dir, `${name} (${n})${ext}`); fs.renameSync(i.out + '.part', out); this._say(i, a, `✅ ${path.basename(out)} → Downloads/TalkWifi`, false, out, 'in'); this.host.send(a, { t: 'fd', f: i.f }); }

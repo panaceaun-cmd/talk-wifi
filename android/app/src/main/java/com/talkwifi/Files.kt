@@ -24,6 +24,12 @@ class Xfer(val f: String, val addr: String, val name: String, val size: Long, va
     @Volatile var st = "wait"              // go — идёт, wait — ждём связь, ask — ждём согласия, big — ждём прямого пути
     var last = 0L; var asked = 0L; var fin = 0L; var way: String? = null; var sentAck = 0L; var ackT: Runnable? = null; var raf: RandomAccessFile? = null
     val key get() = "$addr|$f"
+    private var mt0 = 0L; private var mn = 0L; private var mv = 0.0
+    /** Замер скорости; true — пора обновить экран (дважды в секунду: у большого файла процент меняется редко, а мегабайты бегут). */
+    fun meter(): Boolean { val t = System.currentTimeMillis(); if (mt0 == 0L || t - mt0 > 4000 || pos < mn) { mt0 = t; mn = pos; mv = 0.0; return true }
+        if (t - mt0 < 500) return false; val v = (pos - mn) * 1000.0 / (t - mt0); mv = if (mv > 0) mv * 0.7 + v * 0.3 else v; mt0 = t; mn = pos; return true }
+    /** Байт в секунду; 0 — неизвестно или стоит. */
+    val bps: Long get() = if (st == "go" && System.currentTimeMillis() - mt0 < 4000) mv.toLong() else 0L
 }
 
 /**
@@ -136,7 +142,7 @@ class Files(private val ctx: Context, private val main: Handler, private val hos
         fun say(k: String) { host.send(a, JSONObject().put("t", k).put("f", f)) }
         when (t) {
             "fy" -> if (o == null) say("fx") else if (!m.has("o")) host.note(a, "⚠ ${o.name}: " + Notifs.s("oldver"), true) else { val p = m.getLong("o"); if (p in 0..o.size) { o.ok = true; start(o, p); host.changed(true) } }
-            "fa" -> { val n = m.getLong("n"); if (o != null && n > o.pos && n <= o.size) { val was = pct(o); o.pos = n; if (pct(o) != was) host.changed(false) }; jobs[key]?.tick = now() }
+            "fa" -> { val n = m.getLong("n"); if (o != null && n > o.pos && n <= o.size) { val was = pct(o); o.pos = n; if (o.meter() || pct(o) != was) host.changed(false) }; jobs[key]?.tick = now() }
             "fd" -> if (o != null) { outs.remove(key); say(o, "✅ → ${o.name}", "ok"); host.changed(true) }
             "fn", "fx" -> (o ?: i)?.let { x -> if (x.mine) outs.remove(key) else drop(x); say(x, "✗ ${x.name}", if (x.mine) "fail" else ""); host.changed(true) }
             "fc", "fe" -> {
@@ -146,7 +152,7 @@ class Files(private val ctx: Context, private val main: Handler, private val hos
                 val b = Base64.decode(m.getString("d"), Base64.NO_WRAP); if (b.isEmpty() || i.pos + b.size > i.size) return
                 try { val r = i.raf ?: RandomAccessFile(part(i), "rw").also { it.setLength(i.pos); i.raf = it }; r.seek(i.pos); r.write(b) }
                 catch (e: Exception) { host.note(a, "⚠ ${i.name}: ${e.message?.take(60)}", false); drop(i); host.sure(a, JSONObject().put("t", "fx").put("f", f)); host.changed(true); return }
-                val was = pct(i); i.pos += b.size; i.last = now(); state(i, "go"); if (pct(i) != was) host.changed(false)
+                val was = pct(i); i.pos += b.size; i.last = now(); state(i, "go"); if (i.meter() || pct(i) != was) host.changed(false)
                 if (i.pos == i.size) { complete(a, i); return }
                 if (i.pos - i.sentAck >= 131072) ack(i) else if (i.ackT == null) { val r = Runnable { ack(i) }; i.ackT = r; main.postDelayed(r, 120) }
             }

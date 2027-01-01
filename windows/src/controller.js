@@ -642,6 +642,10 @@ class Controller extends EventEmitter {
         if (!n || !to.length || !this.host.pickFile) return false;
         return Promise.resolve(this.host.pickFile()).then((f) => (f && this.files ? this.files.offer(f, to) : false));
       }
+      case 'dropFiles': {                                  // перетащили мышью: пути даёт только прослойка окна, страница подставить их не может
+        const to = this._fileTo(String(a.key)); if (!n || !to.length || !this.files || !Array.isArray(a.paths)) return false;
+        return a.paths.slice(0, 50).map((f) => this.files.offer(String(f), to)).some(Boolean);
+      }
       case 'offer': { const o = this.offers.shift(); if (o && this.files) { if (a.accept) this.files.accept(o.addr, o.f, o.name, o.size); else this.files.reject(o.addr, o.f); } this.store.save(); this.push(); return true; }
       case 'fileCancel': if (this.files) this.files.cancel(String(a.key)); return true;
       case 'request': { const r = this.d.reqs.shift(); if (r) { if (r.found) this.d.look = this.d.look.filter((l) => l.ph !== r.ph); if (a.accept) { this.addContact(r.k, r.n, r.e); const c = this.d.contacts[r.a]; if (c && r.ph) { c.ph = r.ph; c.pa = !r.found; } this._sendCard(r.a, r.e); if (r.found && r.call) this.dialing = { addr: r.a, mode: r.call, until: Date.now() + 60000 }; } else { this.d.noreq.push(r.a); if (this.d.noreq.length > 200) this.d.noreq.shift(); } } this.store.save(); this.push(); return true; }
