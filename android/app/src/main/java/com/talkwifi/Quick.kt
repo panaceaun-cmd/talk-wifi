@@ -15,7 +15,7 @@ import javax.crypto.spec.SecretKeySpec
 /**
  * Быстрый канал игры между устройствами в одной сети (роутер или Wi-Fi Direct): короткие пакеты UDP прямо с устройства на устройство, без очереди переписки.
  * Нужен потому, что WebView без интернета часто не видит сеть Wi-Fi Direct и не может проложить WebRTC. То же — windows/src/quick.js, описание — docs/PROTOCOL.md.
- * Порт и ключ устройства сообщают друг другу через свою защищённую связь ({t:"ar", k:"w"}); пакет: номер получателя (4) · счётчик (8) · AES-128-GCM.
+ * Порт и ключ устройства сообщают друг другу через свою защищённую связь ({t:"ar", k:"uq"}); пакет: номер получателя (4) · счётчик (8) · AES-128-GCM.
  */
 class Quick(private val say: (String, JSONObject) -> Unit, private val ip: (String) -> InetAddress?, private val got: (String, String) -> Unit) {
     companion object { const val MAX = 8000 }
@@ -28,7 +28,7 @@ class Quick(private val say: (String, JSONObject) -> Unit, private val ip: (Stri
     private fun peer(a: String) = peers.getOrPut(a) { Peer(a).also { rnd.nextBytes(it.me); it.sid = rnd.nextInt() } }
     fun start() { if (s != null) return; try { val x = DatagramSocket(); try { x.trafficClass = 0xB8; x.receiveBufferSize = 262144 } catch (e: Exception) { }; s = x; Thread({ loop(x) }, "quick").apply { priority = Thread.MAX_PRIORITY; isDaemon = true }.start() } catch (e: Exception) { } }
     fun stop() { val x = s; s = null; peers.clear(); try { x?.close() } catch (e: Exception) { } }
-    private fun tell(p: Peer) { p.told = now(); log("tell"); say(p.a, JSONObject().put("t", "ar").put("k", "w").put("p", s?.localPort ?: return).put("i", p.sid).put("y", Base64.encodeToString(p.me, Base64.NO_WRAP))) }
+    private fun tell(p: Peer) { p.told = now(); log("tell"); say(p.a, JSONObject().put("t", "ar").put("k", "uq").put("p", s?.localPort ?: return).put("i", p.sid).put("y", Base64.encodeToString(p.me, Base64.NO_WRAP))) }
     /** Собеседник назвал свой порт и ключ. */
     fun on(a: String, m: JSONObject) { log("on"); if (s == null) return; try { val k = Base64.decode(m.getString("y"), Base64.NO_WRAP); val port = m.getInt("p"); if (k.size != 16 || port !in 1024..65535) return; val p = peer(a); val same = p.to == m.getInt("i") && p.port == port; if (!same) p.seen = 0L; p.key = SecretKeySpec(k, "AES"); p.to = m.getInt("i"); p.port = port; p.ipAt = 0L; if (!same || now() - p.told > 3000) tell(p) } catch (e: Exception) { } }
     /** from — номер отправителя: он новый в каждой игре, поэтому пара «ключ + счётчик» не повторяется. */

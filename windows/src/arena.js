@@ -39,7 +39,7 @@ class Arena {
   pass(m) { if (this.alive()) this.win.webContents.send('arena:msg', m.addr, m.obj, m.name); }
   /** Сообщение игры от другого устройства. */
   on(addr, name, obj) {
-    if (obj.k === 'w') { if (this.alive()) this.quick.on(addr, obj); return false; }
+    if (obj.k === 'uq') { if (this.alive()) this.quick.on(addr, obj); return false; }
     if (this.alive()) { if (this.ready) this.pass({ addr, name, obj }); else if (this.wait.length < 40) this.wait.push({ addr, name, obj }); if (obj.k === 'i' && !this.win.isFocused()) this.win.flashFrame(true); return false; }
     if (obj.k === 'i') { this.ask = { addr, name, obj, t: Date.now() }; return true; } if (obj.k === 'x' && this.ask && this.ask.addr === addr) this.ask = null; return false; }
   /** call — с кем сейчас разговор: их игра зовёт сама. */

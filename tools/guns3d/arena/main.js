@@ -45,7 +45,7 @@ const say = (t) => { sayT = t; const e = $('say'); if (e) e.textContent = t; }; 
 const post = (a, o) => { if (a[0] !== '@') return APP.send(a, o); const i = a.indexOf('>'), l = links.get(+a.slice(1, i)); if (l) l.send({ c: 'rl', a: a.slice(i + 1), m: o }); return !!l; };
 const wayAt = new Map(); /** Каким путём доходят обычные сообщения: см. Link. */
 const way = (a) => { if (a[0] === '@') return links.has(+a.slice(1, a.indexOf('>'))) ? 2 : 0; const o = wayAt.get(a), t = now(); if (o && t - o.t < 400) return o.w; const w = APP.way ? APP.way(a) | 0 : APP.near && APP.near(a) ? 1 : 0; wayAt.set(a, { w, t }); return w; };
-const MAIL = { send: post, way, map: (p) => (APP.map ? APP.map(p) : ''), ip: () => (APP.ip ? APP.ip() : ''), get inet() { return APP.inet; } };
+const MAIL = { send: post, way, ...(APP.fast ? { fast: (a, s) => APP.fast(a, s) } : {}), map: (p) => (APP.map ? APP.map(p) : ''), ip: () => (APP.ip ? APP.ip() : ''), get inet() { return APP.inet; } };
 /* ---------- серверы: игры, которые сейчас идут у контактов и устройств рядом, и у тех, с кем они играют ---------- */
 const SRV = new Map(), asked = {}; let srvQ = '', scanT = 0;
 const here = () => (lobby && !(lobby.tut) ? { ...info(lobby, host ? game : live && ents.size ? { P: new Map([...ents.values()].filter((e) => !e.m).map((e) => [e.id, { bot: e.n[0] === '🤖' || e.n.startsWith('🤖'), away: false }])) } : null, live, ended), g: host ? G0 : link && link.g, h: host ? APP.me().n : (lobby.pl.find((p) => p.id === 1) || {}).n || '', ha: host ? APP.me().a : link && link.addr } : null);

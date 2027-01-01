@@ -35,7 +35,7 @@ class Storm(private val c: Core) {
     /** На экране меню игры: приглашение покажет оно. */
     var menu = false
     fun on(a: String, m: JSONObject) {
-        if (!known(a)) return; val k = m.optString("k"); if (k == "w") { if (open) quick.on(a, m); return }
+        if (!known(a)) return; val k = m.optString("k"); if (k == "uq") { if (open) quick.on(a, m); return }
         if (open) { page?.invoke(a, m) ?: if (wait.size < 40) wait.add(a to m) else Unit; return }
         if (k == "i") { if (c.state != "idle" && c.state != "talk" || c.duel.live != null || c.rc.ses != null) { send(a, JSONObject().put("t", "ar").put("k", "n").put("g", m.optString("g")).put("e", "busy")); return }; val again = a == inp && msg?.optString("g") == m.optString("g"); inp = a; msg = m; at = now(); if (again) return; if (!c.appVisible && !(menu && !c.locked)) Notifs.post(c.app, 13, Notifs.game(c.app, c.nameFor(a), Notifs.s("storm") + (if (about.isEmpty()) "" else ": «$about»"))) else { left = if (c.state == "talk") 1 else 10; ring() } }
         else if (k == "x" && a == inp) drop()
