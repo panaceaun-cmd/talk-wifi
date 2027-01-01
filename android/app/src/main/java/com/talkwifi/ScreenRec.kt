@@ -59,7 +59,7 @@ object ScreenRec {
     fun folder(c: Context): String { val d = dir(c); if (d.isEmpty()) return if (Build.VERSION.SDK_INT >= 29 || may(c, Manifest.permission.WRITE_EXTERNAL_STORAGE)) "Movies / Talk Wi-Fi" else "Android / data / com.talkwifi / files / Movies"
         return try { val i = DocumentsContract.getTreeDocumentId(Uri.parse(d)); val a = i.substringBefore(':'); (if (a == "primary") Notifs.s("recMem") else if (':' in i) "SD " + a else a) + i.substringAfter(':', "").split('/').filter { it.isNotEmpty() }.joinToString("") { " / $it" } } catch (e: Exception) { "Movies / Talk Wi-Fi" } }
     fun may(c: Context, x: String) = ContextCompat.checkSelfPermission(c, x) == PackageManager.PERMISSION_GRANTED
-    fun state(c: Context): String = JSONObject().put("on", on).put("busy", busy).put("t", ms()).put("inner", inner).put("folder", folder(c)).put("last", last).put("err", err)
+    fun state(c: Context): String = JSONObject().put("on", on).put("busy", busy).put("t", ms()).put("inner", tape?.inner ?: inner).put("folder", folder(c)).put("last", last).put("err", err)
         .put("set", JSONObject().put("size", size(c)).put("pos", pos(c)).put("mic", mic(c)).put("ask", ask(c))).toString()
     /** Команда со страницы игры. */
     fun cmd(a: android.app.Activity, s: String) { val o = try { JSONObject(s) } catch (e: Exception) { return }; when (o.optString("c")) {
@@ -80,7 +80,7 @@ object ScreenRec {
     fun stop(why: String = "") {
         val x = tape ?: return; if (!on || busy) return; on = false; busy = true; if (why.isNotEmpty()) err = why; val sv = RecService.live
         Thread({ val r = try { x.finish() } catch (e: Throwable) { android.util.Log.w("talkwifi", "REC finish $e"); null }
-            main.post { tape = null; if (r != null) { last = r.first; lastUri = r.second } else if (err.isEmpty()) err = "write"; busy = false; tick++; sv?.let { s -> if (r != null) s.saved(r.first, r.second) else toast(s, Notifs.s("recBad")); s.bye() } } }, "rec-end").start()
+            main.post { tape?.let { inner = it.inner }; tape = null; if (r != null) { last = r.first; lastUri = r.second } else if (err.isEmpty()) err = "write"; busy = false; tick++; sv?.let { s -> if (r != null) s.saved(r.first, r.second) else toast(s, Notifs.s("recBad")); s.bye() } } }, "rec-end").start()
     }
     /** Свой голос из разговора: только пока собеседники его слышат. */
     fun mine(b: ByteBuffer, ch: Int, rate: Int, bytes: Int) { val x = tape ?: return; if (Core.state != "talk" || (if (Core.mode == "w") !Core.talking else Core.muted)) { x.quiet(); return }; x.mine.put(b, ch, rate, bytes); x.calls() }
@@ -109,7 +109,7 @@ class RecRing(private val ch: Int) {
 /** Одна запись: виртуальный экран → H.264, смесь звуков → AAC, вместе → MP4. */
 class Tape(private val ctx: Context, private val mp: MediaProjection, size: Int, pos: String, @Volatile var mode: String) {
     val mine = RecRing(1); val far = RecRing(1); private val inn = RecRing(2); private val own = RecRing(1); private val rad = RecRing(1)
-    private val out = RecOut(ctx); private var mux: MediaMuxer? = null; private var vc: MediaCodec? = null; private var ac: MediaCodec? = null; private var vd: VirtualDisplay? = null; private var play: AudioRecord? = null; private var voice: AudioRecord? = null
+    private val out = RecOut(ctx); private var mux: MediaMuxer? = null; private var vc: MediaCodec? = null; private var ac: MediaCodec? = null; private var vd: VirtualDisplay? = null; @Volatile private var play: AudioRecord? = null; private var voice: AudioRecord? = null
     private val th = ArrayList<Thread>(); @Volatile private var go = true; @Volatile private var fail = ""; private var base = 0L; private var vt = -1; private var at = -1; private var ran = false; private val wait = ArrayList<Triple<Boolean, ByteBuffer, MediaCodec.BufferInfo>>(); private var lv = -1L; private var la = -1L; @Volatile private var frames = 0
     @Volatile var inner = false; @Volatile private var callAt = 0L; private val main = Handler(Looper.getMainLooper())
     fun calls() { callAt = SystemClock.elapsedRealtime() }; fun quiet() { callAt = SystemClock.elapsedRealtime(); mine.clear() }
@@ -136,12 +136,17 @@ class Tape(private val ctx: Context, private val mp: MediaProjection, size: Int,
         mp.registerCallback(object : MediaProjection.Callback() { override fun onStop() { main.post { ScreenRec.stop() } } }, main)                // остановили из шторки, погас экран или начался показ собеседнику — сохраняем
         base = System.nanoTime(); vd = mp.createVirtualDisplay("rec", w0, h0, dm.densityDpi, DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, s, null, null)
         val micOk = ScreenRec.may(ctx, Manifest.permission.RECORD_AUDIO)
-        if (Build.VERSION.SDK_INT >= 29 && micOk) play = try { AudioRecord.Builder().setAudioPlaybackCaptureConfig(AudioPlaybackCaptureConfiguration.Builder(mp).addMatchingUsage(AudioAttributes.USAGE_MEDIA).addMatchingUsage(AudioAttributes.USAGE_GAME).addMatchingUsage(AudioAttributes.USAGE_UNKNOWN).build())
-            .setAudioFormat(AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT).setSampleRate(48000).setChannelMask(AudioFormat.CHANNEL_IN_STEREO).build()).setBufferSizeInBytes(48000 / 5 * 4).build().also { it.startRecording(); check(it.recordingState == AudioRecord.RECORDSTATE_RECORDING) } } catch (e: Throwable) { null }
-        inner = play != null; play?.let { r -> run("rec-in") { val b = ShortArray(960 * 2); while (go) { val n = r.read(b, 0, b.size); if (n < 0) break; if (n > 0) inn.put(b, n / 2, 2, 48000) } } }
+        if (Build.VERSION.SDK_INT >= 29 && micOk) { play = tap(); if (play != null) inner = true
+            run("rec-in") { val b = ShortArray(960 * 2); var k = 0      // звук игры Android иногда отдаёт не сразу: пробуем ещё, а не пишем тишину
+                while (go) { val r = play ?: if (k++ < 40) { Thread.sleep(300); tap()?.also { play = it; inner = true } } else null; if (r == null) { if (k >= 40) break; continue }
+                    val n = r.read(b, 0, b.size); if (n < 0) { if (!go) break; inner = false; play = null; try { r.release() } catch (e: Throwable) { }; continue }; if (n > 0) inn.put(b, n / 2, 2, 48000) } } }
         if (micOk) run("rec-mic") { while (go) { val need = mode == "all" || (mode == "talk" && !inner); if (need && voice == null) openMic() else if (!need && voice != null) closeMic(); val r = voice; if (r == null) Thread.sleep(200) else { val b = ShortArray(960); val n = r.read(b, 0, b.size); if (n < 0) { closeMic(); Thread.sleep(500) } else own.put(b, n, 1, 48000) } }; closeMic() }
         run("rec-aac") { sound() }; run("rec-avc") { picture() }
     }
+    /** Звук самой игры и программы, без микрофона. */
+    @androidx.annotation.RequiresApi(29) @SuppressLint("MissingPermission")
+    private fun tap(): AudioRecord? = try { AudioRecord.Builder().setAudioPlaybackCaptureConfig(AudioPlaybackCaptureConfiguration.Builder(mp).addMatchingUsage(AudioAttributes.USAGE_MEDIA).addMatchingUsage(AudioAttributes.USAGE_GAME).addMatchingUsage(AudioAttributes.USAGE_UNKNOWN).build())
+            .setAudioFormat(AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT).setSampleRate(48000).setChannelMask(AudioFormat.CHANNEL_IN_STEREO).build()).setBufferSizeInBytes(48000 / 5 * 4).build().also { it.startRecording(); check(it.recordingState == AudioRecord.RECORDSTATE_RECORDING) } } catch (e: Throwable) { android.util.Log.w("talkwifi", "REC in $e"); null }
     @SuppressLint("MissingPermission")
     private fun openMic() { voice = try { AudioRecord(MediaRecorder.AudioSource.MIC, 48000, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, maxOf(AudioRecord.getMinBufferSize(48000, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT), 19200)).also { it.startRecording(); check(it.recordingState == AudioRecord.RECORDSTATE_RECORDING) } } catch (e: Throwable) { Thread.sleep(500); null } }
     private fun closeMic() { val r = voice ?: return; voice = null; try { r.stop() } catch (e: Throwable) { }; r.release(); own.clear() }
