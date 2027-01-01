@@ -74,9 +74,12 @@ varying vec3 vP; varying vec3 vN; varying vec2 vU; varying vec3 vL; varying vec3
   const float ka = 0.35, kb = 0.6;
   #endif
   #if defined(LEAF) || defined(CAR)
-  m1 = m3 = vec4(0.5); m2.w = 0.5; cl = 0.0;
+  m1 = m3 = vec4(0.5); m2.w = 0.5; float cl0 = cl; cl = 0.0;
   #endif
   b += (m1.xy - 0.5) * ka + (m3.xy - 0.5) * kb * cl; vec3 N = normalize(X * b.x + Y * b.y + Ng * 0.85);
+  #ifdef CAR
+  { /* кузов: пыль снизу, капли ржавчины, сколы, блёстки краски */ vec4 a1 = texture2D(det, W * 1.3), a2 = texture2D(det, W * 5.1), a3 = texture2D(det, W * 0.21); float ds = smoothstep(0.95, 0.12, vP.z + (a1.w - 0.5) * 0.9); al = mix(al, vec3(0.20, 0.155, 0.10) * (0.7 + a2.z * 0.6), ds * (0.30 + 0.5 * a1.z)); float ch = smoothstep(0.655, 0.675, a1.z * 0.55 + a3.w * 0.45 + (a2.z - 0.5) * 0.12); al = mix(al, mix(vec3(0.20, 0.07, 0.022), vec3(0.34, 0.15, 0.05), a2.z), ch * 0.85); q.z = mix(q.z, 0.95, max(ch, ds * 0.5)); al *= 1.0 + (fract(sin(dot(floor(W * 900.0), vec2(12.9898, 78.233))) * 43758.5) - 0.5) * 0.14 * cl0; al *= 0.9 + 0.2 * a3.w; }
+  #endif
   al *= (0.74 + 0.52 * m2.w) * (1.0 + (m1.z - 0.5) * ka) * mix(1.0, 0.9 + 0.2 * m3.z, cl);
   if (band > 0.0) { float w = smoothstep(1.264, 1.256, vP.z + (m1.z - 0.5) * 0.02), l = smoothstep(0.018, 0.012, abs(vP.z - 1.26)); al = mix(al, al * vec3(0.30, 0.47, 0.42), w * band * tq.a); al *= 1.0 - l * 0.6 * band * tq.a; float a = 1.0 - 0.3 * exp(-vP.z * 6.0) - 0.2 * exp(-(3.0 - vP.z) * 5.0); al *= a; al *= mix(vec3(0.6, 0.55, 0.46), vec3(1.0), smoothstep(0.0, 0.5 + 0.8 * m2.w, vP.z + (m1.w - 0.5) * 0.7)); }
   float rg = clamp(q.z * gloss + (m1.z - 0.5) * 0.25, 0.05, 1.0), cav = (0.5 + 0.5 * q.w) * (1.0 - sink * 0.35), io = step(hb.x, vP.x) * step(vP.x, hb.z) * step(hb.y, vP.y) * step(vP.y, hb.w) * step(vP.z, 3.1), up = step(0.9, Ng.z), pd = 0.0;
@@ -94,7 +97,7 @@ varying vec3 vP; varying vec3 vN; varying vec2 vU; varying vec3 vL; varying vec3
   for (int i = 0; i < NP; i++) { if (ptC[i].w <= 0.0) continue; vec3 r = ptP[i] - vP; float ds = length(r); r /= ds; float k = 1.0 - ds / ptC[i].w; if (k <= 0.0) continue; k *= k; c += ptC[i].rgb * k * (al * (0.15 + 0.85 * max(dot(N, r), 0.0)) * cav + ks * pow(max(dot(N, normalize(V + r)), 0.0), sh) * 0.5); }
   /* зеркальность: что отражается, если луч ничего не найдёт */ vec3 Rf = reflect(-V, N), env = io > 0.5 ? vL * (0.1 + 0.16 * step(0.0, Rf.z)) + inC : skyR(Rf, rg * 7.0) * (Rf.z > 0.0 ? 1.0 : 0.3); float mr = pd * (0.06 + 0.86 * pow(1.0 - clamp(dot(Ng, V), 0.0, 1.0), 3.2)); mr = max(mr, up * (1.0 - rg) * (1.0 - rg) * 0.55 * fr); c = c * (1.0 - mr) + env * mr; c += env * (1.0 - rg) * (0.04 + 0.5 * fr) * (1.0 - up) * 0.35;
   #ifdef CAR
-  { float f5 = pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 4.0), a = (0.06 + 0.8 * f5) * (1.0 - rg) * (1.0 - rg); vec3 s = Rf.z > 0.0 ? skyR(Rf, rg * 5.0) : mix(skyR(vec3(Rf.xy, 0.0), 3.0) * 0.6, fogC * vec3(0.16, 0.17, 0.12), smoothstep(0.0, -0.25, Rf.z)); c = mix(c, s, a * clamp(dot(vL, vec3(0.6)) + 0.4, 0.0, 1.0)); }
+  { float f5 = pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 4.0), a = (0.06 + 0.8 * f5) * (1.0 - rg) * (1.0 - rg); vec3 s = Rf.z > 0.0 ? skyR(Rf, rg * 5.0) : mix(skyR(vec3(Rf.xy, 0.0), 3.0) * 0.6, fogC * vec3(0.16, 0.17, 0.12), smoothstep(0.0, -0.25, Rf.z)); c = mix(c, s, a * clamp(dot(vL, vec3(0.6)) + 0.4, 0.0, 1.0)); /* лак поверх краски */ float ct = smoothstep(0.80, 0.50, rg) * (0.045 + 0.70 * pow(1.0 - clamp(dot(Ng, V), 0.0, 1.0), 4.0)); vec3 Rc = reflect(-V, Ng); if (Rc.z > -0.05) c = c * (1.0 - ct) + skyR(Rc, 0.5) * ct; c += sunC * sunAt(vP + Ng * 0.03, rd) * pow(max(dot(Rc, sunD), 0.0), 700.0) * 5.0 * smoothstep(0.80, 0.50, rg); }
   #endif
   float ff = exp(-vZ * vZ * mix(fogK, inK, io)); c = mix(mix(fogC, inC, io), c, ff) + al * glow0;
   c = c * (1.0 + c * 0.16) / (1.0 + c); c = pow(max(c, vec3(0.0)), vec3(0.4545)); gl_FragColor = vec4(c, 1.0 - mr * ff); }`;
