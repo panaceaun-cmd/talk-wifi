@@ -578,8 +578,8 @@ val page = c.started && c.open == null                    // вкладки: в�
                     when (c.tab) {
                         0 -> { // ===== Рядом + группы =====
                             if (c.linkStep.isNotEmpty()) item { LinkSteps(t) }
-                            item { val xt = c.xferTick; val fs = c.files; if (fs != null) Column { c.xfers.filter { it.vm == null }.forEach { x -> FileBar(x, fs, t, xt, c.nameOf(x.addr)) { c.open = "c:" + x.addr } } } }
                             else if (c.directOn && c.directSt != "off") item { Text(c.directSay(t), Modifier.fillMaxWidth().padding(vertical = 4.dp), style = MaterialTheme.typography.bodyMedium) }
+                            if (c.xfers.any { it.vm == null }) item { val xt = c.xferTick; val fs = c.files; if (fs != null) Column { c.xfers.filter { it.vm == null }.forEach { x -> FileBar(x, fs, t, xt, c.nameOf(x.addr)) { c.open = "c:" + x.addr } } } }
                             if (probs.isNotEmpty() || nerr.isNotEmpty()) item { Column(Modifier.fillMaxWidth().card().padding(8.dp)) {
                                 Text("⚠️ " + t["d_title"]!!, style = MaterialTheme.typography.titleSmall)
                                 probs.forEach { p -> Row(verticalAlignment = Alignment.CenterVertically) {

@@ -49,6 +49,7 @@
           "to": "duel",
           "filter": [
             "arena.html",
+            "notices.txt",
             "arena.js",
             "foes.js",
             "spider.js",
