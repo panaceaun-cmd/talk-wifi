@@ -14,6 +14,8 @@ float hW(vec3 p){ return sin(p.x * 17.0 + p.y * 9.0) * sin(p.z * 17.0 - p.y * 9.
 /** Рукав: труба со складками, край темнее. */
 function sleeve() { const A = COARSE.s ? 9 : 30, L = COARSE.s ? 8 : 34, v = [], c = [], id = []; for (let i = 0; i <= L; i++) for (let j = 0; j <= A; j++) { const u = i / L, a = j / A * Math.PI * 2, z = 2.3 + 46 * u * u * 0.7 + 46 * u * 0.3, f = 0.22 * Math.sin(z * 1.15 + 1.6 * Math.sin(a + 0.6)) * Math.min(1, u * 5) * (1 - u * 0.4) + 0.1 * Math.sin(a * 5 + z * 0.7), r = (i === 0 ? 2.55 : 2.95 + 3.0 * u + (i < 3 ? 0.16 : 0)) + f; v.push(Math.cos(a) * r * 1.18, Math.sin(a) * r, i === 0 ? 3.2 : z); const k = i < 3 ? 0.6 : 1; c.push(0.04 * k, 0.049 * k, 0.03 * k, 1); } for (let i = 0; i < L; i++) for (let j = 0; j < A; j++) { const a = i * (A + 1) + j, b = a + A + 1; id.push(a, a + 1, b + 1, a, b + 1, b); } const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(v, 3)); g.setAttribute('color', new T.Float32BufferAttribute(c, 4)); g.setIndex(id); g.computeVertexNormals(); return g; }
 let mats = null, cuff = null;
+/** Сменился уровень графики: руки собираются заново. */
+export const freshHands = () => { geo = loading = mats = cuff = null; };
 /** side: 1 — правая, −1 — левая. */
 export class Hand extends T.Group {
   constructor(side = 1, pose = 'open') { super(); mats = mats || [weave({}), weave({ side: T.DoubleSide, roughness: 0.95 })]; cuff = cuff || sleeve(); this.name = 'hand'; this.pose = pose; this.box = new T.Group(); this.box.scale.x = side; this.mesh = new T.Mesh(geo[pose], mats[0]); this.arm = new T.Mesh(cuff, mats[1]); this.box.add(this.mesh, this.arm); this.add(this.box); this.side = side; }
