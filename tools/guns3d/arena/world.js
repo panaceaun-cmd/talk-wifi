@@ -27,11 +27,11 @@ const FS = `uniform sampler2D map; uniform sampler2D dat; uniform vec3 fogC; uni
 uniform vec3 flP[NF]; uniform vec3 flD[NF]; uniform vec4 flC[NF]; uniform vec3 ptP[NP]; uniform vec4 ptC[NP];
 varying vec3 vP; varying vec3 vN; varying vec2 vU; varying vec3 vL; varying vec3 vD; varying float vZ;
 void main(){
-  vec4 tq = texture2D(map, vU);
+  vec4 tq = texture2D(map, vU, -0.7);
   #ifdef LEAF
   if (tq.a < 0.5) discard;
   #endif
-  vec3 al = tq.rgb * tint; vec4 q = texture2D(dat, vU); vec3 Ng = normalize(vN);
+  vec3 al = tq.rgb * tint; vec4 q = texture2D(dat, vU, -0.5); vec3 Ng = normalize(vN);
   #if QL > 0
   vec3 X = abs(Ng.z) > 0.5 ? vec3(1.0, 0.0, 0.0) : normalize(vec3(-Ng.y, Ng.x, 0.0)), Y = abs(Ng.z) > 0.5 ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0); vec2 b = q.xy * 2.0 - 1.0; vec3 N = normalize(X * b.x + Y * b.y + Ng);
   #else
@@ -110,11 +110,11 @@ void main(){ vP = position; vN = normal; vU = uv; vec3 vL = lit * lit * 3.6, L =
 const FS0 = `uniform sampler2D map; uniform vec3 tint; uniform float band; uniform vec3 flP[NF]; uniform vec3 flD[NF]; uniform vec4 flC[NF]; uniform vec3 ptP[NP]; uniform vec4 ptC[NP];
 varying vec3 vP; varying vec3 vN; varying vec2 vU; varying vec3 vC; varying vec4 vF; varying float vA;
 void main(){
-  vec4 tq = texture2D(map, vU);
+  vec4 tq = texture2D(map, vU, -0.7);
   #ifdef LEAF
   if (tq.a < 0.5) discard;
   #endif
-  vec3 al = tq.rgb; if (band > 0.0) { al *= vP.z < 1.26 ? vec3(0.36, 0.5, 0.45) : vec3(1.0); al *= vA; } vec3 c = al * vC;
+  vec3 al = tq.rgb; if (band > 0.0) { al *= vP.z < 1.26 ? mix(vec3(1.0), vec3(0.36, 0.5, 0.45), tq.a) : vec3(1.0); al *= vA; } vec3 c = al * vC;
   if (flC[0].x + flC[1].x + flC[2].x > 0.0) for (int i = 0; i < NF; i++) { if (flC[i].x <= 0.0) continue; vec3 r = vP - flP[i]; float ds = length(r); r /= ds; float ca = dot(r, flD[i]), k = smoothstep(flC[i].z, flC[i].w, ca) * 0.8 + smoothstep(0.9, 1.0, ca) * 0.35; k *= flC[i].x / (1.0 + ds * ds * 0.055) * (1.0 - smoothstep(flC[i].y, flC[i].y + 1.6, ds)); c += vec3(1.0, 0.95, 0.84) * al * k * max(dot(vN, -r), 0.0); }
   if (ptC[0].w + ptC[1].w + ptC[2].w > 0.0) for (int i = 0; i < NP; i++) { if (ptC[i].w <= 0.0) continue; vec3 r = ptP[i] - vP; float ds = length(r), k = 1.0 - ds / ptC[i].w; if (k <= 0.0) continue; c += ptC[i].rgb * k * k * al * (0.25 + 0.75 * max(dot(vN, r / ds), 0.0)); }
   c = mix(vF.rgb, c, vF.a); c = c * (1.0 + c * 0.16) / (1.0 + c); vec3 q = sqrt(c); gl_FragColor = vec4(q * 1.12 - c * 0.12, 1.0); }`;
@@ -132,7 +132,7 @@ export class World {
   /** Свет в точке: цвет и главное направление. */
   light(p, n, soft, leaf) { let r = 0.012, g = 0.014, b = 0.018, X = 0, Y = 0, Zz = 0; const by = []; for (const l of this.z.lamps) { if (l.off) continue; const dx = l.x - p[0], dy = l.y - p[1], dz = l.z - 0.25 - p[2], d2 = dx * dx + dy * dy + dz * dz; if (d2 > (l.pole ? 190 : 90)) continue; const d = Math.sqrt(d2) || 0.01, nl = (dx * n[0] + dy * n[1] + dz * n[2]) / d; const a = l.p / (1.1 + d2 * 0.55) * (l.pole ? 1 - sm(110, 190, d2) : 1 - sm(55, 90, d2)); if (a < 0.01) continue; const o = [p[0] + n[0] * 0.04, p[1] + n[1] * 0.04, p[2] + n[2] * 0.04], v = [dx / d, dy / d, dz / d]; let see = this.z.ray(o, v, d).t >= d - 0.3 ? 1 : 0; if (soft && d > 1) { const s = this.z.ray(o, [v[0] - v[1] * 0.12, v[1] + v[0] * 0.12, v[2]], d).t >= d - 0.4 ? 1 : 0, q = this.z.ray(o, [v[0] + v[1] * 0.12, v[1] - v[0] * 0.12, v[2]], d).t >= d - 0.4 ? 1 : 0; see = (see + s + q) / 3; } if (!see) continue; const k = a * see * (Math.max(0, nl) * 0.82 + 0.2); r += l.c[0] * k; g += l.c[1] * k; b += l.c[2] * k; if (k > 0.004) by.push(l.i, l.c[0] * k, l.c[1] * k, l.c[2] * k); const w = a * see * Math.max(0.05, nl); X += v[0] * w; Y += v[1] * w; Zz += v[2] * w; } { const q = this.heaven(p, n, [p[0] + n[0] * 0.05, p[1] + n[1] * 0.05, p[2] + n[2] * 0.05], leaf); r += q.c[0]; g += q.c[1]; b += q.c[2]; X += q.v[0]; Y += q.v[1]; Zz += q.v[2]; } const m = Math.hypot(X, Y, Zz); return { by, c: [r, g, b], d: m > 1e-4 ? [X / m, Y / m, Zz / m] : n }; }
   async build(note = () => {}) {
-    if (CINE.bake && !World.CW) World.CW = await CINE.bake.walls(() => note(0.05), CINE.on); if (CINE.on) { CINE.ground = World.CW.mask; CINE.groundT = World.CW.ground; CINE.barkT = World.CW.bark.map; } const z = this.z, ql = this.ql, N = CINE.bake ? 256 : ql >= 2 ? 512 : 256, tx = World.tex(N, CINE.on ? 16 : ql >= 2 ? 8 : ql ? 4 : 1), CH = 5; let buf = {}, cnt = 0, cur = -1; this.faces = []; this.arts = []; await note(0.1);
+    if (CINE.bake && !World.CW) World.CW = await CINE.bake.walls(() => note(0.05), CINE.on, !this.ql); if (CINE.on) { CINE.ground = World.CW.mask; CINE.groundT = World.CW.ground; CINE.barkT = World.CW.bark.map; } const z = this.z, ql = this.ql, N = CINE.bake ? 256 : ql >= 2 ? 512 : 256, tx = World.tex(N, CINE.on ? 16 : ql >= 2 ? 8 : ql ? 4 : 1), CH = 5; let buf = {}, cnt = 0, cur = -1; this.faces = []; this.arts = []; await note(0.1);
     const key = (k, x, y, h = 0) => { const o = h > H + 0.01 || z.out[z.cell(x, y)] ? 1 : 0, n = o ? 9 : CH; return k + '|' + Math.floor(x / C / n) + '|' + Math.floor(y / C / n) + '|' + o; }, /* улица и дом — отдельные куски: невидимое не рисуется */ B = (k) => buf[k] = buf[k] || { p: [], n: [], u: [], l: [], d: [], i: [], by: {} }; z.lamps.forEach((l, i) => { l.i = i; l.off = false; });
     /* свет точки: сумма и вклад каждой лампы — лампу можно разбить */ const lit = (q, L, k = 1) => { const j = q.l.length / 3; q.l.push(L.c[0] * k, L.c[1] * k, L.c[2] * k); q.d.push(...L.d); for (let e = 0; e < L.by.length; e += 4) { const o = q.by[L.by[e]] = q.by[L.by[e]] || { i: [], c: [] }; o.i.push(j); o.c.push(L.by[e + 1] * k, L.by[e + 2] * k, L.by[e + 3] * k); } };
     const ao = (x, y) => { let m = 9; for (const s of z.near(x, y)) if (s.k !== 'lint' && s.k !== 'slab' && s.k !== 'glass' && s.k !== 'door' && !s.ghost && s.z0 < 1) m = Math.min(m, Math.hypot(Math.max(s.x0 - x, 0, x - s.x1), Math.max(s.y0 - y, 0, y - s.y1))); return 1 - 0.5 * Math.exp(-m / 0.22); };
