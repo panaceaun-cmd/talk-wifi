@@ -1,18 +1,18 @@
 /* Все монстры «Штурма», кроме зомби, монстра и громилы (они — в sim.mjs): жабы, пауки на полу и на потолке, летучие мыши, черви, многоножки, плакальщицы, горящие черепа; боссы — паучиха и птеродактиль.
    Без графики, считает хозяин. Тела и суставы — beasts.js и spider.js, рисует wild3d.js. */
-import { C, G, H } from './map.mjs';
+import { C, G, H } from './map.mjs'; import { BIG, bigStep, bornBig } from './giants.mjs';
 /** hp, v — скорость, h и r — тело для попаданий, bite — урон, t — длительность удара, reach — с какого расстояния, xp. */
 export const WILD = {
   toad: { hp: 60, v: 3.1, h: 0.55, r: 0.3, bite: 9, t: 0.6, reach: 1.3, xp: 15 }, crawl: { hp: 40, v: 2.1, h: 0.42, r: 0.32, bite: 7, t: 0.6, reach: 1.1, xp: 12 }, bat: { hp: 30, v: 3.6, h: 0.42, r: 0.34, bite: 5, t: 0.7, reach: 0.75, xp: 15, fly: 1 }, worm: { hp: 110, v: 0, h: 1.75, r: 0.26, bite: 12, t: 0.9, reach: 1.7, xp: 22 }, centi: { hp: 70, v: 2.8, h: 0.32, r: 0.4, bite: 8, t: 0.7, reach: 1.05, xp: 18 }, ghost: { hp: 80, v: 2.7, h: 1.75, r: 0.3, bite: 12, t: 1.0, reach: 1.25, xp: 25 }, skull: { hp: 35, v: 3.2, h: 0.46, r: 0.26, bite: 0, t: 0.8, reach: 0.8, xp: 15, fly: 1 },
-  spider: { hp: 900, v: 2.5, h: 0.95, r: 0.62, bite: 18, t: 0.9, reach: 1.6, xp: 200, boss: 1 }, ptero: { hp: 760, v: 3.4, h: 0.8, r: 0.55, bite: 14, t: 1.0, reach: 1.1, xp: 200, boss: 1, fly: 1 } };
-export const NAMES = { zombie: 'Зомби', monster: 'Монстр', brute: 'Громила', toad: 'Жаба', crawl: 'Паук', bat: 'Летучая мышь', worm: 'Червь', centi: 'Многоножка', ghost: 'Плакальщица', skull: 'Горящий череп', spider: 'Паучиха', ptero: 'Птеродактиль' };
-export const BOSS = ['brute', 'spider', 'ptero'];
+  spider: { hp: 900, v: 2.5, h: 0.95, r: 0.62, bite: 18, t: 0.9, reach: 1.6, xp: 200, boss: 1 }, ptero: { hp: 760, v: 3.4, h: 0.8, r: 0.55, bite: 14, t: 1.0, reach: 1.1, xp: 200, boss: 1, fly: 1 }, ...BIG };
+export const NAMES = { zombie: 'Зомби', monster: 'Монстр', brute: 'Громила', toad: 'Жаба', crawl: 'Паук', bat: 'Летучая мышь', worm: 'Червь', centi: 'Многоножка', ghost: 'Плакальщица', skull: 'Горящий череп', spider: 'Паучиха', ptero: 'Птеродактиль', dragon: 'Дракон', rhino: 'Носорог' };
+export const BOSS = ['brute', 'spider', 'ptero', 'dragon', 'rhino'];
 const MIX = [['zombie', 5, 1], ['monster', 4, 1], ['toad', 3, 1], ['crawl', 4, 2], ['bat', 3, 2], ['centi', 2, 3], ['worm', 3, 4], ['ghost', 2, 6], ['skull', 2, 8]], hyp = Math.hypot, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 /** Кто выйдет: чем выше уровень, тем шире набор. */
 export function who(rand, level = 99) { const l = MIX.filter((q) => level >= q[2]); let n = rand() * l.reduce((a, q) => a + q[1], 0); for (const q of l) if ((n -= q[1]) < 0) return q[0]; return 'zombie'; }
 const ROOF = H - 0.42;
 /** Место рождения и начальное состояние. */
-export function born(g, m) { m.next = g.T + 1.5; if (m.k === 'crawl') { m.roof = g.rand() < 0.5 && !g.maze.out[g.maze.cell(m.x, m.y)]; m.z = m.roof ? ROOF : 0; } else if (WILD[m.k].fly) { m.z = 1.7; m.dur = 0.8; } else if (m.k === 'worm') { const p = near(g, m); if (p) under(g, m, p); else m.sink = g.T + 9; } }
+export function born(g, m) { if (BIG[m.k]) { bornBig(g, m); return; } m.next = g.T + 1.5; if (m.k === 'crawl') { m.roof = g.rand() < 0.5 && !g.maze.out[g.maze.cell(m.x, m.y)]; m.z = m.roof ? ROOF : 0; } else if (WILD[m.k].fly) { m.z = 1.7; m.dur = 0.8; } else if (m.k === 'worm') { const p = near(g, m); if (p) under(g, m, p); else m.sink = g.T + 9; } }
 const near = (g, m) => { let b = null, w = 1e9; for (const p of g.P.values()) { if (p.dead) continue; const d = hyp(p.x - m.x, p.y - m.y); if (d < w) { w = d; b = p; } } return b; };
 /** Червь выходит рядом с игроком: из-под пола или из мебели. */
 function under(g, m, p) { const Z = g.maze; if (g.rand() < 0.45) { const l = Z.P.filter((o) => o.h < 1.2 && hyp(o.x - p.x, o.y - p.y) < 3.4 && hyp(o.x - p.x, o.y - p.y) > 0.9 && Z.sees([p.x, p.y, 1.4], [o.x, o.y, o.h + 0.2], true)); if (l.length) { const o = l[Math.floor(g.rand() * l.length)]; m.x = o.x; m.y = o.y; m.z = o.h - 0.04; m.sink = g.T + 7; return true; } }
@@ -22,6 +22,7 @@ const lint = (Z, m) => Z.near(m.x, m.y).some((s) => (s.k === 'lint' || s.k === '
 function glide(g, m, dt, tz, k = 3) { const z = m.z; m.vz = G * dt; g.maze.move(m, dt); m.z = z + (tz - z) * Math.min(1, dt * k); }
 /** Один шаг. p — цель, d — расстояние по полу, u — доля текущего состояния. true — общий код (ходьба по проходам и укус) делать не нужно. */
 export function live(g, m, dt, p, d, u) {
+  if (BIG[m.k]) return bigStep(g, m, dt, p, d, u);
   const F = WILD[m.k], T = g.T, Z = g.maze, go = (s, t) => g.go(m, s, t), sees = () => Z.sees([m.x, m.y, clamp(m.z + F.h * 0.6, 0.2, 6)], [p.x, p.y, p.z + 1.1], true), face = (q) => { m.yaw += wrap(Math.atan2(p.x - m.x, p.y - m.y) - m.yaw) * Math.min(1, dt * q); }, steer = (v, wob = 0) => { if (!m.way || T > m.wt) { m.way = Z.toward(m.x, m.y, p.x, p.y); m.wt = T + 0.14; } const a = Math.atan2(m.way[0] - m.x, m.way[1] - m.y) + wob; m.yaw += wrap(a - m.yaw) * Math.min(1, dt * 7); const q = v * Math.max(0.25, Math.cos(wrap(a - m.yaw))); m.vx = Math.sin(m.yaw) * q; m.vy = Math.cos(m.yaw) * q; };
   if (m.k === 'worm') { if (m.s === 'hide') { if (u >= 1) { if (under(g, m, p)) go('rise', 1.3); else go('hide', 0.8); } return true; } if (m.s === 'sink') { if (u >= 1) go('hide', 1 + g.rand() * 1.4); return true; } if (m.s === 'walk') { face(4); if (T > m.sink || d > 5) go('sink', 0.8); else if (d < F.reach && T > m.next && sees()) { go('bite', F.t); m.next = T + 1.6; } return true; } return m.s !== 'bite'; }
   if (F.fly) {
