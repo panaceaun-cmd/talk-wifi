@@ -1,0 +1,4 @@
+k	8	1
+k	8	0
+a	taskmgr
+f
