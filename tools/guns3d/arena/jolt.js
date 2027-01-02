@@ -1,9 +1,9 @@
 /* Отдача от попаданий: тело дёргается туда, куда летела пуля, голова — сильнее всего. Пружины: рывок за доли секунды, возврат плавный. Правил игры не меняет. */
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), hyp = Math.hypot;
 /** Сила толчка: винтовочная пуля — 1. */
-export const PUSH = { pistol: 0.75, revolver: 1.15, flint: 1.2, bow: 0.8, rifle: 1, ak: 1.15, ppsh: 0.8, pkm: 1.3, sniper: 1.6, heavy: 2, knife: 0.8, paint: 0.45, hand: 1.9, gl: 1.9, rocket: 2.3, car: 2.3, mine: 1.9, skull: 1.3, zombie: 0.8, monster: 1.3, brute: 1.6 };
+export const PUSH = { pistol: 0.75, revolver: 1.15, flint: 1.2, bow: 0.8, rifle: 1, ak: 1.15, ppsh: 0.8, pkm: 1.3, sniper: 1.6, heavy: 2, knife: 0.8, paint: 0.45, hand: 1.9, gl: 1.9, rocket: 2.3, car: 2.3, box: 2.3, mine: 1.9, skull: 1.3, zombie: 0.8, monster: 1.3, brute: 1.6 };
 /** Огонь жжёт, но не толкает. */
-export const SOFT = { flame: 1, fire: 1, fall: 1 };
+export const SOFT = { flame: 1, fire: 1, pyre: 1, fall: 1 };
 /** Пружина: x — отклонение, v — скорость, w — жёсткость, z — затухание. Устойчива при любом шаге. */
 const go = (o, i, w, z, dt, top) => { for (let t = dt; t > 1e-4; t -= 0.01) { const h = Math.min(t, 0.01); o.v[i] += (-w * w * o.x[i] - 2 * z * w * o.v[i]) * h; o.x[i] += o.v[i] * h; } if (Math.abs(o.x[i]) > top) { o.x[i] = Math.sign(o.x[i]) * top; o.v[i] *= 0.3; } };
 /** Тело: 0–2 голова (назад, вправо, поворот), 3–5 туловище, 6–7 сдвиг (вправо, вперёд), 8 — присел от удара в ноги. */

@@ -4,7 +4,7 @@ import * as T from 'three'; import { H } from './map.mjs';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export const NL = 8, NCAP = 20;
 /** Общие данные для всех шейдеров этого уровня. step — ступень: 2 всё, 1 без самых дорогих проверок, 0 самое нужное. */
-export const CINE = { on: false, step: 2, U: null, world: null };
+export const CINE = { on: false, /* «Самая быстрая»: всё лишнее выключено */ eco: false, step: 2, U: null, world: null };
 const arr = (n, f) => Array.from({ length: n }, f);
 export function cineUniforms() { return CINE.U = CINE.U || { sunS: { value: null }, sunY: { value: null }, sunM: { value: new T.Matrix4() }, sunN: { value: new T.Matrix4() }, sunD: { value: new T.Vector3(0, 0, 1) }, sunC: { value: new T.Vector3() }, tm: { value: 0 }, det: { value: detail() }, lpP: { value: arr(NL, () => new T.Vector4()) }, lpC: { value: arr(NL, () => new T.Vector3()) }, cpA: { value: arr(NCAP, () => new T.Vector4()) }, cpB: { value: arr(NCAP, () => new T.Vector3()) }, cpN: { value: 0 }, skyC: { value: new T.Vector3() }, horC: { value: new T.Vector3() }, skyT: { value: null } }; }
 /** Мелкое зерно, одно на все поверхности: наклон (xy), высота мелкая и крупная. Без швов. */
