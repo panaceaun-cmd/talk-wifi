@@ -10,7 +10,7 @@ import { Arms } from './arms3d.js';
 import { Spider } from './spider3d.js';
 import { Brute, Centi, generator, Ghost, loot, Skull, Toad, Wing, Worm } from './beasts3d.js';
 import { pkm, ppsh } from './models4.js';
-import { ak, flame } from './models5.js';
+import { ak, flame } from './models5.js'; import { reddot, scope2, SEAT } from './models7.js';
 import { cover, Foe, GRIP, loadFoe } from './foes3d.js'; import { dread } from './horror3d.js';
 
 const ease = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t)), mix = (a, b, k) => a + (b - a) * k;
@@ -29,7 +29,8 @@ class View {
   gun(k) {
     if (this.g[k]) return this.g[k]; const g = MAKE[k](this.m), u = g.userData; if (u.stock) u.stock.visible = false; g.rotation.order = 'YXZ'; this.g[k] = g; this.home[k] = u.mag.position.clone(); this.s.add(g); if (['pistol', 'rifle', 'sniper', 'ppsh', 'ak'].includes(k)) { const L = k === 'sniper' ? 17 : 13, R = k === 'sniper' ? 2 : 1.75, c = u.sil = new T.Mesh(new T.CylinderGeometry(R, R, L, 24).rotateX(Math.PI / 2), new T.MeshStandardMaterial({ color: 0x17191c, roughness: 0.55, metalness: 0.7 })), e = new T.Mesh(new T.CylinderGeometry(R * 0.36, R * 0.36, 0.2, 16).rotateX(Math.PI / 2), new T.MeshBasicMaterial({ color: 0 })); e.position.z = -L / 2 - 0.02; c.add(e); for (const z of [-0.36, 0.36]) { const q = new T.Mesh(new T.TorusGeometry(R, 0.14, 6, 24), c.material); q.position.z = z * L; c.add(q); } c.position.set(0, 0, u.muzzle - L / 2 + 1.5); c.visible = false; g.add(c); u.silL = L - 1.5; } if (k === 'rifle' || k === 'ak') { u.gl = under(this.m); if (k === 'ak') u.gl.position.set(0, -0.8, -5); u.gl.visible = false; g.add(u.gl); }
     if (u.brass) for (let i = 0; i < (k === 'rifle' ? 6 : k === 'ppsh' || k === 'pkm' || k === 'ak' ? 8 : k === 'sniper' ? 3 : 2); i++) { const o = round(this.m, ...u.brass); o.visible = false; o.userData = { k, t: 9 }; this.s.add(o); this.shells.push(o); }
-    this.r.compile(this.s, this.c); g.visible = false; return g;
+    if (SEAT[k]) { const [y, z, S = 1] = SEAT[k]; u.opt = [null, reddot(this.m), scope2(this.m)]; for (const o of u.opt) if (o) { o.scale.setScalar(S); o.userData.y *= S; o.position.set(0, y, z); g.add(o); } }
+    this.r.compile(this.s, this.c); g.visible = false; if (u.opt) for (const o of u.opt) if (o) o.visible = false; return g;
   }
   /* то, что берёт левая рука */
   shell() { return shell40(this.m); }
@@ -40,7 +41,7 @@ class View {
       Раньше здесь была g.clone(): three.js при копировании переводит userData в текст вместе со всеми сетками и текстурами, и появление солдата останавливало игру на секунды. */
   worldGun(k) {
     const L = this.wg = this.wg || {}; if (!L[k]) { const g = this.gun(k), u = g.userData, inv = new T.Matrix4(), P = [], N = [], C = [], p = new T.Vector3(), nm = new T.Matrix3(), m = new T.Matrix4(); g.updateMatrixWorld(true); inv.copy(g.matrixWorld).invert();
-      const avg = (q) => { if (q.userData.avg) return q.userData.avg; const d = q.map && q.map.image && q.map.image.data, c = q.color.clone(); if (d) { let r = 0, e = 0, b = 0, n = 0; for (let i = 0; i < d.length; i += 4 * 97) { r += d[i]; e += d[i + 1]; b += d[i + 2]; n++; } c.multiply(new T.Color().setRGB(r / n / 255, e / n / 255, b / n / 255, T.SRGBColorSpace)); } return q.userData.avg = c; }, skip = new Set([u.sil, u.gl]);
+      const avg = (q) => { if (q.userData.avg) return q.userData.avg; const d = q.map && q.map.image && q.map.image.data, c = q.color.clone(); if (d) { let r = 0, e = 0, b = 0, n = 0; for (let i = 0; i < d.length; i += 4 * 97) { r += d[i]; e += d[i + 1]; b += d[i + 2]; n++; } c.multiply(new T.Color().setRGB(r / n / 255, e / n / 255, b / n / 255, T.SRGBColorSpace)); } return q.userData.avg = c; }, skip = new Set([u.sil, u.gl, ...(u.opt || [])]);
       const go = (o) => { if (skip.has(o) || o.name === 'hand') return; const a = o.geometry && o.geometry.attributes, q = o.material; if (a && a.position && !q.transparent) { const c = avg(q), ix = o.geometry.index, n = ix ? ix.count : a.position.count; m.multiplyMatrices(inv, o.matrixWorld); nm.getNormalMatrix(m); for (let i = 0; i < n; i++) { const j = ix ? ix.getX(i) : i; p.fromBufferAttribute(a.position, j).applyMatrix4(m); P.push(p.x, p.y, p.z); p.fromBufferAttribute(a.normal, j).applyMatrix3(nm).normalize(); N.push(p.x, p.y, p.z); C.push(c.r * (a.color ? a.color.getX(j) : 1), c.g * (a.color ? a.color.getY(j) : 1), c.b * (a.color ? a.color.getZ(j) : 1)); } } o.children.forEach(go); }; go(g);
       const x = new T.BufferGeometry(); x.setAttribute('position', new T.Float32BufferAttribute(P, 3)); x.setAttribute('normal', new T.Float32BufferAttribute(N, 3)); x.setAttribute('color', new T.Float32BufferAttribute(C, 3)); L[k] = x; }
     const o = new T.Mesh(L[k], this.wgm = this.wgm || new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.48, metalness: 0.55 })); o.frustumCulled = false; const g = new T.Group(); g.add(o); return g;
@@ -105,7 +106,7 @@ class View {
     const e = s.now - (this.at || -1e9), kick = e < 30 ? e / 30 : Math.exp(-(e - 30) / fade), t = s.reload; let dip = (t < 0 ? 0 : ease(t / 0.14) * (1 - ease((t - 0.86) / 0.14))) + ((k === 'rifle' || k === 'ak') && t < 0 ? ease(((s.now - s.glAt) / 1000 - 0.12) / 0.3) * (1 - ease(((s.now - s.glAt) / 1000 - 1.1) / 0.3)) * 0.8 : 0); const sway = 1 - a * 0.85, T0 = s.now / 1000;
     // поза: дыхание, отдача, наклон при перезарядке, уход вниз при смене оружия
     if (this.dipTo !== undefined) dip = this.dipTo;                                    // съёмка готовых картинок (shots/hands.js)
-    const H = P.hip, A = [P.aim[0], P.aim[1] - u.sight, P.aim[2]], bx = Math.sin(T0 * 1.1) * 0.12 * sway, by = Math.sin(T0 * 2.2) * 0.1 * sway;
+    const H = P.hip, op = u.opt && u.opt[Math.min(2, s.arms && s.arms.sight ? s.arms.sight(k) : 0)], A = [P.aim[0], P.aim[1] - (op ? op.position.y + op.userData.y : u.sight), P.aim[2]]; if (u.opt) { for (const o of u.opt) if (o) o.visible = o === op; if (u.frame) u.frame.visible = !op; if (op && op.userData.dot) op.userData.dot.visible = a > 0.35; } const bx = Math.sin(T0 * 1.1) * 0.12 * sway, by = Math.sin(T0 * 2.2) * 0.1 * sway;
     const narrow = Math.min(1, this.w / this.h / 1.75); x.position.set(mix(H[0] * narrow, A[0], a) + bx - dip * 2.4 + kick * this.roll * 0.4, mix(H[1], A[1], a) + by + dip * (LIFT[k] === undefined ? 5 : LIFT[k]) - s.drop * 24 + kick * 0.35 * heavy, mix(H[2], A[2], a) + kick * 2.6 * heavy - dip * 2);
     x.rotation.set(mix(H[3], 0, a) + kick * mix(0.15, 0.06, a) * heavy + dip * 0.34 - s.drop * 0.9, mix(H[4], 0, a) + kick * this.roll * 0.03 + dip * 0.25, mix(H[5], 0, a) + kick * this.roll * 0.06 - dip * 0.55 + s.drop * 0.25);
     // затвор: откат от выстрела, задержка на пустом магазине, взвод в конце перезарядки

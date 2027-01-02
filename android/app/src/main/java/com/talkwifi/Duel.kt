@@ -107,7 +107,7 @@ class Duel(private val c: Core) {
     /** Разговор закончился — игра тоже. */
     fun over() { called = null; setup = false; outs.clear(); inp = null; if (live != null) gone("duEnd") }
     companion object {
-        const val RULES = 10
+        const val RULES = 11
         /** Оружие и обычный запас патронов; параметры — в assets/duel/arms.js. */
         val ARMS = linkedMapOf("pistol" to 48, "rifle" to 120, "sniper" to 30, "heavy" to 10, "flint" to 5)
         /** Открывается за опыт из «Прохождения»; цены — те же, что в arms.js и campaign.js. gl — гранаты к подствольнику, shield — щит, torch — фонарик (в дуэли фонарик и нож есть всегда). */

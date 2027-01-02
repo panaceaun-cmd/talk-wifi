@@ -82,6 +82,8 @@ class DuelActivity : ComponentActivity() {
         @JavascriptInterface fun friends(): String { if (Core.locked) return "[]"; val l = try { Core.gameFriends() } catch (e: Exception) { emptyList() }; known = l.map { it.first }.toSet(); return org.json.JSONArray(l.map { JSONObject().put("k", it.first).put("n", it.second) }).toString() }
         @JavascriptInterface fun card(url: String, k: String): Boolean { if (url.length > 6_000_000 || !url.startsWith("data:image/jpeg;base64,") || k.isNotEmpty() && k !in known) return false; val b = try { android.util.Base64.decode(url.substringAfter(','), android.util.Base64.DEFAULT) } catch (e: Exception) { return false }
             runOnUiThread { val u = Core.gameCard(b, k); if (u != null && k.isEmpty()) try { startActivity(android.content.Intent.createChooser(android.content.Intent(android.content.Intent.ACTION_SEND).setType("image/jpeg").putExtra(android.content.Intent.EXTRA_STREAM, u).addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION), null).apply { clipData = android.content.ClipData.newRawUri("", u) }) } catch (e: Exception) { } }; return true }
+        /** «Поделиться» в меню паузы дуэли: готовый текст со ссылкой — в любую программу. */
+        @JavascriptInterface fun shareText(t: String) { if (t.length > 500) return; runOnUiThread { try { startActivity(android.content.Intent.createChooser(android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, t), null)) } catch (e: Exception) { } } }
         /* Камера телефона с настоящим зумом: см. DuelCam. */
         @JavascriptInterface fun cam() { runOnUiThread { camUsed = true; eye?.start() } }
         @JavascriptInterface fun camState(): Int = eye?.state ?: -1

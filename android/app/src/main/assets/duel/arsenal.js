@@ -2,7 +2,7 @@
 /* Арсенал «AR Дуэли»: оружие с разными параметрами (arms.js), запас патронов, ручная перезарядка, оптика с зумом камеры, граната, звуки, виды прицела.
    Подменяет функции игры (index.html), сама игра владельца не меняется. Набор приходит от приглашающего: {w:{оружие:патроны, −1 — без счёта}, n:гранат, s:прицел, r:комната в метрах, 0 — без стен, h:жизнь в процентах, g:гранат к подствольнику, sh:щит}. */
 (() => {
-  const RULES = 27, HEAD = 100, PIERCE = {sniper:1, heavy:1, rocket:1}, EYE = 1.4, NR = .05, LIMIT = 7;                          // RULES — номер правил: у обоих должен совпадать
+  const RULES = 28, HEAD = 100, PIERCE = {sniper:1, heavy:1, rocket:1}, EYE = 1.4, NR = .05, LIMIT = 7;                          // RULES — номер правил: у обоих должен совпадать
   for(const k in GUNS) delete GUNS[k]; Object.assign(GUNS, window.ARMS);
   const DEF = {w:{pistol:48, rifle:120, sniper:15, heavy:10, flint:5}, n:3, s:'ring', r:6, h:100, g:0, sh:0};
   const GLG = k => k === 'rifle' || k === 'ak'; let FC = 0, cfg = DEF, res = {}, left = 0, css = 1, zoom = 4, nadeAt = -1e9, nades = [], booms = [], puffs = [], nadeId = 0, warnAt = -1e9, glLeft = 0, glAt = -1e9, glSt = 0, glRel = -1e9, glNext = 0, shield = false, shieldAt = -1e9, swingAt = -1e9, tipAt = -1e9, tip = '', dryMe = false, dryFoe = false, settle = 0;
@@ -82,6 +82,8 @@
   /* улучшения из «Прохождения»: own — купленное («rifle.m1» — магазин, «.r1» — перезарядка, «.s» — глушитель) */
   const BASE = {}; A.tune = own => { for(const k in GUNS){ const G = GUNS[k], b = BASE[k] = BASE[k] || {mag:G.mag, reload:G.reload}, n = c => own.includes(k + '.' + c + '2') ? 2 : own.includes(k + '.' + c + '1') ? 1 : 0; G.mag = Math.round(b.mag*(1 + .25*n('m'))); G.fast = 1 - .15*n('r'); G.reload = Math.round(b.reload*G.fast); G.sil = own.includes(k + '.s'); } };
   A.refill = () => { for(const k of A.kit) if(!GUNS[k].melee && res[k] !== Infinity) res[k] += Math.max(GUNS[k].mag > 1 ? GUNS[k].mag : 2, 1); if(cfg.n) left = Math.min(20, left + 1); if(cfg.g) glLeft = Math.min(30, glLeft + 1); hud(); };
+  /* другое снаряжение посреди боя: патроны уже бывшего в руках оружия, жизнь и гранаты остаются прежними */
+  const bag = {a:{}, r:{}, n:null, g:null}; A.rekit = c => { const h = [meHp, foeHp, shield], was = JSON.stringify(cfg); for(const k of A.kit){ bag.a[k] = ammo[k]; bag.r[k] = res[k]; } if(cfg.n) bag.n = left; if(cfg.g) bag.g = glLeft; if(reloadUntil) stopReload(); if(aiming){ aiming = false; applyAim(); } setKit(c); [meHp, foeHp] = h; for(const k of A.kit) if(k in bag.a){ ammo[k] = Math.min(bag.a[k], GUNS[k].mag); res[k] = bag.r[k]; } if(cfg.n && bag.n !== null) left = bag.n; if(cfg.g && bag.g !== null) glLeft = bag.g; shield = h[2] && !!cfg.sh; hud(); return was !== JSON.stringify(cfg); };
   A.setKit = setKit; A.state = () => ({cfg, ammo, res, left, css, zoom, glLeft, shield, hw:hw.now, hwMax:hw.max, max:maxZoom(), nades, booms:booms.length, foe, sensor:!!sensor});
 
   /* ---------- вибрация: мой выстрел (слабее), попадание в меня и взрыв (важнее: выстрел их не перебивает); выключается на каждом телефоне отдельно ---------- */
@@ -123,7 +125,10 @@
   const hw = {max:1, now:1};
   function maxZoom(){ if(window.EYE) hw.max = clamp(+LAN.maxZoom() || 1, 1, 200); return hw.max >= 2 ? hw.max : 8; }
   function pushHw(z){ FC = 0; if(!window.EYE) return; try{ hw.now = +LAN.setZoom(clamp(z, 1, maxZoom())) || 1; }catch(e){ hw.now = 1; } }
-  const optic = () => !!GUNS[gun].optic, total = () => aiming ? (optic() ? zoom : ZOOM) : 1;
+  /* прицелы, как в Game CS-PANACEA: 0 — штатный, 1 — коллиматор, 2 — оптика ×2, 3 — ×4; в «Прохождении» нужны купленные, в дуэли открыты обоим */
+  A.LONG = ['rifle', 'ak', 'ppsh', 'pkm', 'bow']; A.OPTIC = [...A.LONG, 'pistol', 'revolver', 'flint']; let SI = {}; try{ SI = JSON.parse(mem('sights') || '{}') || {}; }catch(e){}
+  A.sight = k => { const v = SI[k] | 0; return v > 0 && A.OPTIC.includes(k) && (v < 3 || v === 3 && A.LONG.includes(k)) && (!A.camp || A.camp.has(k + '.' + '.czx'[v])) ? v : 0; }; A.setSight = (k, v) => { SI[k] = v; keep('sights', JSON.stringify(SI)); if(aiming) applyAim(); };
+  const d3 = () => window.guns3d === 'on' && !!window.guns3dView, optic = () => !!GUNS[gun].optic, total = () => aiming ? (optic() ? zoom : [ZOOM, ZOOM, 2, 4][A.sight(gun)]) : 1;
   function look(){ css = Math.max(1, total()/hw.now); FC = 0; video.style.transform = css > 1.001 ? 'scale(' + css + ')' : 'none'; }
   applyAim = () => { pushHw(total()); look(); $('aimBtn').classList.toggle('on', aiming); zb.classList.toggle('hidden', !(aiming && optic())); kb.classList.toggle('hidden', !A.blade || aiming && optic()); zoomLook(); };
   function setZoom(z){ zoom = clamp(z, 1, maxZoom()); if(aiming && optic()){ pushHw(zoom); look(); } zoomLook(); } A.setZoom = setZoom;
@@ -290,7 +295,7 @@
   }
   function drawWorld(now){
     glTick(now); for(const n of nades) step(n, now); const done = nades.filter(n => n.done); if(done.length){ nades = nades.filter(n => !n.done); done.forEach(n => { if(n.k === 'gl' && n.mine && !n.buddy && glSt === 1){ glSt = 2; glNext = now + 350; } burst(n, now); }); check(); }
-    A.nades = nades; A.cam = {...V, f:focal(), eye:EYE}; A.scoped = aiming && optic() && now - switchAt > SWITCH_MS*.5;
+    A.nades = nades; A.cam = {...V, f:focal(), eye:EYE}; A.scoped = aiming && (optic() || A.sight(gun) > 1) && now - switchAt > SWITCH_MS*.5;
     booms = booms.filter(b => now - b.t < 5400*(b.z > 1.5 ? 1.2 : 1)); if(booms.length > (A.lite ? 4 : 8)) booms.shift(); A.booms = booms; if(!nades.length && !booms.length && !dirty && !A.camp) return; bd = A.low ? .55 : A.lite ? A.camp ? 1 : .6 : Math.min(window.devicePixelRatio || 1, 1.25); const w = Math.round(W*bd), h = Math.round(H*bd); if(bc.width !== w || bc.height !== h){ bc.width = w; bc.height = h; } reset(); b2.clearRect(0, 0, W, H); dirty = nades.length + booms.length > 0; if($('game').classList.contains('hidden')) return;
     if(A.camp) A.camp.draw(b2, now);
     for(const n of nades){ const p = project(n.at), s = project([n.at[0], n.at[1], .005]); if(s){ const r = .07*s.k, tilt = clamp(EYE/hyp(n.at[0], n.at[1], EYE), .12, 1), h2 = 1 + n.at[2]*1.2; b2.globalAlpha = .5/h2; b2.fillStyle = '#000'; b2.beginPath(); b2.ellipse(s.x, s.y, r*h2, r*h2*tilt, 0, 0, 7); b2.fill(); }
@@ -352,7 +357,7 @@
     if(G.jet){ if(A.camp && inPress % 8 === 1) A.camp.shell(gun); A.fl.fire(now, extra); hud(); check(); return true; }
     if(G.shell){ if(A.camp) A.camp.shell(gun); launch(G.shell); hud(); check(); return true; }
     // цель захвачена — попадание точное; снайперские без прицела бьют куда попало
-    const aim0 = G.optic && !aiming ? null : targetAt(W/2, H/2), locked = aim0 && aim0.human ? null : aim0, wide = G.spread*(aiming ? G.optic ? .02 : .25 : 1), spread = locked ? Math.min(wide, locked[2]*.3, locked[1] + locked[3] - H/2 - 1, H/2 - locked[1] - 1) : wide, a = Math.random()*Math.PI*2, r = Math.random()*spread, x = W/2 + Math.cos(a)*r, y = H/2 + Math.sin(a)*r, hit = targetAt(x, y), z = hit ? zoneOf(x, y, hit) : -1, dmg = hit ? hurt(G, z) : 0; A.dealt += dmg;
+    const aim0 = G.optic && !aiming ? null : targetAt(W/2, H/2), locked = aim0 && aim0.human ? null : aim0, wide = G.spread*(aiming ? G.optic ? .02 : [.25, .15, .1, .05][A.sight(gun)] : 1), spread = locked ? Math.min(wide, locked[2]*.3, locked[1] + locked[3] - H/2 - 1, H/2 - locked[1] - 1) : wide, a = Math.random()*Math.PI*2, r = Math.random()*spread, x = W/2 + Math.cos(a)*r, y = H/2 + Math.sin(a)*r, hit = targetAt(x, y), z = hit ? zoneOf(x, y, hit) : -1, dmg = hit ? hurt(G, z) : 0; A.dealt += dmg;
     if(effects.length > (A.lite ? 2 : 9)) effects.splice(0, effects.length - (A.lite ? 2 : 9)); effects.push({x, y, hit:!!hit, dmg, z, t:now, drops:hit && !hit.human && !A.camp ? splat() : null, human:!!(hit && hit.human)});
     if(!solo) fired(z); if(A.camp) A.camp.shot(gun, hit, z, dmg, x, y); if(hit && !hit.human){ marker = 1; if(!extra) z ? tone(.04, 1900, 1500, .07, .25) : (tone(.04, 2600, 2500, .1, .3), tone(.13, 3400, 3300, .12, .3)); if(solo && !A.camp){ foeHp = Math.max(0, foeHp - dmg); if(foeHp === 0) setTimeout(() => playing && finish(true), 250); } }
     hud(); check(); return true;
@@ -375,7 +380,7 @@
   const hudNow = () => { hudQ = false; tx($('meHp'), meHp); wd($('meFill'), meHp/cfg.h*100); if(!A.camp){ tx($('foeHp'), foeHp); wd($('foeFill'), foeHp/cfg.h*100); }
     for(const k of A.kit){ const b = cells[k]; if(!b) continue; cl(b, 'on', k === gun); cl(b, 'no', !ammo[k] && !res[k]); const s = b.sp || (b.sp = b.querySelector('span')); tx(s, GUNS[k].melee ? '∞' : k === gun && reloadUntil ? 'заряд…' : ammo[k] + '/' + num(res[k])); const c = ammo[k] ? '#fff' : '#ff8a5e'; if(s.col !== c) s.style.color = s.col = c; }
     tx(nb.querySelector('b'), left); cl(nb, 'no', left <= 0); cl(nb, 'hidden', !cfg.n); cl(gb, 'hidden', !cfg.g || !GLG(gun)); cl(gb, 'no', !glLeft); tx(gb.querySelector('b'), glLeft); cl(kb, 'hidden', !A.blade || aiming && optic()); cl(sb, 'hidden', !cfg.sh); cl(sb, 'on', shield); if(A.camp) A.camp.hud(); };
-  const round0 = newRound; newRound = () => { cut(); if(A.fl) A.fl.clear(); if(!A.camp) duelLight(false); nades = []; booms = []; puffs = []; nadeAt = glAt = glRel = shieldAt = swingAt = -1e9; glSt = 0; shield = false; dryMe = dryFoe = false; clearTimeout(settle); unlockAudio(); round0(); meHp = foeHp = cfg.h; fill(); hud(); };
+  const round0 = newRound; newRound = () => { cut(); if(A.fl) A.fl.clear(); if(!A.camp) duelLight(false); nades = []; booms = []; puffs = []; nadeAt = glAt = glRel = shieldAt = swingAt = -1e9; glSt = 0; shield = false; dryMe = dryFoe = false; clearTimeout(settle); unlockAudio(); round0(); meHp = foeHp = cfg.h; bag.a = {}; bag.r = {}; bag.n = bag.g = null; fill(); hud(); };
   takeHit = (dmg = 20, head = false) => { meHp = Math.max(0, meHp - dmg); hud(); send({t:'hp', hp:meHp, round}); const red = $('red'); red.style.transition = 'none'; red.style.opacity = Math.min(.8, .35 + dmg/110); clearTimeout(redTimer); redTimer = setTimeout(() => { red.style.transition = ''; red.style.opacity = 0; }, 180); shake(); buzz(head ? [420, 60, 420] : dmg >= 80 ? [380] : dmg >= 40 ? [110, 50, 200] : [90, 50, 90]); if(head) label2 = performance.now(); noise(.3, .9, 300); if(meHp <= 0) finish(false); };
   /* щит держит всё, кроме снайперских винтовок и ракеты */
   function block(k){ if(!shield || PIERCE[k]) return false; blkAt = performance.now(); play('clank', .9, 0, .92 + Math.random()*.16); buzz([60], 2, 200); send({t:'blk', round}); return true; } A.block = block;
@@ -400,8 +405,8 @@
   const LB = new Map(); let lbK = 0;
   function label(s, x, y, size, color, bold = 800){ s = String(s); const k = cv.width/W || 1; if(k !== lbK){ lbK = k; LB.clear(); } const key = s + '|' + size + color + bold; let e = LB.get(key); if(e){ LB.delete(key); LB.set(key, e); if(e.c){ g.drawImage(e.c, Math.round((x - e.w/2)*k)/k, Math.round((y - size*1.15)*k)/k, e.w, e.h); return; } if(++e.n > 2){ g.font = bold + ' ' + size + 'px system-ui'; const c = e.c = document.createElement('canvas'), w = Math.ceil((g.measureText(s).width + 12)*k), h = Math.ceil(size*1.65*k), q = c.getContext('2d'); c.width = w; c.height = h; e.w = w/k; e.h = h/k; q.setTransform(k, 0, 0, k, 0, 0); q.font = g.font; q.textAlign = 'center'; q.lineWidth = 4; q.strokeStyle = '#000c'; q.strokeText(s, e.w/2, size*1.15); q.fillStyle = color; q.fillText(s, e.w/2, size*1.15); return label(s, x, y, size, color, bold); } } else { LB.set(key, {n:1}); if(LB.size > 90) LB.delete(LB.keys().next().value); }
     g.font = bold + ' ' + size + 'px system-ui'; g.textAlign = 'center'; g.lineWidth = 4; g.strokeStyle = '#000c'; g.strokeText(s, x, y); g.fillStyle = color; g.fillText(s, x, y); }
-  function reticle(x, y, r, color, w){
-    const L = (...p) => { for(let i = 0; i < p.length; i += 4){ g.moveTo(x + p[i], y + p[i + 1]); g.lineTo(x + p[i + 2], y + p[i + 3]); } }, paint = () => { g.strokeStyle = '#0009'; g.lineWidth = w + 2; g.stroke(); g.strokeStyle = color; g.lineWidth = w; g.stroke(); }, s = cfg.s; g.beginPath();
+  function reticle(x, y, r, color, w, kind){
+    const L = (...p) => { for(let i = 0; i < p.length; i += 4){ g.moveTo(x + p[i], y + p[i + 1]); g.lineTo(x + p[i + 2], y + p[i + 3]); } }, paint = () => { g.strokeStyle = '#0009'; g.lineWidth = w + 2; g.stroke(); g.strokeStyle = color; g.lineWidth = w; g.stroke(); }, s = kind || cfg.s; g.beginPath();
     if(s === 'ring'){ g.arc(x, y, r, 0, 7); L(r - 10, 0, r + 10, 0, 10 - r, 0, -r - 10, 0, 0, r - 10, 0, r + 10, 0, 10 - r, 0, -r - 10); paint(); }
     else if(s === 'cross'){ const q = r*.22; L(q, 0, r, 0, -q, 0, -r, 0, 0, q, 0, r, 0, -q, 0, -r); paint(); }
     else if(s === 'mil'){ L(-r, 0, r, 0, 0, -r, 0, r); for(let i = -4; i <= 4; i++) if(i){ const p = i*r/5, h = i % 2 ? 4 : 8; L(p, -h, p, h, -h, p, h, p); } paint(); }
@@ -411,6 +416,7 @@
   drawSight = () => {
     const cx = W/2, cy = H/2, box = targetAt(cx, cy), on = !!box, G = GUNS[gun], z = on ? zoneOf(cx, cy, box) : -1;
     if(A.scoped){ const k = recoil*9, R = Math.min(W, H)*.47, y = cy - k; g.fillStyle = '#000'; g.beginPath(); g.rect(0, 0, W, H); g.moveTo(cx + R, y); g.arc(cx, y, R, 0, Math.PI*2, true); g.closePath(); g.fill('evenodd'); const v = g.createRadialGradient(cx, y, R*.8, cx, y, R); v.addColorStop(0, '#0000'); v.addColorStop(1, '#000d'); g.fillStyle = v; g.beginPath(); g.arc(cx, y, R, 0, 7); g.fill(); g.strokeStyle = '#2b2f33'; g.lineWidth = 5; g.stroke(); reticle(cx, y, R*(cfg.s === 'ring' ? .45 : .82), on ? '#ff3b30' : '#101010', 1.6); if(cfg.s !== 'mil' && cfg.s !== 'cross'){ g.strokeStyle = '#111c'; g.lineWidth = 3; g.beginPath(); [[1, 0], [-1, 0], [0, 1]].forEach(([a, b]) => { g.moveTo(cx + a*R*.6, y + b*R*.6); g.lineTo(cx + a*R, y + b*R); }); g.stroke(); } }
+    else if(aiming && A.sight(gun)){ if(!d3()) reticle(cx, cy, 20, '#ff2a1e', 2, 'dot'); else if(on){ g.strokeStyle = '#ff3b30'; g.lineWidth = 2; g.beginPath(); for(const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]){ g.moveTo(cx + a*13, cy + b*8); g.lineTo(cx + a*13, cy + b*13); g.lineTo(cx + a*8, cy + b*13); } g.stroke(); } }
     else reticle(cx, cy, aiming ? 46 : Math.min(G.spread, H*.17), on ? '#ff3b30' : '#fff', 2);
     if(on && !(box && box.human)) label(G.jet ? '🔥 ГОРИТ −20% В СЕКУНДУ' : '● ' + ['ГОЛОВА', 'ЦЕНТР', 'КРАЙ'][z] + ' −' + hurt(G, z) + '%', cx, 64, 14, z ? '#ff6a5e' : '#ffd54a', 700);
   };
