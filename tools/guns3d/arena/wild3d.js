@@ -1,7 +1,7 @@
 /* Жабы, пауки, мыши, черви, многоножки, плакальщицы, черепа, паучиха и птеродактиль «Штурма» на экране: те же тела, что в AR Дуэли (beasts3d.js, spider3d.js), позы — beasts.js. Место и состояние приходят от хозяина (pack.mjs). */
-import * as T from 'three'; import { Centi, Ghost, Skull, Toad, Wing, Worm } from '../beasts3d.js'; import { Spider } from '../spider3d.js'; import { lurch } from './people.js';
+import * as T from 'three'; import { Centi, Ghost, Skull, Toad, Wing, Worm } from '../beasts3d.js'; import { Spider } from '../spider3d.js'; import { lurch } from './people.js'; import { DET } from '../horror3d.js';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), ease = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); }, MADE = { toad: () => new Toad(), crawl: () => new Spider(0.42, 1), spider: (q) => new Spider(1, q < 2 ? 1 : 0), bat: () => new Wing('bat'), ptero: () => new Wing('ptero'), worm: () => new Worm(), centi: () => new Centi(), ghost: () => new Ghost(), skull: () => new Skull() }, SIZE = { toad: 1.15, bat: 1.2, ptero: 0.72, worm: 1, centi: 1.25, ghost: 1.02, skull: 1.25 };
-export const isWild = (k) => k in MADE; let ql = 1; export const wildLevel = (q) => { ql = q; };
+export const isWild = (k) => k in MADE; let ql = 1; export const wildLevel = (q, fine) => { ql = q; DET.k = fine ? 3.5 : [1, 1.5, 2.3, 3.2][q]; };
 /** Готовые тела ждут следующего такого же монстра: сборка тела — самое долгое. */
 const POOL = {};
 export class Wild {

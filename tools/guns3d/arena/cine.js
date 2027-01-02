@@ -21,6 +21,10 @@ float sun1(vec3 p){ vec3 q = (sunM * vec4(p, 1.0)).xyz; if (q.x < 0.001 || q.y <
 float sunAt(vec3 p, float rd){ vec3 q = (sunM * vec4(p, 1.0)).xyz; float s = 0.0, a = rd * 6.2832; if (q.x < 0.001 || q.y < 0.001 || q.x > 0.999 || q.y > 0.999) s = 1.0; else { mat2 R = mat2(cos(a), sin(a), -sin(a), cos(a)); for (int i = 0; i < 6; i++) { float r = sqrt((float(i) + 0.5) / 6.0), b = float(i) * 2.39996; s += texture(sunS, vec3(q.xy + R * vec2(cos(b), sin(b)) * r * 0.00042, q.z)); } s /= 6.0; }
   if (s > 0.0) { q = (sunN * vec4(p, 1.0)).xyz; if (q.x > 0.01 && q.y > 0.01 && q.x < 0.99 && q.y < 0.99) { float e = 0.0; for (int i = 0; i < 4; i++) { float b = a + float(i) * 1.5708; e += texture(sunY, vec3(q.xy + vec2(cos(b), sin(b)) * 0.0009, q.z)); } s *= e * 0.25; } } return s; }
 `;
+/** То же для обычных уровней: карты теней нет. */
+export const SUN0 = `uniform vec3 sunD; uniform vec3 sunC;
+float ign(vec2 p){ return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); } float sun1(vec3 p){ return 1.0; } float sunAt(vec3 p, float rd){ return 1.0; }
+`;
 /** Мягкая тень тела от ближайшей лампы: тело — несколько капсул. */
 export const CAPS = `uniform vec4 cpA[${NCAP}]; uniform vec3 cpB[${NCAP}]; uniform int cpN;
 float capsAt(vec3 p, vec3 n, vec3 l){ float o = 1.0; for (int i = 0; i < ${NCAP}; i++) { if (i >= cpN) break; vec3 a = cpA[i].xyz, ba = cpB[i] - a, oa = p - a; float r = cpA[i].w; if (dot(oa, oa) > 16.0) continue;
